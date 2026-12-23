@@ -178,7 +178,9 @@ export default function IntelPage() {
         apiRequest<{ items?: IntelFinding[] }>(`/intel/findings${qs}`, {
           token: accessToken,
         }),
-        apiRequest<NetworkIntel>("/intel/network", { token: accessToken }),
+        apiRequest<NetworkIntel>("/intel/network", { token: accessToken }).catch(
+          () => null
+        ),
         apiRequest<{ items?: IntelIndicator[] }>(`/intel/indicators${indQs}`, {
           token: accessToken,
         }).catch(() => ({ items: [] })),

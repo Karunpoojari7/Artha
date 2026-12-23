@@ -178,3 +178,7 @@
 - **Preflight & Exact Blockers:** Confirmed `docker ps` fails (`open //./pipe/dockerDesktopLinuxEngine: The system cannot find the file specified`, `com.docker.service` `Stopped`/`Manual`) and `flutter doctor -v` reports `Unable to locate Android SDK` (`Java 21.0.10` and `Flutter 3.50.1` present, `ANDROID_HOME` unset).
 - **Regressions Executed:** Backend Ruff (`All checks passed!`), SQLite pytest (`79 passed, 2 skipped`), Web (`vitest` 15 passed, ESLint 0 errors, Next.js `11/11` pages), Mobile (`flutter analyze` 0 issues, `flutter test` 6/6 passed).
 - **Honest Status:** PostgreSQL 16 migrations/concurrency/backup-restore and Android debug APK build remain **BLOCKED** pending elevated Docker Desktop startup and Android SDK installation.
+
+## Milestone 17 — Enterprise Web Analyst Console: Investigation Workflow & E2E Validation
+- **Web Workspace Enhancements (`apps/web/src/app/`):** Added `NEW` INTEL indicator summary on Dashboard (`/`), inferred INTEL transaction context panel on `/transactions`, and cluster/cycle signals + separate contextual intelligence edges on `/trace`.
+- **Playwright Live E2E (`apps/web/e2e/artha_live.spec.ts`):** Extended full analyst workflow to include `/alerts` and `/intel` multi-source `Compare Sources` conflict detection (`CONFLICT DETECTED`) alongside CONNECT, Transactions, SENTINEL, TRACE, Cases, and session lifecycle.

@@ -120,6 +120,16 @@ test.describe("ARTHA Live Frontend-to-Backend Integration", () => {
     await expect(page).toHaveURL(/\/alerts/);
     await expect(page.getByRole("heading", { name: "Alert Management" })).toBeVisible();
 
+    // 7b. INTEL workspace: indicator submission + multi-source comparison
+    await page.getByRole("link", { name: "INTEL" }).click();
+    await expect(page).toHaveURL(/\/intel/);
+    await expect(page.getByRole("heading", { name: /ARTHA INTEL/i })).toBeVisible();
+    await page
+      .getByPlaceholder("e.g. pay-verify-synth.example or 198.51.100.42")
+      .fill("conflict-domain.example");
+    await page.getByRole("button", { name: "Compare Sources" }).click();
+    await expect(page.getByText(/CONFLICT DETECTED/i)).toBeVisible();
+
     // 8. Page reload clears in-memory session -> redirects to /login
     await page.reload();
     await expect(page).toHaveURL(/\/login/);

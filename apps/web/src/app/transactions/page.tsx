@@ -32,6 +32,25 @@ export default function TransactionsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [assessResult, setAssessResult] = useState<string | null>(null);
+  const [relatedIntel, setRelatedIntel] = useState<string | null>(null);
+
+  const inspectTransactionContext = async (tx: TransactionItem) => {
+    setSelected(tx);
+    setAssessResult(null);
+    setRelatedIntel(null);
+    if (!accessToken) return;
+    try {
+      const ctx = await apiRequest<{
+        matched_indicators?: number;
+        summary?: string;
+      }>(`/intel/transactions/${tx.id}`, { token: accessToken }).catch(() => null);
+      if (ctx?.summary) {
+        setRelatedIntel(ctx.summary);
+      }
+    } catch {
+      // keep transaction detail non-blocking
+    }
+  };
 
   const loadTransactions = useCallback(async () => {
     if (!accessToken) return;
@@ -146,10 +165,7 @@ export default function TransactionsPage() {
                     {filtered.map((tx) => (
                       <tr
                         key={tx.id}
-                        onClick={() => {
-                          setSelected(tx);
-                          setAssessResult(null);
-                        }}
+                        onClick={() => void inspectTransactionContext(tx)}
                         className={`cursor-pointer hover:bg-slate-50 ${
                           selected?.id === tx.id ? "bg-blue-50/50" : ""
                         }`}
@@ -237,6 +253,13 @@ export default function TransactionsPage() {
                 {assessResult ? (
                   <div className="rounded border border-blue-200 bg-blue-50 p-2.5 text-xs text-blue-900">
                     {assessResult}
+                  </div>
+                ) : null}
+
+                {relatedIntel ? (
+                  <div className="rounded border border-slate-200 bg-slate-50 p-2.5 text-[11px] text-slate-700">
+                    <strong className="text-slate-900">INTEL Context (Inferred):</strong>{" "}
+                    {relatedIntel}
                   </div>
                 ) : null}
               </div>

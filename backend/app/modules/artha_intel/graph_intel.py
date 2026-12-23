@@ -45,7 +45,7 @@ def compute_network_intelligence(
         degree[dst] += 1
         volume[src] += int(rel.total_amount_minor or 0)
         volume[dst] += int(rel.total_amount_minor or 0)
-        if rel.is_inferred:
+        if rel.relationship_type == "SHARES_COUNTERPARTY" or "inferred" in (rel.source_provenance or "").lower():
             inferred_edges += 1
         else:
             observed_edges += 1
@@ -60,8 +60,8 @@ def compute_network_intelligence(
             {
                 "entity_id": eid,
                 "entity_type": ent.entity_type,
-                "label": ent.display_label or ent.normalized_key,
-                "tier": "INFERRED" if ent.resolution_status == "INFERRED" else "OBSERVED",
+                "label": ent.display_label or ent.canonical_key,
+                "tier": "INFERRED" if ent.resolution_kind == "inferred" else "OBSERVED",
                 "degree": deg,
                 "total_volume_minor": volume[eid],
             }

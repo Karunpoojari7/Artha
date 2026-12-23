@@ -49,6 +49,7 @@ export default function DashboardPage() {
   const [trends, setTrends] = useState<TrendPoint[]>([]);
   const [cases, setCases] = useState<CaseSummary[]>([]);
   const [assessments, setAssessments] = useState<AssessmentSummary[]>([]);
+  const [unreviewedIndicators, setUnreviewedIndicators] = useState<number>(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -57,7 +58,7 @@ export default function DashboardPage() {
     setLoading(true);
     setError(null);
     try {
-      const [mRes, tRes, cRes, aRes] = await Promise.allSettled([
+      const [mRes, tRes, cRes, aRes, iRes] = await Promise.allSettled([
         apiRequest<DashboardMetrics>("/alerts/dashboard/metrics", { token: accessToken }),
         apiRequest<{ items?: TrendPoint[]; trends?: TrendPoint[] } | TrendPoint[]>(
           "/alerts/dashboard/trends",
@@ -70,6 +71,9 @@ export default function DashboardPage() {
           "/risk/assessments",
           { token: accessToken }
         ),
+        apiRequest<{ total?: number }>("/intel/indicators?verification_status=NEW", {
+          token: accessToken,
+        }),
       ]);
 
       if (mRes.status === "fulfilled") {
@@ -93,6 +97,9 @@ export default function DashboardPage() {
       if (aRes.status === "fulfilled") {
         const val = aRes.value;
         setAssessments(Array.isArray(val) ? val : (val.items ?? []));
+      }
+      if (iRes.status === "fulfilled") {
+        setUnreviewedIndicators(iRes.value.total ?? 0);
       }
     } finally {
       setLoading(false);
@@ -153,7 +160,7 @@ export default function DashboardPage() {
             <MetricCard
               title="Open Investigations"
               value={openCasesCount}
-              subtitle={`${cases.length} total cases · ${
+              subtitle={`${cases.length} total cases · ${unreviewedIndicators} INTEL indicator(s) NEW · ${
                 metrics?.total_exposure_minor != null
                   ? formatPaiseToINR(metrics.total_exposure_minor)
                   : "Exposure N/A"

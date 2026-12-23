@@ -20,6 +20,20 @@ interface TracePathItem {
   summary?: string;
 }
 
+interface ClusterSummary {
+  bounded_cycles?: Array<Record<string, unknown>>;
+  potential_pass_through_accounts?: Array<Record<string, unknown>>;
+  shared_counterparties?: Array<Record<string, unknown>>;
+}
+
+interface IntelContextEdge {
+  id: string;
+  relationship_type: string;
+  classification: string;
+  source_name: string;
+  verification_status: string;
+}
+
 export default function TracePage() {
   const { accessToken } = useAuth();
   const [nodes, setNodes] = useState<GraphNodeItem[]>([]);
@@ -27,6 +41,8 @@ export default function TracePage() {
   const [selectedNode, setSelectedNode] = useState<GraphNodeItem | null>(null);
   const [hopLimit, setHopLimit] = useState(3);
   const [tracePaths, setTracePaths] = useState<TracePathItem[]>([]);
+  const [clusters, setClusters] = useState<ClusterSummary | null>(null);
+  const [intelEdges, setIntelEdges] = useState<IntelContextEdge[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
@@ -36,7 +52,7 @@ export default function TracePage() {
     setLoading(true);
     setError(null);
     try {
-      const [nRes, eRes] = await Promise.all([
+      const [nRes, eRes, clRes, icRes] = await Promise.all([
         apiRequest<{ items?: GraphNodeItem[] } | GraphNodeItem[]>(
           "/trace/graph/nodes?limit=24",
           { token: accessToken }
@@ -45,9 +61,17 @@ export default function TracePage() {
           "/trace/graph/edges?limit=40",
           { token: accessToken }
         ),
+        apiRequest<ClusterSummary>("/trace/analysis/clusters", {
+          token: accessToken,
+        }).catch(() => null),
+        apiRequest<{ items?: IntelContextEdge[] }>("/intel/trace/context", {
+          token: accessToken,
+        }).catch(() => ({ items: [] })),
       ]);
       setNodes(Array.isArray(nRes) ? nRes : (nRes.items ?? []));
       setEdges(Array.isArray(eRes) ? eRes : (eRes.items ?? []));
+      setClusters(clRes);
+      setIntelEdges(icRes.items ?? []);
     } catch (err) {
       setError(
         err instanceof ApiError ? err.message : "Failed to load TRACE graph."
@@ -226,6 +250,37 @@ export default function TracePage() {
                   ))}
                 </ul>
               )}
+
+              {clusters ? (
+                <div className="mt-4 border-t border-slate-100 pt-3 text-[11px] text-slate-600">
+                  <h3 className="font-semibold text-slate-800">
+                    Cluster &amp; Cycle Signals
+                  </h3>
+                  <p className="mt-1">
+                    Cycles: {clusters.bounded_cycles?.length ?? 0} · Pass-through
+                    accounts: {clusters.potential_pass_through_accounts?.length ?? 0} ·
+                    Shared counterparties: {clusters.shared_counterparties?.length ?? 0}
+                  </p>
+                </div>
+              ) : null}
+
+              {intelEdges.length > 0 ? (
+                <div className="mt-3 border-t border-slate-100 pt-3 text-[11px] text-slate-600">
+                  <h3 className="font-semibold text-slate-800">
+                    Contextual Intelligence Edges ({intelEdges.length})
+                  </h3>
+                  <p className="text-[10px] text-slate-500">
+                    Separate from observed financial transaction edges; does not prove common ownership.
+                  </p>
+                  <ul className="mt-1 space-y-1">
+                    {intelEdges.slice(0, 5).map((ie) => (
+                      <li key={ie.id} className="rounded bg-slate-50 px-2 py-1">
+                        {ie.relationship_type} ({ie.classification}) · {ie.verification_status}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
             </section>
           </div>
         </div>
