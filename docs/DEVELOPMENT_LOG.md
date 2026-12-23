@@ -187,3 +187,7 @@
 - **Remediation (`M18-01`):** Added `auth_rate_limiter.check(...)` to `/v1/auth/register` and `/v1/auth/refresh` in `artha_guard/router.py` keyed on `request.client.host` (resistant to `X-Forwarded-For` spoofing).
 - **Security Assurance Tests (`tests/test_security_assurance_m18.py`):** Verified JWT `alg=none` rejection, disabled-account denial, mass-assignment prevention, security headers, SQLi parameterization, IDOR denial, and refresh rate-limit enforcement.
 - **Compliance & Supply Chain:** Verified `npm audit --omit=dev` (`0` vulnerabilities) and documented DPDP Act 2023, RBI, and CERT-In 2022 technical readiness vs. legal/operational gaps.
+
+## Milestone 19 — Institutional Pilot Readiness & Controlled Financial Crime Validation
+- **10-Scenario Pilot Suite (`datasets/pilot_m19/`):** Generated 108 synthetic transactions across 10 scenarios (`M19-S01`..`M19-S10`) and evaluated 3-stage detection + threshold sensitivity (`Immediate F1=0.9333`, `Evolving 15m F1=0.9412`, `Account Recall=1.0000`, `Account Precision=1.0000`).
+- **7-Module Investigation Validation (`tests/test_milestone19_pilot_validation.py`):** Verified `GUARD -> CONNECT -> SENTINEL -> TRACE -> ALERT -> RESPONSE -> INTEL` end-to-end including AES-256-GCM evidence upload/download, SHA-256 integrity, report generation, and evidence-backed INTEL verification.

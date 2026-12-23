@@ -1,0 +1,95 @@
+[
+  {
+    "scenario_id": "M19-S01",
+    "name": "Mule-account activity",
+    "expected_outcome": "ALERT+CASE",
+    "expected_rules": [
+      "FM-001",
+      "CP-001",
+      "VAL-002"
+    ]
+  },
+  {
+    "scenario_id": "M19-S02",
+    "name": "Layered financial transactions",
+    "expected_outcome": "TRACE+ALERT",
+    "expected_rules": [
+      "VAL-001",
+      "VAL-002",
+      "CP-001",
+      "CP-002"
+    ]
+  },
+  {
+    "scenario_id": "M19-S03",
+    "name": "Account takeover",
+    "expected_outcome": "EVOLVING_DETECT+ESCALATE",
+    "expected_rules": [
+      "TIME-001",
+      "VEL-001",
+      "CP-002"
+    ]
+  },
+  {
+    "scenario_id": "M19-S04",
+    "name": "Rapid pass-through transactions",
+    "expected_outcome": "ALERT",
+    "expected_rules": [
+      "FM-001",
+      "CP-001",
+      "VAL-002"
+    ]
+  },
+  {
+    "scenario_id": "M19-S05",
+    "name": "Structuring and suspicious bursts",
+    "expected_outcome": "EVOLVING_DETECT",
+    "expected_rules": [
+      "VEL-001",
+      "CP-002",
+      "VAL-002"
+    ]
+  },
+  {
+    "scenario_id": "M19-S06",
+    "name": "Merchant anomalies",
+    "expected_outcome": "ALERT",
+    "expected_rules": [
+      "VAL-002",
+      "CP-001",
+      "CP-002"
+    ]
+  },
+  {
+    "scenario_id": "M19-S07",
+    "name": "Suspicious beneficiary changes",
+    "expected_outcome": "ALERT",
+    "expected_rules": [
+      "VAL-002",
+      "CP-001",
+      "CP-002"
+    ]
+  },
+  {
+    "scenario_id": "M19-S08",
+    "name": "Cross-account relationships",
+    "expected_outcome": "TRACE+INTEL",
+    "expected_rules": [
+      "VAL-002",
+      "CP-001",
+      "CP-002"
+    ]
+  },
+  {
+    "scenario_id": "M19-S09",
+    "name": "Benign high-volume transactions",
+    "expected_outcome": "NO_ALERT",
+    "expected_rules": []
+  },
+  {
+    "scenario_id": "M19-S10",
+    "name": "False-positive challenge",
+    "expected_outcome": "NO_ALERT",
+    "expected_rules": []
+  }
+]

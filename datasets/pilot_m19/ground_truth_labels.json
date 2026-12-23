@@ -1,0 +1,650 @@
+{
+  "M19-TX-00001": {
+    "scenario_id": "M19-S01",
+    "split": "holdout",
+    "account_key": "M19-ACC-MULE",
+    "is_suspicious": false
+  },
+  "M19-TX-00002": {
+    "scenario_id": "M19-S01",
+    "split": "holdout",
+    "account_key": "M19-ACC-MULE",
+    "is_suspicious": false
+  },
+  "M19-TX-00003": {
+    "scenario_id": "M19-S01",
+    "split": "holdout",
+    "account_key": "M19-ACC-MULE",
+    "is_suspicious": false
+  },
+  "M19-TX-00004": {
+    "scenario_id": "M19-S01",
+    "split": "holdout",
+    "account_key": "M19-ACC-MULE",
+    "is_suspicious": false
+  },
+  "M19-TX-00005": {
+    "scenario_id": "M19-S01",
+    "split": "holdout",
+    "account_key": "M19-ACC-MULE",
+    "is_suspicious": false
+  },
+  "M19-TX-00006": {
+    "scenario_id": "M19-S01",
+    "split": "holdout",
+    "account_key": "M19-ACC-MULE",
+    "is_suspicious": false
+  },
+  "M19-TX-00007": {
+    "scenario_id": "M19-S01",
+    "split": "holdout",
+    "account_key": "M19-ACC-MULE",
+    "is_suspicious": false
+  },
+  "M19-TX-00008": {
+    "scenario_id": "M19-S01",
+    "split": "holdout",
+    "account_key": "M19-ACC-MULE",
+    "is_suspicious": false
+  },
+  "M19-TX-00009": {
+    "scenario_id": "M19-S01",
+    "split": "holdout",
+    "account_key": "M19-ACC-MULE",
+    "is_suspicious": false
+  },
+  "M19-TX-00010": {
+    "scenario_id": "M19-S01",
+    "split": "holdout",
+    "account_key": "M19-ACC-MULE",
+    "is_suspicious": false
+  },
+  "M19-TX-00011": {
+    "scenario_id": "M19-S01",
+    "split": "holdout",
+    "account_key": "M19-ACC-MULE",
+    "is_suspicious": true
+  },
+  "M19-TX-00012": {
+    "scenario_id": "M19-S02",
+    "split": "holdout",
+    "account_key": "M19-ACC-LAYER",
+    "is_suspicious": false
+  },
+  "M19-TX-00013": {
+    "scenario_id": "M19-S02",
+    "split": "holdout",
+    "account_key": "M19-ACC-LAYER",
+    "is_suspicious": false
+  },
+  "M19-TX-00014": {
+    "scenario_id": "M19-S02",
+    "split": "holdout",
+    "account_key": "M19-ACC-LAYER",
+    "is_suspicious": false
+  },
+  "M19-TX-00015": {
+    "scenario_id": "M19-S02",
+    "split": "holdout",
+    "account_key": "M19-ACC-LAYER",
+    "is_suspicious": false
+  },
+  "M19-TX-00016": {
+    "scenario_id": "M19-S02",
+    "split": "holdout",
+    "account_key": "M19-ACC-LAYER",
+    "is_suspicious": false
+  },
+  "M19-TX-00017": {
+    "scenario_id": "M19-S02",
+    "split": "holdout",
+    "account_key": "M19-ACC-LAYER",
+    "is_suspicious": false
+  },
+  "M19-TX-00018": {
+    "scenario_id": "M19-S02",
+    "split": "holdout",
+    "account_key": "M19-ACC-LAYER",
+    "is_suspicious": false
+  },
+  "M19-TX-00019": {
+    "scenario_id": "M19-S02",
+    "split": "holdout",
+    "account_key": "M19-ACC-LAYER",
+    "is_suspicious": false
+  },
+  "M19-TX-00020": {
+    "scenario_id": "M19-S02",
+    "split": "holdout",
+    "account_key": "M19-ACC-LAYER",
+    "is_suspicious": true
+  },
+  "M19-TX-00021": {
+    "scenario_id": "M19-S02",
+    "split": "holdout",
+    "account_key": "M19-ACC-LAYER",
+    "is_suspicious": true
+  },
+  "M19-TX-00022": {
+    "scenario_id": "M19-S03",
+    "split": "holdout",
+    "account_key": "M19-ACC-ATO",
+    "is_suspicious": false
+  },
+  "M19-TX-00023": {
+    "scenario_id": "M19-S03",
+    "split": "holdout",
+    "account_key": "M19-ACC-ATO",
+    "is_suspicious": false
+  },
+  "M19-TX-00024": {
+    "scenario_id": "M19-S03",
+    "split": "holdout",
+    "account_key": "M19-ACC-ATO",
+    "is_suspicious": false
+  },
+  "M19-TX-00025": {
+    "scenario_id": "M19-S03",
+    "split": "holdout",
+    "account_key": "M19-ACC-ATO",
+    "is_suspicious": false
+  },
+  "M19-TX-00026": {
+    "scenario_id": "M19-S03",
+    "split": "holdout",
+    "account_key": "M19-ACC-ATO",
+    "is_suspicious": false
+  },
+  "M19-TX-00027": {
+    "scenario_id": "M19-S03",
+    "split": "holdout",
+    "account_key": "M19-ACC-ATO",
+    "is_suspicious": false
+  },
+  "M19-TX-00028": {
+    "scenario_id": "M19-S03",
+    "split": "holdout",
+    "account_key": "M19-ACC-ATO",
+    "is_suspicious": false
+  },
+  "M19-TX-00029": {
+    "scenario_id": "M19-S03",
+    "split": "holdout",
+    "account_key": "M19-ACC-ATO",
+    "is_suspicious": false
+  },
+  "M19-TX-00030": {
+    "scenario_id": "M19-S03",
+    "split": "holdout",
+    "account_key": "M19-ACC-ATO",
+    "is_suspicious": true
+  },
+  "M19-TX-00031": {
+    "scenario_id": "M19-S03",
+    "split": "holdout",
+    "account_key": "M19-ACC-ATO",
+    "is_suspicious": true
+  },
+  "M19-TX-00032": {
+    "scenario_id": "M19-S03",
+    "split": "holdout",
+    "account_key": "M19-ACC-ATO",
+    "is_suspicious": true
+  },
+  "M19-TX-00033": {
+    "scenario_id": "M19-S04",
+    "split": "holdout",
+    "account_key": "M19-ACC-PASS",
+    "is_suspicious": false
+  },
+  "M19-TX-00034": {
+    "scenario_id": "M19-S04",
+    "split": "holdout",
+    "account_key": "M19-ACC-PASS",
+    "is_suspicious": false
+  },
+  "M19-TX-00035": {
+    "scenario_id": "M19-S04",
+    "split": "holdout",
+    "account_key": "M19-ACC-PASS",
+    "is_suspicious": false
+  },
+  "M19-TX-00036": {
+    "scenario_id": "M19-S04",
+    "split": "holdout",
+    "account_key": "M19-ACC-PASS",
+    "is_suspicious": false
+  },
+  "M19-TX-00037": {
+    "scenario_id": "M19-S04",
+    "split": "holdout",
+    "account_key": "M19-ACC-PASS",
+    "is_suspicious": false
+  },
+  "M19-TX-00038": {
+    "scenario_id": "M19-S04",
+    "split": "holdout",
+    "account_key": "M19-ACC-PASS",
+    "is_suspicious": false
+  },
+  "M19-TX-00039": {
+    "scenario_id": "M19-S04",
+    "split": "holdout",
+    "account_key": "M19-ACC-PASS",
+    "is_suspicious": false
+  },
+  "M19-TX-00040": {
+    "scenario_id": "M19-S04",
+    "split": "holdout",
+    "account_key": "M19-ACC-PASS",
+    "is_suspicious": false
+  },
+  "M19-TX-00041": {
+    "scenario_id": "M19-S04",
+    "split": "holdout",
+    "account_key": "M19-ACC-PASS",
+    "is_suspicious": false
+  },
+  "M19-TX-00042": {
+    "scenario_id": "M19-S04",
+    "split": "holdout",
+    "account_key": "M19-ACC-PASS",
+    "is_suspicious": true
+  },
+  "M19-TX-00043": {
+    "scenario_id": "M19-S05",
+    "split": "holdout",
+    "account_key": "M19-ACC-STRUCT",
+    "is_suspicious": false
+  },
+  "M19-TX-00044": {
+    "scenario_id": "M19-S05",
+    "split": "holdout",
+    "account_key": "M19-ACC-STRUCT",
+    "is_suspicious": false
+  },
+  "M19-TX-00045": {
+    "scenario_id": "M19-S05",
+    "split": "holdout",
+    "account_key": "M19-ACC-STRUCT",
+    "is_suspicious": false
+  },
+  "M19-TX-00046": {
+    "scenario_id": "M19-S05",
+    "split": "holdout",
+    "account_key": "M19-ACC-STRUCT",
+    "is_suspicious": false
+  },
+  "M19-TX-00047": {
+    "scenario_id": "M19-S05",
+    "split": "holdout",
+    "account_key": "M19-ACC-STRUCT",
+    "is_suspicious": false
+  },
+  "M19-TX-00048": {
+    "scenario_id": "M19-S05",
+    "split": "holdout",
+    "account_key": "M19-ACC-STRUCT",
+    "is_suspicious": false
+  },
+  "M19-TX-00049": {
+    "scenario_id": "M19-S05",
+    "split": "holdout",
+    "account_key": "M19-ACC-STRUCT",
+    "is_suspicious": false
+  },
+  "M19-TX-00050": {
+    "scenario_id": "M19-S05",
+    "split": "holdout",
+    "account_key": "M19-ACC-STRUCT",
+    "is_suspicious": false
+  },
+  "M19-TX-00051": {
+    "scenario_id": "M19-S05",
+    "split": "holdout",
+    "account_key": "M19-ACC-STRUCT",
+    "is_suspicious": true
+  },
+  "M19-TX-00052": {
+    "scenario_id": "M19-S05",
+    "split": "holdout",
+    "account_key": "M19-ACC-STRUCT",
+    "is_suspicious": true
+  },
+  "M19-TX-00053": {
+    "scenario_id": "M19-S05",
+    "split": "holdout",
+    "account_key": "M19-ACC-STRUCT",
+    "is_suspicious": true
+  },
+  "M19-TX-00054": {
+    "scenario_id": "M19-S06",
+    "split": "holdout",
+    "account_key": "M19-ACC-MERCH",
+    "is_suspicious": false
+  },
+  "M19-TX-00055": {
+    "scenario_id": "M19-S06",
+    "split": "holdout",
+    "account_key": "M19-ACC-MERCH",
+    "is_suspicious": false
+  },
+  "M19-TX-00056": {
+    "scenario_id": "M19-S06",
+    "split": "holdout",
+    "account_key": "M19-ACC-MERCH",
+    "is_suspicious": false
+  },
+  "M19-TX-00057": {
+    "scenario_id": "M19-S06",
+    "split": "holdout",
+    "account_key": "M19-ACC-MERCH",
+    "is_suspicious": false
+  },
+  "M19-TX-00058": {
+    "scenario_id": "M19-S06",
+    "split": "holdout",
+    "account_key": "M19-ACC-MERCH",
+    "is_suspicious": false
+  },
+  "M19-TX-00059": {
+    "scenario_id": "M19-S06",
+    "split": "holdout",
+    "account_key": "M19-ACC-MERCH",
+    "is_suspicious": false
+  },
+  "M19-TX-00060": {
+    "scenario_id": "M19-S06",
+    "split": "holdout",
+    "account_key": "M19-ACC-MERCH",
+    "is_suspicious": false
+  },
+  "M19-TX-00061": {
+    "scenario_id": "M19-S06",
+    "split": "holdout",
+    "account_key": "M19-ACC-MERCH",
+    "is_suspicious": false
+  },
+  "M19-TX-00062": {
+    "scenario_id": "M19-S06",
+    "split": "holdout",
+    "account_key": "M19-ACC-MERCH",
+    "is_suspicious": true
+  },
+  "M19-TX-00063": {
+    "scenario_id": "M19-S06",
+    "split": "holdout",
+    "account_key": "M19-ACC-MERCH",
+    "is_suspicious": true
+  },
+  "M19-TX-00064": {
+    "scenario_id": "M19-S07",
+    "split": "holdout",
+    "account_key": "M19-ACC-BENEF",
+    "is_suspicious": false
+  },
+  "M19-TX-00065": {
+    "scenario_id": "M19-S07",
+    "split": "holdout",
+    "account_key": "M19-ACC-BENEF",
+    "is_suspicious": false
+  },
+  "M19-TX-00066": {
+    "scenario_id": "M19-S07",
+    "split": "holdout",
+    "account_key": "M19-ACC-BENEF",
+    "is_suspicious": false
+  },
+  "M19-TX-00067": {
+    "scenario_id": "M19-S07",
+    "split": "holdout",
+    "account_key": "M19-ACC-BENEF",
+    "is_suspicious": false
+  },
+  "M19-TX-00068": {
+    "scenario_id": "M19-S07",
+    "split": "holdout",
+    "account_key": "M19-ACC-BENEF",
+    "is_suspicious": false
+  },
+  "M19-TX-00069": {
+    "scenario_id": "M19-S07",
+    "split": "holdout",
+    "account_key": "M19-ACC-BENEF",
+    "is_suspicious": false
+  },
+  "M19-TX-00070": {
+    "scenario_id": "M19-S07",
+    "split": "holdout",
+    "account_key": "M19-ACC-BENEF",
+    "is_suspicious": false
+  },
+  "M19-TX-00071": {
+    "scenario_id": "M19-S07",
+    "split": "holdout",
+    "account_key": "M19-ACC-BENEF",
+    "is_suspicious": false
+  },
+  "M19-TX-00072": {
+    "scenario_id": "M19-S07",
+    "split": "holdout",
+    "account_key": "M19-ACC-BENEF",
+    "is_suspicious": true
+  },
+  "M19-TX-00073": {
+    "scenario_id": "M19-S07",
+    "split": "holdout",
+    "account_key": "M19-ACC-BENEF",
+    "is_suspicious": true
+  },
+  "M19-TX-00074": {
+    "scenario_id": "M19-S08",
+    "split": "holdout",
+    "account_key": "M19-ACC-CROSS-1",
+    "is_suspicious": false
+  },
+  "M19-TX-00075": {
+    "scenario_id": "M19-S08",
+    "split": "holdout",
+    "account_key": "M19-ACC-CROSS-1",
+    "is_suspicious": false
+  },
+  "M19-TX-00076": {
+    "scenario_id": "M19-S08",
+    "split": "holdout",
+    "account_key": "M19-ACC-CROSS-1",
+    "is_suspicious": false
+  },
+  "M19-TX-00077": {
+    "scenario_id": "M19-S08",
+    "split": "holdout",
+    "account_key": "M19-ACC-CROSS-1",
+    "is_suspicious": false
+  },
+  "M19-TX-00078": {
+    "scenario_id": "M19-S08",
+    "split": "holdout",
+    "account_key": "M19-ACC-CROSS-1",
+    "is_suspicious": false
+  },
+  "M19-TX-00079": {
+    "scenario_id": "M19-S08",
+    "split": "holdout",
+    "account_key": "M19-ACC-CROSS-1",
+    "is_suspicious": false
+  },
+  "M19-TX-00080": {
+    "scenario_id": "M19-S08",
+    "split": "holdout",
+    "account_key": "M19-ACC-CROSS-1",
+    "is_suspicious": false
+  },
+  "M19-TX-00081": {
+    "scenario_id": "M19-S08",
+    "split": "holdout",
+    "account_key": "M19-ACC-CROSS-1",
+    "is_suspicious": false
+  },
+  "M19-TX-00082": {
+    "scenario_id": "M19-S08",
+    "split": "holdout",
+    "account_key": "M19-ACC-CROSS-1",
+    "is_suspicious": true
+  },
+  "M19-TX-00083": {
+    "scenario_id": "M19-S08",
+    "split": "holdout",
+    "account_key": "M19-ACC-CROSS-1",
+    "is_suspicious": true
+  },
+  "M19-TX-00084": {
+    "scenario_id": "M19-S09",
+    "split": "holdout",
+    "account_key": "M19-ACC-BENIGN-HV",
+    "is_suspicious": false
+  },
+  "M19-TX-00085": {
+    "scenario_id": "M19-S09",
+    "split": "holdout",
+    "account_key": "M19-ACC-BENIGN-HV",
+    "is_suspicious": false
+  },
+  "M19-TX-00086": {
+    "scenario_id": "M19-S09",
+    "split": "holdout",
+    "account_key": "M19-ACC-BENIGN-HV",
+    "is_suspicious": false
+  },
+  "M19-TX-00087": {
+    "scenario_id": "M19-S09",
+    "split": "holdout",
+    "account_key": "M19-ACC-BENIGN-HV",
+    "is_suspicious": false
+  },
+  "M19-TX-00088": {
+    "scenario_id": "M19-S09",
+    "split": "holdout",
+    "account_key": "M19-ACC-BENIGN-HV",
+    "is_suspicious": false
+  },
+  "M19-TX-00089": {
+    "scenario_id": "M19-S09",
+    "split": "holdout",
+    "account_key": "M19-ACC-BENIGN-HV",
+    "is_suspicious": false
+  },
+  "M19-TX-00090": {
+    "scenario_id": "M19-S09",
+    "split": "holdout",
+    "account_key": "M19-ACC-BENIGN-HV",
+    "is_suspicious": false
+  },
+  "M19-TX-00091": {
+    "scenario_id": "M19-S09",
+    "split": "holdout",
+    "account_key": "M19-ACC-BENIGN-HV",
+    "is_suspicious": false
+  },
+  "M19-TX-00092": {
+    "scenario_id": "M19-S09",
+    "split": "holdout",
+    "account_key": "M19-ACC-BENIGN-HV",
+    "is_suspicious": false
+  },
+  "M19-TX-00093": {
+    "scenario_id": "M19-S09",
+    "split": "holdout",
+    "account_key": "M19-ACC-BENIGN-HV",
+    "is_suspicious": false
+  },
+  "M19-TX-00094": {
+    "scenario_id": "M19-S09",
+    "split": "holdout",
+    "account_key": "M19-ACC-BENIGN-HV",
+    "is_suspicious": false
+  },
+  "M19-TX-00095": {
+    "scenario_id": "M19-S09",
+    "split": "holdout",
+    "account_key": "M19-ACC-BENIGN-HV",
+    "is_suspicious": false
+  },
+  "M19-TX-00096": {
+    "scenario_id": "M19-S10",
+    "split": "holdout",
+    "account_key": "M19-ACC-FP-CHAL",
+    "is_suspicious": false
+  },
+  "M19-TX-00097": {
+    "scenario_id": "M19-S10",
+    "split": "holdout",
+    "account_key": "M19-ACC-FP-CHAL",
+    "is_suspicious": false
+  },
+  "M19-TX-00098": {
+    "scenario_id": "M19-S10",
+    "split": "holdout",
+    "account_key": "M19-ACC-FP-CHAL",
+    "is_suspicious": false
+  },
+  "M19-TX-00099": {
+    "scenario_id": "M19-S10",
+    "split": "holdout",
+    "account_key": "M19-ACC-FP-CHAL",
+    "is_suspicious": false
+  },
+  "M19-TX-00100": {
+    "scenario_id": "M19-S10",
+    "split": "holdout",
+    "account_key": "M19-ACC-FP-CHAL",
+    "is_suspicious": false
+  },
+  "M19-TX-00101": {
+    "scenario_id": "M19-S10",
+    "split": "holdout",
+    "account_key": "M19-ACC-FP-CHAL",
+    "is_suspicious": false
+  },
+  "M19-TX-00102": {
+    "scenario_id": "M19-S10",
+    "split": "holdout",
+    "account_key": "M19-ACC-FP-CHAL",
+    "is_suspicious": false
+  },
+  "M19-TX-00103": {
+    "scenario_id": "M19-S10",
+    "split": "holdout",
+    "account_key": "M19-ACC-FP-CHAL",
+    "is_suspicious": false
+  },
+  "M19-TX-00104": {
+    "scenario_id": "M19-S10",
+    "split": "holdout",
+    "account_key": "M19-ACC-FP-CHAL",
+    "is_suspicious": false
+  },
+  "M19-TX-00105": {
+    "scenario_id": "M19-S10",
+    "split": "holdout",
+    "account_key": "M19-ACC-FP-CHAL",
+    "is_suspicious": false
+  },
+  "M19-TX-00106": {
+    "scenario_id": "M19-S10",
+    "split": "holdout",
+    "account_key": "M19-ACC-FP-CHAL",
+    "is_suspicious": false
+  },
+  "M19-TX-00107": {
+    "scenario_id": "M19-S10",
+    "split": "holdout",
+    "account_key": "M19-ACC-FP-CHAL",
+    "is_suspicious": false
+  },
+  "M19-TX-00108": {
+    "scenario_id": "M19-S10",
+    "split": "holdout",
+    "account_key": "M19-ACC-FP-CHAL",
+    "is_suspicious": false
+  }
+}

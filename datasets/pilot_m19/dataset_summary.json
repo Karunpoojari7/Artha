@@ -1,0 +1,7 @@
+{
+  "total_scenarios": 10,
+  "total_transactions": 108,
+  "suspicious_transactions": 16,
+  "benign_transactions": 92,
+  "accounts": 10
+}
