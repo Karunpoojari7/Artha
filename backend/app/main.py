@@ -13,6 +13,7 @@ from app.core.database import check_database_health
 from app.core.errors import register_exception_handlers
 from app.core.logging import configure_logging, correlation_id_ctx, generate_correlation_id
 from app.core.security import SecurityHeadersMiddleware
+from app.modules.artha_guard.router import auth_router, users_router
 
 logger = logging.getLogger("artha.main")
 
@@ -90,6 +91,8 @@ def create_app() -> FastAPI:
             },
         )
 
+    v1_router.include_router(auth_router)
+    v1_router.include_router(users_router)
     app.include_router(v1_router)
     return app
 

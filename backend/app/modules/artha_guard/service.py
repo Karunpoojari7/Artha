@@ -1,0 +1,285 @@
+"""Business logic for ARTHA GUARD identity, session rotation, and account lifecycle."""
+
+import uuid
+from datetime import UTC, datetime, timedelta
+
+from fastapi import status
+from sqlalchemy import or_, select, update
+from sqlalchemy.orm import Session
+
+from app.core.config import get_settings
+from app.core.errors import ArthaError
+from app.models import RefreshToken, User
+from app.modules.artha_guard.audit import record_audit_event
+from app.modules.artha_guard.schemas import (
+    LoginRequest,
+    RegisterRequest,
+    TokenResponse,
+    UpdateProfileRequest,
+)
+from app.modules.artha_guard.security import (
+    create_access_token,
+    generate_refresh_token,
+    hash_password,
+    hash_refresh_token,
+    verify_password,
+)
+
+
+def _as_utc(dt: datetime) -> datetime:
+    return dt if dt.tzinfo is not None else dt.replace(tzinfo=UTC)
+
+
+def _issue_session_tokens(
+    db: Session,
+    *,
+    user: User,
+    family_id: uuid.UUID | None = None,
+) -> tuple[TokenResponse, RefreshToken]:
+    settings = get_settings()
+    raw_refresh = generate_refresh_token()
+    token_family = family_id or uuid.uuid4()
+    expires_at = datetime.now(UTC) + timedelta(days=settings.refresh_token_expire_days)
+
+    refresh_record = RefreshToken(
+        user_id=user.id,
+        token_family_id=token_family,
+        token_hash=hash_refresh_token(raw_refresh),
+        expires_at=expires_at,
+    )
+    db.add(refresh_record)
+    db.flush()
+
+    access_token, expires_in = create_access_token(user_id=user.id, role=user.role)
+    return (
+        TokenResponse(
+            access_token=access_token,
+            refresh_token=raw_refresh,
+            expires_in=expires_in,
+        ),
+        refresh_record,
+    )
+
+
+def register_user(db: Session, payload: RegisterRequest) -> User:
+    """Register a new customer account with Argon2id password hashing."""
+    filters = []
+    if payload.email:
+        filters.append(User.email == payload.email)
+    if payload.phone:
+        filters.append(User.phone == payload.phone)
+
+    existing = db.scalar(select(User).where(or_(*filters)))
+    if existing is not None:
+        raise ArthaError(
+            code="ACCOUNT_EXISTS",
+            message="An account with these details already exists.",
+            status_code=status.HTTP_409_CONFLICT,
+        )
+
+    user = User(
+        email=payload.email,
+        phone=payload.phone,
+        password_hash=hash_password(payload.password),
+        display_name=payload.display_name,
+        role="customer",
+        status="active",
+        preferences={},
+    )
+    db.add(user)
+    db.flush()
+
+    record_audit_event(
+        db,
+        actor_id=user.id,
+        action="auth.register",
+        resource_type="user",
+        resource_id=str(user.id),
+        metadata={"role": user.role},
+    )
+    db.commit()
+    db.refresh(user)
+    return user
+
+
+def authenticate_user(db: Session, payload: LoginRequest) -> TokenResponse:
+    """Authenticate user credentials and issue access + refresh tokens."""
+    identifier = payload.identifier.strip()
+    lowered = identifier.lower()
+    user = db.scalar(
+        select(User).where(or_(User.email == lowered, User.phone == identifier))
+    )
+
+    if (
+        user is None
+        or user.password_hash is None
+        or not verify_password(payload.password, user.password_hash)
+    ):
+        record_audit_event(
+            db,
+            actor_id=user.id if user else None,
+            action="auth.login_failed",
+            resource_type="session",
+            metadata={"reason": "invalid_credentials"},
+        )
+        db.commit()
+        raise ArthaError(
+            code="INVALID_CREDENTIALS",
+            message="Invalid credentials.",
+            status_code=status.HTTP_401_UNAUTHORIZED,
+        )
+
+    if user.status != "active":
+        raise ArthaError(
+            code="ACCOUNT_INACTIVE",
+            message="This account is not active.",
+            status_code=status.HTTP_403_FORBIDDEN,
+        )
+
+    tokens, refresh_record = _issue_session_tokens(db, user=user)
+    record_audit_event(
+        db,
+        actor_id=user.id,
+        action="auth.login_success",
+        resource_type="session",
+        resource_id=str(refresh_record.token_family_id),
+    )
+    db.commit()
+    return tokens
+
+
+def rotate_refresh_token(db: Session, raw_refresh_token: str) -> TokenResponse:
+    """Rotate refresh token and revoke entire token family if reuse is detected."""
+    token_hash = hash_refresh_token(raw_refresh_token)
+    existing = db.scalar(select(RefreshToken).where(RefreshToken.token_hash == token_hash))
+    if existing is None:
+        raise ArthaError(
+            code="INVALID_REFRESH_TOKEN",
+            message="The refresh token is invalid.",
+            status_code=status.HTTP_401_UNAUTHORIZED,
+        )
+
+    now = datetime.now(UTC)
+    if existing.revoked_at is not None:
+        # Token replay detected: revoke all tokens in this family immediately.
+        db.execute(
+            update(RefreshToken)
+            .where(
+                RefreshToken.token_family_id == existing.token_family_id,
+                RefreshToken.revoked_at.is_(None),
+            )
+            .values(revoked_at=now)
+        )
+        record_audit_event(
+            db,
+            actor_id=existing.user_id,
+            action="auth.refresh_token_reuse_detected",
+            resource_type="session",
+            resource_id=str(existing.token_family_id),
+        )
+        db.commit()
+        raise ArthaError(
+            code="TOKEN_REUSE_DETECTED",
+            message="Session revoked due to refresh token reuse.",
+            status_code=status.HTTP_401_UNAUTHORIZED,
+        )
+
+    if _as_utc(existing.expires_at) <= now:
+        existing.revoked_at = now
+        db.commit()
+        raise ArthaError(
+            code="REFRESH_TOKEN_EXPIRED",
+            message="The refresh token has expired.",
+            status_code=status.HTTP_401_UNAUTHORIZED,
+        )
+
+    user = db.get(User, existing.user_id)
+    if user is None or user.status != "active":
+        raise ArthaError(
+            code="ACCOUNT_INACTIVE",
+            message="This account is not active.",
+            status_code=status.HTTP_401_UNAUTHORIZED,
+        )
+
+    tokens, new_record = _issue_session_tokens(
+        db, user=user, family_id=existing.token_family_id
+    )
+    existing.revoked_at = now
+    existing.replaced_by_token_id = new_record.id
+    record_audit_event(
+        db,
+        actor_id=user.id,
+        action="auth.refresh",
+        resource_type="session",
+        resource_id=str(existing.token_family_id),
+    )
+    db.commit()
+    return tokens
+
+
+def logout_session(db: Session, raw_refresh_token: str) -> None:
+    """Revoke the active refresh token family on logout."""
+    token_hash = hash_refresh_token(raw_refresh_token)
+    existing = db.scalar(select(RefreshToken).where(RefreshToken.token_hash == token_hash))
+    if existing is None:
+        return
+
+    now = datetime.now(UTC)
+    db.execute(
+        update(RefreshToken)
+        .where(
+            RefreshToken.token_family_id == existing.token_family_id,
+            RefreshToken.revoked_at.is_(None),
+        )
+        .values(revoked_at=now)
+    )
+    record_audit_event(
+        db,
+        actor_id=existing.user_id,
+        action="auth.logout",
+        resource_type="session",
+        resource_id=str(existing.token_family_id),
+    )
+    db.commit()
+
+
+def update_user_profile(db: Session, user: User, payload: UpdateProfileRequest) -> User:
+    """Update permitted profile fields for the authenticated user."""
+    updated_fields: list[str] = []
+    if payload.display_name is not None:
+        user.display_name = payload.display_name.strip()
+        updated_fields.append("display_name")
+    if payload.preferences is not None:
+        user.preferences = {**user.preferences, **payload.preferences}
+        updated_fields.append("preferences")
+
+    record_audit_event(
+        db,
+        actor_id=user.id,
+        action="user.profile_updated",
+        resource_type="user",
+        resource_id=str(user.id),
+        metadata={"fields": updated_fields},
+    )
+    db.commit()
+    db.refresh(user)
+    return user
+
+
+def request_account_deletion(db: Session, user: User) -> None:
+    """Mark account for deletion and revoke all active refresh sessions."""
+    now = datetime.now(UTC)
+    user.status = "deletion_requested"
+    db.execute(
+        update(RefreshToken)
+        .where(RefreshToken.user_id == user.id, RefreshToken.revoked_at.is_(None))
+        .values(revoked_at=now)
+    )
+    record_audit_event(
+        db,
+        actor_id=user.id,
+        action="user.deletion_requested",
+        resource_type="user",
+        resource_id=str(user.id),
+    )
+    db.commit()

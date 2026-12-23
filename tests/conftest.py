@@ -7,6 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.engine import Engine
+from sqlalchemy.orm import sessionmaker
 
 from app.core import database as db_module
 from app.core.config import get_settings
@@ -41,6 +42,11 @@ def client(
     monkeypatch.setenv("ARTHA_DATABASE_URL", f"sqlite:///{test_db_path}")
     get_settings.cache_clear()
     monkeypatch.setattr(db_module, "engine", test_engine)
+    monkeypatch.setattr(
+        db_module,
+        "SessionLocal",
+        sessionmaker(bind=test_engine, autoflush=False, autocommit=False, expire_on_commit=False),
+    )
 
     app = create_app()
     with TestClient(app) as test_client:
