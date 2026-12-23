@@ -168,3 +168,8 @@
 - **Provider Framework & Transport (`provider.py`):** Added `ProviderConfig`, `ProviderHealthState`, `validate_outbound_endpoint()` (HTTPS + allowlist + DNS private/reserved IP blocking), `ProtectedProviderTransport` (redirect blocking, timeouts, max response bytes, rate/retry limits, protected credentials), and 3 synthetic adapters (`synthetic_infra_v1`, `synthetic_threat_feed_v1`, `synthetic_fraud_intel_v1`).
 - **Correlation & Conflict Management (`provider_service.py`, `router.py`):** Added `GET /v1/intel/providers` and `POST /v1/intel/providers/query` with stale filtering, conflict detection (`contested`), and reliability-aware corroboration without score averaging.
 - **Web UI (`apps/web/src/app/intel/page.tsx`):** Added allowlisted provider status badges and `Compare Sources` multi-provider comparison display; kept Mobile read-only.
+
+## Milestone 16 — PostgreSQL 16, Infrastructure Validation & Deployment Foundation
+- **Docker & PostgreSQL Config:** Fixed `backend/Dockerfile` + `docker-compose.yml` build context so `intelligence/` is included in container builds; added least-privilege `artha_app` role in `infrastructure/postgres/init.sql` and `.env.example`; validated `docker-compose config -q` (`exit 0`).
+- **Shared Rate Limiting (`rate_limit.py`):** Implemented `DistributedRateLimiter` using Redis sorted sets (`artha:ratelimit:<key>`) with automatic fallback to `SlidingWindowRateLimiter`.
+- **Verification & Host Blocker:** Verified `0001`–`0009` schema, `BIGINT` paise, rollback isolation, and health sanitization on SQLite (`tests/test_infrastructure_and_deployment.py`). Live PostgreSQL 16 execution and `pg_dump`/`pg_restore` remain blocked on host (`com.docker.service` stopped; no local PostgreSQL 16 installed).

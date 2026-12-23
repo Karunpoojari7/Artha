@@ -10,10 +10,11 @@ RUN groupadd --gid 10001 artha && \
 
 WORKDIR /app
 
-COPY pyproject.toml ./
-COPY app ./app
-COPY alembic.ini ./
-COPY alembic ./alembic
+COPY backend/pyproject.toml ./
+COPY backend/app ./app
+COPY backend/alembic.ini ./
+COPY backend/alembic ./alembic
+COPY intelligence ./intelligence
 
 RUN pip install --upgrade pip && \
     pip install . && \
