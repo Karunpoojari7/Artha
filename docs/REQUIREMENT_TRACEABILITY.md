@@ -20,3 +20,4 @@ Maps master requirements in `../ARTHA-Documentation` to `ARTHA-Platform` impleme
 | `SRS §5` Error Handling | Stable error codes, safe messages, correlation IDs | `backend/app/core/errors.py`, `backend/app/main.py` | Implemented & Tested |
 | `API_SPECIFICATION.md §1` | Versioned `/v1` REST API, CORS, security headers | `backend/app/main.py`, `backend/app/core/security.py` | Implemented & Tested |
 | `SECURITY_REQUIREMENTS.md §6` | Non-root container, reproducible Docker environment | `backend/Dockerfile`, `docker-compose.yml` | Implemented |
+| `PRODUCT_REQUIREMENTS.md §8` | Web Analyst Console (Overview, Alerts, Cases, Transactions, TRACE, SENTINEL, CONNECT) | `apps/web/src/app/*`, `apps/web/src/components/*` | Tested (Vitest + Build) |

@@ -1,0 +1,17 @@
+@import "tailwindcss";
+
+:root {
+  --artha-navy: #0f172a;
+  --artha-navy-soft: #1e293b;
+  --artha-blue: #1d4ed8;
+  --artha-bg: #f8fafc;
+  --artha-surface: #ffffff;
+  --artha-border: #e2e8f0;
+}
+
+body {
+  background-color: var(--artha-bg);
+  color: var(--artha-navy);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}

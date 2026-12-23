@@ -88,3 +88,10 @@
 
 
 
+
+## 2026-12-23 — Milestone 8: Web Analyst Console (`apps/web`)
+
+- **Frontend Stack:** Initialized Next.js 15 / React 19 / TypeScript / Tailwind CSS v4 application in `apps/web` with enterprise light theme (`#0F172A` navy sidebar, `#1D4ED8` restrained blue accents, `#FFFFFF` cards, `#F8FAFC` canvas).
+- **Auth & Security:** Implemented `AuthProvider` (`src/lib/auth-context.tsx`) holding JWTs strictly in React memory (zero `localStorage`/`sessionStorage`), protected routes via `AppShell`, role-gated controls, and JSX-escaped rendering.
+- **Workspaces Connected to `/v1` APIs:** Implemented Executive Overview (`/`), Alert Management & Notifications (`/alerts`), Investigation Case Workspace & Evidence/Report (`/cases`), Transaction Explorer with integer-paise INR formatting (`/transactions`), Interactive SVG TRACE Relationship Explorer (`/trace`), SENTINEL Risk & Model Governance Workspace (`/sentinel`), and CONNECT Connections/Consents/CSV Preview & Import (`/connect`).
+- **Verification & Docs:** Added 5 Vitest + Testing Library suites (`13 passed`), passed `next lint` and `next build`, and authored `docs/ARTHA_WEB_CONSOLE_ARCHITECTURE.md`, `docs/ARTHA_WEB_CONSOLE_USER_GUIDE.md`, and `docs/ARTHA_WEB_CONSOLE_SECURITY.md`.
