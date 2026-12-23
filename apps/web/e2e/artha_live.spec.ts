@@ -53,13 +53,24 @@ test.describe("ARTHA Live Frontend-to-Backend Integration", () => {
     expect(storageCounts.ls).toBe(0);
     expect(storageCounts.ss).toBe(0);
 
-    // 2. CONNECT: create connection, grant consent, generate synthetic data
+    // 2. CONNECT: create connection, grant consent, preview/import CSV & generate synthetic data
     await page.getByRole("link", { name: "CONNECT Data" }).click();
     await expect(page).toHaveURL(/\/connect/);
     await page.getByRole("button", { name: "Add Connection" }).click();
     await expect(page.getByText(/Created synthetic connection/i)).toBeVisible();
     await page.getByRole("button", { name: "Grant Ingest Consent" }).first().click();
     await expect(page.getByText(/Ingest consent granted/i)).toBeVisible();
+    await page.locator('input[type="file"]').setInputFiles({
+      name: "e2e_statement.csv",
+      mimeType: "text/csv",
+      buffer: Buffer.from(
+        "occurred_at,amount,direction,transaction_type,counterparty_name,upi_reference\n2026-12-01T10:15:00Z,2500.00,DEBIT,UPI,Test Merchant,UPI-E2E-001\n"
+      ),
+    });
+    await page.getByRole("button", { name: "Preview CSV" }).click();
+    await expect(page.getByText(/CSV preview loaded/i)).toBeVisible();
+    await page.getByRole("button", { name: "Confirm Import" }).click();
+    await expect(page.getByText(/CSV import committed/i)).toBeVisible();
     await page.getByRole("button", { name: /Generate 15 Synthetic Transactions/i }).click();
     await expect(page.getByText(/Generated 15 synthetic/i)).toBeVisible();
 
@@ -104,7 +115,20 @@ test.describe("ARTHA Live Frontend-to-Backend Integration", () => {
     await page.getByRole("button", { name: "Generate Report" }).click();
     await expect(page.getByText("Investigation Report Preview")).toBeVisible();
 
-    // 7. Logout & verify protected route redirects
+    // 7. Alerts workspace
+    await page.getByRole("link", { name: "Alerts" }).click();
+    await expect(page).toHaveURL(/\/alerts/);
+    await expect(page.getByRole("heading", { name: "Alert Management" })).toBeVisible();
+
+    // 8. Page reload clears in-memory session -> redirects to /login
+    await page.reload();
+    await expect(page).toHaveURL(/\/login/);
+
+    // 9. Re-login and test explicit logout
+    await page.getByLabel(/Email or Phone Identifier/i).fill(ANALYST_EMAIL);
+    await page.getByLabel(/Password/i).fill(ANALYST_PASS);
+    await page.getByRole("button", { name: /Sign in/i }).click();
+    await expect(page).toHaveURL(/\/$/);
     await page.getByRole("button", { name: /Sign out/i }).click();
     await expect(page).toHaveURL(/\/login/);
     await page.goto("/alerts");
