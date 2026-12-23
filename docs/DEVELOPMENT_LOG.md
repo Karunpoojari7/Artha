@@ -121,3 +121,10 @@
 - **Security & Observability Hardening:** Added `SlidingWindowRateLimiter` (`429`) on `/v1/auth/login`, `OpsMetricsRegistry` + role-gated `GET /v1/ops/metrics` (`analyst`/`admin`), Next.js `Content-Security-Policy` + security headers in `apps/web/next.config.ts`, and `android:usesCleartextTraffic="false"` in `apps/mobile`.
 - **Security Regression Suite:** Added `tests/test_enterprise_security.py` verifying login rate limiting, security headers, privilege-escalation/RBAC on `/v1/ops/metrics`, and immediate disabled-account revocation across access and refresh tokens.
 - **Enterprise Readiness Documentation:** Created `ARTHA_ENTERPRISE_THREAT_MODEL.md`, `ARTHA_ENTERPRISE_SECURITY_REVIEW.md`, `ARTHA_OBSERVABILITY.md`, `ARTHA_DEPLOYMENT_ARCHITECTURE.md`, `ARTHA_PILOT_READINESS_CHECKLIST.md`, `ARTHA_PRIVACY_AND_REGULATORY_REVIEW.md`, and `ARTHA_DEPENDENCY_INVENTORY.md`.
+
+## 2026-12-23 — Milestone 12.1: Enterprise Readiness Blocker Remediation
+
+- **npm Audit Remediation:** Upgraded `next` and `eslint-config-next` to `16.5.3` (`eslint.config.mjs` flat config), resolving both `postcss` vulnerabilities (`npm audit --omit=dev` now reports 0 vulnerabilities).
+- **Evidence Encryption at Rest:** Implemented `AES-256-GCM` envelope encryption (`ARTHAENC1`) and DEK/KEK rotation (`evidence_crypto.py`) in `evidence_store.py`, preserving SHA-256 plaintext verification and custody history.
+- **Multi-Tenancy & Distributed Rate Limiting Designs:** Authored `ARTHA_MULTI_TENANCY_ARCHITECTURE.md` (ADR-012 + PostgreSQL RLS) and `ARTHA_RATE_LIMITING_ARCHITECTURE.md` (Redis Lua sliding-window design).
+- **Environment Blockers:** Re-verified PostgreSQL 16 (Docker Desktop `com.docker.service` stopped/requires elevation) and Android APK build (`flutter doctor` reports missing Android SDK) remain blocked on host.

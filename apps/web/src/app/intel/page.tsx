@@ -116,7 +116,9 @@ export default function IntelPage() {
   }, [accessToken, reviewFilter]);
 
   useEffect(() => {
-    void loadIntel();
+    queueMicrotask(() => {
+      void loadIntel();
+    });
   }, [loadIntel]);
 
   const runAnalysis = async () => {

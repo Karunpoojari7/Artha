@@ -7,6 +7,12 @@ import tempfile
 import uuid
 from pathlib import Path
 
+from app.modules.artha_response.evidence_crypto import (
+    ENVELOPE_MAGIC,
+    open_evidence_envelope,
+    seal_evidence_envelope,
+)
+
 EVIDENCE_STORAGE_ROOT = Path(__file__).resolve().parents[3] / ".artha_evidence"
 MAX_EVIDENCE_BYTES = 10 * 1024 * 1024  # 10 MB
 
@@ -91,11 +97,15 @@ def validate_and_store_evidence_file(
     if not target_path.is_relative_to(case_dir) or target_path.is_symlink():
         raise ValueError("Path traversal or symlink detected.")
 
+    # Encrypt plaintext using AEAD envelope (AES-256-GCM) before atomic disk write
+    aad = f"{case_id}:{stored_name}".encode()
+    sealed_bytes = seal_evidence_envelope(content, aad=aad)
+
     # Atomic write via temp file in same directory + os.replace
     fd, tmp_name = tempfile.mkstemp(dir=case_dir, prefix=".tmp_", suffix=ext)
     try:
         with os.fdopen(fd, "wb") as handle:
-            handle.write(content)
+            handle.write(sealed_bytes)
             handle.flush()
             os.fsync(handle.fileno())
         os.replace(tmp_name, target_path)
@@ -137,6 +147,14 @@ def verify_and_read_evidence_file(
     if not resolved_target.is_relative_to(case_dir) or not resolved_target.is_file():
         return False, None, None
 
-    data = resolved_target.read_bytes()
+    raw_disk = resolved_target.read_bytes()
+    if raw_disk.startswith(ENVELOPE_MAGIC):
+        aad = f"{case_id}:{stored_filename}".encode()
+        ok, plaintext = open_evidence_envelope(raw_disk, aad=aad)
+        if not ok or plaintext is None:
+            return False, None, None
+        data = plaintext
+    else:
+        data = raw_disk
     actual_sha = hashlib.sha256(data).hexdigest()
     return actual_sha == expected_sha256, data, actual_sha

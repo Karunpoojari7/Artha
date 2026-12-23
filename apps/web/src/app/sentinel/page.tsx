@@ -79,7 +79,9 @@ export default function SentinelPage() {
   }, [accessToken]);
 
   useEffect(() => {
-    void loadSentinel();
+    queueMicrotask(() => {
+      void loadSentinel();
+    });
   }, [loadSentinel]);
 
   const trainBaseline = async () => {

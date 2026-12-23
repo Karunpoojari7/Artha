@@ -100,7 +100,9 @@ export default function DashboardPage() {
   }, [accessToken]);
 
   useEffect(() => {
-    void loadData();
+    queueMicrotask(() => {
+      void loadData();
+    });
   }, [loadData]);
 
   const criticalHighCount =

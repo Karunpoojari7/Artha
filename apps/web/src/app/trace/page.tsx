@@ -58,7 +58,9 @@ export default function TracePage() {
   }, [accessToken]);
 
   useEffect(() => {
-    void loadGraph();
+    queueMicrotask(() => {
+      void loadGraph();
+    });
   }, [loadGraph]);
 
   const buildGraph = async () => {

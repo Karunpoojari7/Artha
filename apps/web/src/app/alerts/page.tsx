@@ -85,7 +85,9 @@ export default function AlertsPage() {
   }, [accessToken, severityFilter, statusFilter]);
 
   useEffect(() => {
-    void loadAlerts();
+    queueMicrotask(() => {
+      void loadAlerts();
+    });
   }, [loadAlerts]);
 
   const selectAlert = async (id: string) => {

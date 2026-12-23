@@ -35,7 +35,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [sessionExpired, setSessionExpired] = useState(false);
   const refreshPromiseRef = useRef<Promise<string | null> | null>(null);
   const refreshTokenRef = useRef<string | null>(null);
-  refreshTokenRef.current = refreshToken;
+  useEffect(() => {
+    refreshTokenRef.current = refreshToken;
+  }, [refreshToken]);
 
   const handleUnauthorized = useCallback(() => {
     setAccessToken(null);

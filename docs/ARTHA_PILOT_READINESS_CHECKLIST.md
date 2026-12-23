@@ -5,10 +5,11 @@
 | # | Gate | Status | Evidence / Notes |
 |---|---|---|---|
 | 1 | Backend unit & integration tests (SQLite) | **PASS** | `pytest ../tests` (all 7 modules + security suites) |
-| 2 | Web Console tests, lint & production build | **PASS** | Vitest + ESLint + `next build` + CSP/security headers |
+| 2 | Web Console tests, lint & production build | **PASS** | Vitest (15/15) + ESLint 9 + Next.js 16.5.3 build + CSP/security headers |
 | 3 | Mobile static analysis & unit/widget tests | **PASS** | `flutter analyze` (0 issues) + `flutter test` (6/6) |
 | 4 | PostgreSQL 16 migrations (`0001`–`0008`) & regression | **BLOCKED** | Docker Desktop `com.docker.service` stopped on host |
 | 5 | PostgreSQL + Evidence Vault backup/restore drill | **BLOCKED** | Pending PostgreSQL container startup |
 | 6 | Android APK debug & release compilation | **BLOCKED** | Android SDK not installed on host |
-| 7 | `npm audit` prod dependency triage | **OPEN** | 1 moderate, 1 high reported in `apps/web` |
-| 8 | Multi-organization tenant isolation | **DEFERRED** | Single-org user-scoped model; org ADR needed for multi-bank pilot |
+| 7 | `npm audit --omit=dev` prod dependency scan | **PASS** | **0 vulnerabilities** (`next@16.5.3` / `postcss` patched) |
+| 8 | Evidence encryption at rest (local AEAD) | **PASS** | `AES-256-GCM` (`ARTHAENC1`) + key rotation verified; KMS adapter deferred |
+| 9 | Multi-organization tenant isolation | **DESIGNED** | ADR-012 authored (`ARTHA_MULTI_TENANCY_ARCHITECTURE.md`); migration pending approval |

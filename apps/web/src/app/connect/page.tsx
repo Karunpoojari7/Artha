@@ -72,7 +72,9 @@ export default function ConnectPage() {
   }, [accessToken, selectedConnId, selectedConsentId]);
 
   useEffect(() => {
-    void loadConnect();
+    queueMicrotask(() => {
+      void loadConnect();
+    });
   }, [loadConnect]);
 
   const createConnection = async (e: React.FormEvent) => {

@@ -55,7 +55,9 @@ export default function TransactionsPage() {
   }, [accessToken, directionFilter]);
 
   useEffect(() => {
-    void loadTransactions();
+    queueMicrotask(() => {
+      void loadTransactions();
+    });
   }, [loadTransactions]);
 
   const triggerAssessment = async (txId: string) => {

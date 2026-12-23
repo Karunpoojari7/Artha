@@ -97,7 +97,9 @@ export default function CasesPage() {
   }, [accessToken]);
 
   useEffect(() => {
-    void loadCases();
+    queueMicrotask(() => {
+      void loadCases();
+    });
   }, [loadCases]);
 
   const selectCase = async (c: CaseItem) => {
