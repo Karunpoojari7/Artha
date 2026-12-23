@@ -2,6 +2,10 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import { AppShell } from "@/components/AppShell";
+import {
+  InvestigationContextBar,
+  useCaseQueryContext,
+} from "@/components/InvestigationContextBar";
 import { MetricCard } from "@/components/MetricCard";
 import { StatusBadge } from "@/components/StatusBadge";
 import { EmptyState, ErrorState, LoadingState } from "@/components/DataState";
@@ -140,6 +144,7 @@ interface MultiProviderResult {
 
 export default function IntelPage() {
   const { accessToken, user } = useAuth();
+  const { caseId: queryCaseId } = useCaseQueryContext();
   const [overview, setOverview] = useState<IntelOverview | null>(null);
   const [findings, setFindings] = useState<IntelFinding[]>([]);
   const [selected, setSelected] = useState<IntelFindingDetail | null>(null);
@@ -359,6 +364,7 @@ export default function IntelPage() {
 
   return (
     <AppShell title="ARTHA INTEL Analytics" breadcrumb="INTEL">
+      <InvestigationContextBar activeStep="intel" caseId={queryCaseId} />
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white p-4">
         <div className="text-xs text-slate-600">
           <strong className="text-slate-900">Investigative Intelligence:</strong>{" "}

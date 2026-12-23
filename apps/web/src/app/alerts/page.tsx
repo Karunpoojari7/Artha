@@ -1,7 +1,12 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
+import {
+  InvestigationContextBar,
+  useCaseQueryContext,
+} from "@/components/InvestigationContextBar";
 import { StatusBadge } from "@/components/StatusBadge";
 import { EmptyState, ErrorState, LoadingState } from "@/components/DataState";
 import { useAuth } from "@/lib/auth-context";
@@ -40,6 +45,8 @@ interface CommentItem {
 
 export default function AlertsPage() {
   const { accessToken, user } = useAuth();
+  const router = useRouter();
+  const { caseId: queryCaseId } = useCaseQueryContext();
   const [alerts, setAlerts] = useState<AlertItem[]>([]);
   const [selected, setSelected] = useState<AlertDetail | null>(null);
   const [comments, setComments] = useState<CommentItem[]>([]);
@@ -139,6 +146,36 @@ export default function AlertsPage() {
     setCommentBody("");
   };
 
+  const openCaseFromAlert = async () => {
+    if (!accessToken || !selected) return;
+    setActionMsg(null);
+    try {
+      const priorityMap: Record<string, string> = {
+        CRITICAL: "P1",
+        HIGH: "P2",
+        MEDIUM: "P3",
+        LOW: "P4",
+      };
+      const created = await apiRequest<{ id: string }>("/cases", {
+        method: "POST",
+        token: accessToken,
+        body: {
+          title: `Case: ${selected.title}`,
+          description: selected.summary || `Investigation opened from alert ${selected.id}`,
+          category: selected.alert_type || "suspected_fraud",
+          severity: selected.severity,
+          priority_level: priorityMap[selected.severity] ?? "P2",
+          alert_ids: [selected.id],
+        },
+      });
+      router.push(`/cases?caseId=${created.id}`);
+    } catch (err) {
+      setActionMsg(
+        err instanceof ApiError ? err.message : "Failed to open investigation case."
+      );
+    }
+  };
+
   const filteredAlerts = alerts.filter((a) => {
     if (!searchQuery.trim()) return true;
     const q = searchQuery.toLowerCase();
@@ -151,6 +188,7 @@ export default function AlertsPage() {
 
   return (
     <AppShell title="Alert Management" breadcrumb="Alerts">
+      <InvestigationContextBar activeStep="alert" caseId={queryCaseId} />
       <div className="mb-4 flex flex-wrap items-center gap-3 rounded-lg border border-slate-200 bg-white p-3">
         <input
           type="search"
@@ -261,9 +299,16 @@ export default function AlertsPage() {
                       {selected.id}
                     </p>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <StatusBadge value={selected.severity} />
                     <StatusBadge value={selected.status} />
+                    <button
+                      type="button"
+                      onClick={() => void openCaseFromAlert()}
+                      className="rounded border border-blue-700 bg-blue-50 px-2.5 py-1 text-[11px] font-medium text-blue-800 hover:bg-blue-100"
+                    >
+                      Open Investigation Case
+                    </button>
                   </div>
                 </div>
 

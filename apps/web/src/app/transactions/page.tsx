@@ -2,6 +2,10 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import { AppShell } from "@/components/AppShell";
+import {
+  InvestigationContextBar,
+  useCaseQueryContext,
+} from "@/components/InvestigationContextBar";
 import { StatusBadge } from "@/components/StatusBadge";
 import { EmptyState, ErrorState, LoadingState } from "@/components/DataState";
 import { useAuth } from "@/lib/auth-context";
@@ -25,6 +29,7 @@ interface TransactionItem {
 
 export default function TransactionsPage() {
   const { accessToken } = useAuth();
+  const { caseId: queryCaseId } = useCaseQueryContext();
   const [items, setItems] = useState<TransactionItem[]>([]);
   const [selected, setSelected] = useState<TransactionItem | null>(null);
   const [directionFilter, setDirectionFilter] = useState("");
@@ -117,6 +122,7 @@ export default function TransactionsPage() {
 
   return (
     <AppShell title="Financial Transaction Explorer" breadcrumb="Transactions">
+      <InvestigationContextBar activeStep="transactions" caseId={queryCaseId} />
       <div className="mb-4 flex flex-wrap items-center gap-3 rounded-lg border border-slate-200 bg-white p-3">
         <input
           type="search"

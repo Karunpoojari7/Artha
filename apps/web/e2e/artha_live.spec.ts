@@ -104,16 +104,17 @@ test.describe("ARTHA Live Frontend-to-Backend Integration", () => {
     await page.getByRole("button", { name: "Create Case" }).click();
     await expect(page.getByText("Investigation case created.")).toBeVisible();
 
+    await page.getByRole("button", { name: /Evidence & Custody/i }).click();
     await page.locator('input[type="file"]').setInputFiles({
       name: "synthetic_note.txt",
       mimeType: "text/plain",
       buffer: Buffer.from("Synthetic investigation artifact for ARTHA E2E."),
     });
     await page.getByRole("button", { name: "Upload Evidence" }).click();
-    await expect(page.getByText(/SHA-256 digest and custody record/i)).toBeVisible();
+    await expect(page.getByText(/AES-256-GCM encrypted/i)).toBeVisible();
 
-    await page.getByRole("button", { name: "Generate Report" }).click();
-    await expect(page.getByText("Investigation Report Preview")).toBeVisible();
+    await page.getByRole("button", { name: "Report", exact: true }).click();
+    await expect(page.getByText("Custody Chain")).toBeVisible();
 
     // 7. Alerts workspace
     await page.getByRole("link", { name: "Alerts" }).click();
@@ -121,7 +122,7 @@ test.describe("ARTHA Live Frontend-to-Backend Integration", () => {
     await expect(page.getByRole("heading", { name: "Alert Management" })).toBeVisible();
 
     // 7b. INTEL workspace: indicator submission + multi-source comparison
-    await page.getByRole("link", { name: "INTEL" }).click();
+    await page.getByRole("link", { name: "INTEL Analytics" }).click();
     await expect(page).toHaveURL(/\/intel/);
     await expect(page.getByRole("heading", { name: /ARTHA INTEL/i })).toBeVisible();
     await page

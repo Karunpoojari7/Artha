@@ -3,6 +3,10 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { AppShell } from "@/components/AppShell";
 import {
+  InvestigationContextBar,
+  useCaseQueryContext,
+} from "@/components/InvestigationContextBar";
+import {
   GraphEdgeItem,
   GraphNodeItem,
   TraceGraphSvg,
@@ -10,7 +14,7 @@ import {
 import { EmptyState, ErrorState, LoadingState } from "@/components/DataState";
 import { useAuth } from "@/lib/auth-context";
 import { apiRequest, ApiError } from "@/lib/api";
-import { formatPaiseToINR } from "@/lib/format";
+import { formatPaiseToINR, formatTimestamp } from "@/lib/format";
 
 interface TracePathItem {
   hops: number;
@@ -34,11 +38,29 @@ interface IntelContextEdge {
   verification_status: string;
 }
 
+interface TxEvidenceResponse {
+  transaction_id: string;
+  amount_minor: number;
+  currency: string;
+  direction: string;
+  transaction_type: string;
+  counterparty?: string | null;
+  occurred_at: string;
+  source: string;
+  linked_entities: GraphNodeItem[];
+  sentinel_assessments: Array<Record<string, unknown>>;
+}
+
 export default function TracePage() {
   const { accessToken } = useAuth();
+  const { caseId: queryCaseId } = useCaseQueryContext();
   const [nodes, setNodes] = useState<GraphNodeItem[]>([]);
   const [edges, setEdges] = useState<GraphEdgeItem[]>([]);
   const [selectedNode, setSelectedNode] = useState<GraphNodeItem | null>(null);
+  const [entityEdges, setEntityEdges] = useState<GraphEdgeItem[]>([]);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [txEvidenceId, setTxEvidenceId] = useState("");
+  const [txEvidence, setTxEvidence] = useState<TxEvidenceResponse | null>(null);
   const [hopLimit, setHopLimit] = useState(3);
   const [tracePaths, setTracePaths] = useState<TracePathItem[]>([]);
   const [clusters, setClusters] = useState<ClusterSummary | null>(null);
@@ -87,6 +109,58 @@ export default function TracePage() {
     });
   }, [loadGraph]);
 
+  const selectEntity = async (node: GraphNodeItem) => {
+    setSelectedNode(node);
+    if (!accessToken) return;
+    try {
+      const rels = await apiRequest<GraphEdgeItem[]>(
+        `/trace/entities/${node.id}/relationships`,
+        { token: accessToken }
+      );
+      setEntityEdges(Array.isArray(rels) ? rels : []);
+    } catch {
+      setEntityEdges([]);
+    }
+  };
+
+  const searchEntities = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!accessToken || !searchQuery.trim()) return;
+    setStatusMsg(null);
+    try {
+      const matches = await apiRequest<GraphNodeItem[]>(
+        `/trace/entities/search?q=${encodeURIComponent(searchQuery.trim())}`,
+        { token: accessToken }
+      );
+      if (matches.length > 0) {
+        await selectEntity(matches[0]);
+        setStatusMsg(`Found ${matches.length} matching entity node(s).`);
+      } else {
+        setStatusMsg("No matching entities found in TRACE graph.");
+      }
+    } catch (err) {
+      setStatusMsg(err instanceof ApiError ? err.message : "Entity search failed.");
+    }
+  };
+
+  const inspectTransactionEvidence = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!accessToken || !txEvidenceId.trim()) return;
+    setStatusMsg(null);
+    try {
+      const ev = await apiRequest<TxEvidenceResponse>(
+        `/trace/evidence/${txEvidenceId.trim()}`,
+        { token: accessToken }
+      );
+      setTxEvidence(ev);
+    } catch (err) {
+      setTxEvidence(null);
+      setStatusMsg(
+        err instanceof ApiError ? err.message : "Transaction evidence lookup failed."
+      );
+    }
+  };
+
   const buildGraph = async () => {
     if (!accessToken) return;
     setStatusMsg(null);
@@ -127,13 +201,30 @@ export default function TracePage() {
 
   return (
     <AppShell title="TRACE Money-Trail Explorer" breadcrumb="TRACE Graph">
+      <InvestigationContextBar activeStep="trace" caseId={queryCaseId} />
+
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white p-3">
         <div className="text-xs text-slate-600">
           <strong className="text-slate-900">Investigative Lead View:</strong>{" "}
           Observed connections and inferred entity links do not constitute
           proof of criminal activity.
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <form onSubmit={(e) => void searchEntities(e)} className="flex gap-1.5">
+            <input
+              type="search"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search entity label/key..."
+              className="rounded border border-slate-300 px-2.5 py-1 text-xs"
+            />
+            <button
+              type="submit"
+              className="rounded border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+            >
+              Find
+            </button>
+          </form>
           <label className="text-xs text-slate-600">
             Max Hops:
             <input
@@ -171,7 +262,7 @@ export default function TracePage() {
             nodes={nodes}
             edges={edges}
             selectedNodeId={selectedNode?.id}
-            onSelectNode={(n) => setSelectedNode(n)}
+            onSelectNode={(n) => void selectEntity(n)}
           />
 
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
@@ -183,7 +274,7 @@ export default function TracePage() {
                 <div className="mt-3">
                   <EmptyState
                     title="Select a node in the graph"
-                    description="Click any account, counterparty, or merchant node above to run bounded forward or backward money-trail tracing."
+                    description="Click any account, counterparty, or merchant node above to inspect relationships and run bounded forward or backward tracing."
                   />
                 </div>
               ) : (
@@ -215,8 +306,70 @@ export default function TracePage() {
                       Trace Backward
                     </button>
                   </div>
+
+                  {entityEdges.length > 0 ? (
+                    <div className="border-t border-slate-100 pt-2">
+                      <p className="font-semibold text-slate-800">
+                        Direct Relationships ({entityEdges.length})
+                      </p>
+                      <ul className="mt-1.5 max-h-40 space-y-1 overflow-y-auto text-[11px]">
+                        {entityEdges.map((edge) => (
+                          <li key={edge.id} className="flex justify-between rounded bg-slate-50 px-2 py-1">
+                            <span>
+                              {edge.relationship_type}{" "}
+                              <span className="text-slate-500">
+                                ({edge.is_inferred ? "Inferred" : "Observed"})
+                              </span>
+                            </span>
+                            <span className="tabular-nums font-medium">
+                              {edge.total_amount_minor != null
+                                ? formatPaiseToINR(edge.total_amount_minor)
+                                : "—"}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  ) : null}
                 </div>
               )}
+
+              <div className="mt-4 border-t border-slate-100 pt-3">
+                <h3 className="text-xs font-semibold text-slate-800">
+                  Transaction Evidence Lookup
+                </h3>
+                <form
+                  onSubmit={(e) => void inspectTransactionEvidence(e)}
+                  className="mt-2 flex gap-2"
+                >
+                  <input
+                    type="text"
+                    value={txEvidenceId}
+                    onChange={(e) => setTxEvidenceId(e.target.value)}
+                    placeholder="Transaction UUID..."
+                    className="flex-1 rounded border border-slate-300 px-2.5 py-1 text-xs"
+                  />
+                  <button
+                    type="submit"
+                    className="rounded border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                  >
+                    Inspect Evidence
+                  </button>
+                </form>
+                {txEvidence ? (
+                  <div className="mt-2 rounded border border-slate-200 bg-slate-50 p-2.5 text-[11px]">
+                    <p className="font-semibold text-slate-900">
+                      {txEvidence.direction} {formatPaiseToINR(txEvidence.amount_minor)} &middot;{" "}
+                      {txEvidence.counterparty || txEvidence.transaction_type}
+                    </p>
+                    <p className="text-slate-600">
+                      Occurred: {formatTimestamp(txEvidence.occurred_at)} &middot; Linked entities:{" "}
+                      {txEvidence.linked_entities.length} &middot; SENTINEL assessments:{" "}
+                      {txEvidence.sentinel_assessments.length}
+                    </p>
+                  </div>
+                ) : null}
+              </div>
             </section>
 
             <section className="rounded-lg border border-slate-200 bg-white p-4">

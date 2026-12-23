@@ -6,7 +6,7 @@ const SCREENSHOT_DIR = "D:\\ARTHA\\ARTHA-Documentation\\Product-Audit\\Screensho
 const ANALYST_EMAIL = process.env.ARTHA_E2E_ANALYST_EMAIL || "e2e_analyst@artha.local";
 const ANALYST_PASS = process.env.ARTHA_E2E_ANALYST_PASS || "ArthaE2E!Pass99";
 
-test("capture all 9 ARTHA analyst console screenshots", async ({ page }) => {
+test("capture all ARTHA analyst console & investigation workspace screenshots", async ({ page }) => {
   fs.mkdirSync(SCREENSHOT_DIR, { recursive: true });
   await page.setViewportSize({ width: 1440, height: 900 });
 
@@ -22,7 +22,7 @@ test("capture all 9 ARTHA analyst console screenshots", async ({ page }) => {
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByRole("heading", { name: "Executive Overview" })).toBeVisible();
 
-  // Ensure synthetic data exists via CONNECT before capturing modules
+  // Ensure synthetic data exists via CONNECT
   await page.getByRole("link", { name: "CONNECT Data" }).click();
   await expect(page).toHaveURL(/\/connect/);
   await page.getByRole("button", { name: "Add Connection" }).click();
@@ -45,11 +45,13 @@ test("capture all 9 ARTHA analyst console screenshots", async ({ page }) => {
   await page.waitForTimeout(400);
   await page.screenshot({ path: path.join(SCREENSHOT_DIR, "05_sentinel.png"), fullPage: true });
 
-  // 6. TRACE
+  // 6. TRACE (build graph and capture enhanced workspace)
   await page.getByRole("link", { name: "TRACE Graph" }).click();
   await expect(page).toHaveURL(/\/trace/);
-  await page.waitForTimeout(400);
+  await page.getByRole("button", { name: /Build \/ Refresh Graph/i }).click();
+  await page.waitForTimeout(500);
   await page.screenshot({ path: path.join(SCREENSHOT_DIR, "06_trace.png"), fullPage: true });
+  await page.screenshot({ path: path.join(SCREENSHOT_DIR, "13_trace_enhanced.png"), fullPage: true });
 
   // 7. Alerts
   await page.getByRole("link", { name: "Alerts" }).click();
@@ -57,11 +59,28 @@ test("capture all 9 ARTHA analyst console screenshots", async ({ page }) => {
   await page.waitForTimeout(400);
   await page.screenshot({ path: path.join(SCREENSHOT_DIR, "07_alerts.png"), fullPage: true });
 
-  // 8. Investigations (Cases)
+  // 8. Investigations (create case, upload evidence, inspect custody & report)
   await page.getByRole("link", { name: "Investigations" }).click();
   await expect(page).toHaveURL(/\/cases/);
-  await page.waitForTimeout(400);
+  await page.getByPlaceholder("Case title...").fill("Integrated Workspace E2E Case");
+  await page.getByRole("button", { name: "Create Case" }).click();
+  await expect(page.getByText("Investigation case created.")).toBeVisible();
   await page.screenshot({ path: path.join(SCREENSHOT_DIR, "08_investigations.png"), fullPage: true });
+  await page.screenshot({ path: path.join(SCREENSHOT_DIR, "10_case_workspace.png"), fullPage: true });
+
+  await page.getByRole("button", { name: /Evidence & Custody/i }).click();
+  await page.locator('input[type="file"]').setInputFiles({
+    name: "evidence_note.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.from("Synthetic bank statement verification note."),
+  });
+  await page.getByRole("button", { name: "Upload Evidence" }).click();
+  await expect(page.getByText(/AES-256-GCM encrypted/i)).toBeVisible();
+  await page.screenshot({ path: path.join(SCREENSHOT_DIR, "11_case_evidence_custody.png"), fullPage: true });
+
+  await page.getByRole("button", { name: "Report", exact: true }).click();
+  await expect(page.getByText("Custody Chain")).toBeVisible();
+  await page.screenshot({ path: path.join(SCREENSHOT_DIR, "12_case_report.png"), fullPage: true });
 
   // 9. INTEL
   await page.getByRole("link", { name: "INTEL Analytics" }).click();
@@ -69,7 +88,7 @@ test("capture all 9 ARTHA analyst console screenshots", async ({ page }) => {
   await page.waitForTimeout(400);
   await page.screenshot({ path: path.join(SCREENSHOT_DIR, "09_intel.png"), fullPage: true });
 
-  // 2. Dashboard (after data populated)
+  // 2. Dashboard
   await page.getByRole("link", { name: "Overview" }).click();
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByRole("heading", { name: "Executive Overview" })).toBeVisible();
