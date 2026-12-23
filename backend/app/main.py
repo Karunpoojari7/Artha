@@ -4,7 +4,7 @@ import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
-from fastapi import APIRouter, FastAPI, Request, Response, status
+from fastapi import APIRouter, Depends, FastAPI, Request, Response, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
@@ -12,13 +12,16 @@ from app.core.config import get_settings
 from app.core.database import check_database_health
 from app.core.errors import register_exception_handlers
 from app.core.logging import configure_logging, correlation_id_ctx, generate_correlation_id
+from app.core.observability import ops_metrics
 from app.core.security import SecurityHeadersMiddleware
+from app.models import User
 from app.modules.artha_alert.router import alerts_router, notifications_router
 from app.modules.artha_connect.router import (
     connections_router,
     consents_router,
     transactions_router,
 )
+from app.modules.artha_guard.dependencies import require_roles
 from app.modules.artha_guard.router import auth_router, users_router
 from app.modules.artha_intel.router import intel_router
 from app.modules.artha_response.router import cases_router
@@ -67,6 +70,13 @@ def create_app() -> FastAPI:
         try:
             response = await call_next(request)
             response.headers["X-Correlation-ID"] = corr_id
+            ops_metrics.inc("http_requests_total")
+            if response.status_code == 401:
+                ops_metrics.inc("http_401_unauthorized_total")
+            elif response.status_code == 403:
+                ops_metrics.inc("http_403_forbidden_total")
+            elif response.status_code >= 500:
+                ops_metrics.inc("http_5xx_errors_total")
             return response
         finally:
             correlation_id_ctx.reset(token)
@@ -100,6 +110,11 @@ def create_app() -> FastAPI:
                 },
             },
         )
+
+    @v1_router.get("/ops/metrics", tags=["Health"])
+    def get_ops_metrics(_: User = Depends(require_roles("analyst", "admin"))) -> dict[str, object]:
+        """Role-gated operational metrics without sensitive financial or auth payloads."""
+        return {"metrics": ops_metrics.snapshot()}
 
     v1_router.include_router(auth_router)
     v1_router.include_router(users_router)

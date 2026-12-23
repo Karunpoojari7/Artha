@@ -1,9 +1,10 @@
 """FastAPI router for ARTHA GUARD authentication and user profile endpoints."""
 
-from fastapi import APIRouter, Depends, Response, status
+from fastapi import APIRouter, Depends, Request, Response, status
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
+from app.core.rate_limit import auth_rate_limiter
 from app.models import User
 from app.modules.artha_guard.dependencies import get_current_user
 from app.modules.artha_guard.schemas import (
@@ -40,7 +41,11 @@ def register(payload: RegisterRequest, db: Session = Depends(get_db)) -> UserPro
 
 
 @auth_router.post("/login", response_model=TokenResponse)
-def login(payload: LoginRequest, db: Session = Depends(get_db)) -> TokenResponse:
+def login(
+    payload: LoginRequest, request: Request, db: Session = Depends(get_db)
+) -> TokenResponse:
+    client_host = request.client.host if request.client else "unknown"
+    auth_rate_limiter.check(f"login:{client_host}:{payload.identifier.lower()}")
     return authenticate_user(db, payload)
 
 

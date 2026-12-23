@@ -115,3 +115,9 @@
 - **Flutter App (`apps/mobile`):** Scaffolded Android-targeted Flutter 3.50.1 / Dart 3.14.0 application with enterprise light theme, responsive `NavigationRail` (tablet) / `NavigationBar` (phone), `FlutterSecureStorageStore`, and single-flight `Completer` refresh-token rotation in `AuthController`.
 - **Workspaces Connected to `/v1`:** Implemented Login, Overview Dashboard, Alerts (filter + confirmation dialogs + role-gated escalation), Cases (timeline + evidence integrity check without caching), Transactions/SENTINEL/INTEL segmented view, TRACE relationship explorer, and In-App Notifications.
 - **Verification & Docs:** Added `test/auth_and_api_test.dart` and `test/widget_flows_test.dart`, authored `docs/ARTHA_MOBILE_*.md`, and documented Android SDK absence for APK compilation.
+
+## 2026-12-23 — Milestone 12: Enterprise Security, Deployment & Pilot Readiness
+
+- **Security & Observability Hardening:** Added `SlidingWindowRateLimiter` (`429`) on `/v1/auth/login`, `OpsMetricsRegistry` + role-gated `GET /v1/ops/metrics` (`analyst`/`admin`), Next.js `Content-Security-Policy` + security headers in `apps/web/next.config.ts`, and `android:usesCleartextTraffic="false"` in `apps/mobile`.
+- **Security Regression Suite:** Added `tests/test_enterprise_security.py` verifying login rate limiting, security headers, privilege-escalation/RBAC on `/v1/ops/metrics`, and immediate disabled-account revocation across access and refresh tokens.
+- **Enterprise Readiness Documentation:** Created `ARTHA_ENTERPRISE_THREAT_MODEL.md`, `ARTHA_ENTERPRISE_SECURITY_REVIEW.md`, `ARTHA_OBSERVABILITY.md`, `ARTHA_DEPLOYMENT_ARCHITECTURE.md`, `ARTHA_PILOT_READINESS_CHECKLIST.md`, `ARTHA_PRIVACY_AND_REGULATORY_REVIEW.md`, and `ARTHA_DEPENDENCY_INVENTORY.md`.
