@@ -15,3 +15,10 @@
 - **API Endpoints:** Wired `/v1/auth/register`, `/v1/auth/login`, `/v1/auth/refresh`, `/v1/auth/logout`, and `/v1/users/me` (`GET`, `PATCH`, `DELETE`).
 - **Authorization & Audit:** Implemented `require_roles` (RBAC), `enforce_ownership` (BOLA/IDOR protection), and `record_audit_event` persisting security events to `audit_events`.
 
+## 2026-12-23 — Milestone 2: ARTHA CONNECT (Connections, Consents & Ingestion)
+
+- **Schema & Migration (`0003_artha_connect.py`):** Extended `financial_connections` (source type, coverage, freshness), `consents` (`connection_id`), and `transactions` (counterparty, UPI ref, merchant, fingerprint, batch/raw links); added `import_batches` and `raw_transaction_records`.
+- **Connections & Consents:** Implemented `/v1/connections/*` and `/v1/consents/*` with strict ownership checks, consent history, revocation, expiry enforcement, and audit events.
+- **Ingestion, Normalization & Deduplication:** Implemented `/v1/transactions/*` with exact `Decimal`-to-paise `BIGINT` conversion, CSV preview/atomic import with formula-injection sanitization, provider-scoped deduplication, and synthetic Indian UPI/IMPS/NEFT/RTGS/ATM/POS generator.
+
+

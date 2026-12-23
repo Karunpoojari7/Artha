@@ -11,6 +11,7 @@ from sqlalchemy import (
     DateTime,
     ForeignKey,
     Index,
+    Integer,
     Numeric,
     String,
     Text,
@@ -77,8 +78,15 @@ class FinancialConnection(Base):
         Uuid(as_uuid=True), ForeignKey("users.id"), nullable=False, index=True
     )
     provider_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    display_name: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    source_type: Mapped[str] = mapped_column(String(32), nullable=False, default="synthetic")
     status: Mapped[str] = mapped_column(String(32), nullable=False)
+    freshness_status: Mapped[str] = mapped_column(String(32), nullable=False, default="stale")
+    coverage_start: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    coverage_end: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     last_synced_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    disconnected_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    metadata_json: Mapped[dict[str, object]] = mapped_column(JSONType, nullable=False, default=dict)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=utc_now
     )
@@ -103,6 +111,9 @@ class Consent(Base):
     id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
     user_id: Mapped[uuid.UUID] = mapped_column(
         Uuid(as_uuid=True), ForeignKey("users.id"), nullable=False, index=True
+    )
+    connection_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("financial_connections.id"), nullable=True, index=True
     )
     provider_id: Mapped[str] = mapped_column(String(64), nullable=False)
     purpose: Mapped[str] = mapped_column(String(128), nullable=False)
@@ -130,6 +141,54 @@ class ConsentEvent(Base):
     )
 
 
+class ImportBatch(Base):
+    __tablename__ = "import_batches"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("users.id"), nullable=False, index=True
+    )
+    connection_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("financial_connections.id"), nullable=False, index=True
+    )
+    consent_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("consents.id"), nullable=True
+    )
+    source_type: Mapped[str] = mapped_column(String(32), nullable=False)
+    filename: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    file_sha256: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    status: Mapped[str] = mapped_column(String(32), nullable=False, default="preview")
+    total_rows: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    imported_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    duplicate_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    invalid_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    coverage_start: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    coverage_end: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    errors_json: Mapped[list[dict[str, object]]] = mapped_column(JSONType, nullable=False, default=list)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utc_now
+    )
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class RawTransactionRecord(Base):
+    __tablename__ = "raw_transaction_records"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    import_batch_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("import_batches.id"), nullable=True, index=True
+    )
+    account_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("bank_accounts.id"), nullable=False, index=True
+    )
+    source_provider: Mapped[str] = mapped_column(String(64), nullable=False)
+    raw_payload: Mapped[dict[str, object]] = mapped_column(JSONType, nullable=False)
+    record_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utc_now
+    )
+
+
 class Transaction(Base):
     __tablename__ = "transactions"
     __table_args__ = (
@@ -137,6 +196,7 @@ class Transaction(Base):
         UniqueConstraint(
             "account_id", "provider_transaction_id", name="uq_transactions_account_provider_txn"
         ),
+        UniqueConstraint("account_id", "fingerprint", name="uq_transactions_account_fingerprint"),
         Index("idx_transactions_account_time", "account_id", "occurred_at"),
     )
 
@@ -144,12 +204,24 @@ class Transaction(Base):
     account_id: Mapped[uuid.UUID] = mapped_column(
         Uuid(as_uuid=True), ForeignKey("bank_accounts.id"), nullable=False
     )
+    import_batch_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("import_batches.id"), nullable=True, index=True
+    )
+    raw_record_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("raw_transaction_records.id"), nullable=True
+    )
     provider_transaction_id: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    fingerprint: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
     amount_minor: Mapped[int] = mapped_column(BigInteger, nullable=False)
     currency: Mapped[str] = mapped_column(String(3), nullable=False, default="INR")
     direction: Mapped[str] = mapped_column(String(16), nullable=False)
     transaction_type: Mapped[str | None] = mapped_column(String(32), nullable=True)
     beneficiary_token: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    counterparty: Mapped[str | None] = mapped_column(String(160), nullable=True)
+    upi_reference: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    merchant_name: Mapped[str | None] = mapped_column(String(160), nullable=True)
+    merchant_category: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    description: Mapped[str | None] = mapped_column(Text, nullable=True)
     occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     ingested_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=utc_now
