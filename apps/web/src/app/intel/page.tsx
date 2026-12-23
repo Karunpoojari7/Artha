@@ -1,0 +1,424 @@
+"use client";
+
+import React, { useCallback, useEffect, useState } from "react";
+import { AppShell } from "@/components/AppShell";
+import { MetricCard } from "@/components/MetricCard";
+import { StatusBadge } from "@/components/StatusBadge";
+import { EmptyState, ErrorState, LoadingState } from "@/components/DataState";
+import { useAuth } from "@/lib/auth-context";
+import { apiRequest, ApiError } from "@/lib/api";
+import { formatPaiseToINR, formatTimestamp } from "@/lib/format";
+
+interface IntelOverview {
+  engine_version: string;
+  scoring_version: string;
+  total_findings: number;
+  unreviewed_findings: number;
+  latest_analysis?: {
+    id: string;
+    transactions_analyzed: number;
+    deduplicated_exposure_minor: number;
+    created_at: string;
+  } | null;
+}
+
+interface IntelFinding {
+  id: string;
+  pattern_code: string;
+  detection_category: string;
+  title: string;
+  detection_method: string;
+  feature_version: string;
+  scoring_version: string;
+  evidential_strength: string;
+  confidence_rationale: string;
+  intel_score: number;
+  score_breakdown_json: Record<string, unknown>;
+  transaction_refs_json: string[];
+  entity_refs_json: string[];
+  deduplicated_exposure_minor: number;
+  window_start: string;
+  window_end: string;
+  explanation: string;
+  limitations_json: string[];
+  suggested_actions_json: string[];
+  review_status: string;
+  detected_at: string;
+}
+
+interface IntelFindingDetail extends IntelFinding {
+  correlations: Array<{
+    id: string;
+    source_module: string;
+    source_type: string;
+    source_id: string;
+    correlation_reason: string;
+  }>;
+  review_events: Array<{
+    id: string;
+    action: string;
+    new_status: string | null;
+    observation: string | null;
+    created_at: string;
+  }>;
+}
+
+interface NetworkIntel {
+  total_entities: number;
+  total_relationships: number;
+  observed_relationships: number;
+  inferred_relationships: number;
+  analytical_hypotheses: Array<{ tier: string; statement: string }>;
+}
+
+export default function IntelPage() {
+  const { accessToken, user } = useAuth();
+  const [overview, setOverview] = useState<IntelOverview | null>(null);
+  const [findings, setFindings] = useState<IntelFinding[]>([]);
+  const [selected, setSelected] = useState<IntelFindingDetail | null>(null);
+  const [network, setNetwork] = useState<NetworkIntel | null>(null);
+  const [windowDays, setWindowDays] = useState(30);
+  const [reviewFilter, setReviewFilter] = useState("");
+  const [observation, setObservation] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [msg, setMsg] = useState<string | null>(null);
+
+  const isAnalystOrAdmin = ["analyst", "admin"].includes(
+    (user?.role ?? "").toLowerCase()
+  );
+
+  const loadIntel = useCallback(async () => {
+    if (!accessToken) return;
+    setLoading(true);
+    setError(null);
+    try {
+      const qs = reviewFilter ? `?review_status=${reviewFilter}` : "";
+      const [ov, fRes, net] = await Promise.all([
+        apiRequest<IntelOverview>("/intel/overview", { token: accessToken }),
+        apiRequest<{ items?: IntelFinding[] }>(`/intel/findings${qs}`, {
+          token: accessToken,
+        }),
+        apiRequest<NetworkIntel>("/intel/network", { token: accessToken }),
+      ]);
+      setOverview(ov);
+      setFindings(fRes.items ?? []);
+      setNetwork(net);
+    } catch (err) {
+      setError(
+        err instanceof ApiError
+          ? err.message
+          : "Failed to load ARTHA INTEL workspace."
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, [accessToken, reviewFilter]);
+
+  useEffect(() => {
+    void loadIntel();
+  }, [loadIntel]);
+
+  const runAnalysis = async () => {
+    if (!accessToken) return;
+    setMsg(null);
+    try {
+      const res = await apiRequest<{
+        analysis: { transactions_analyzed: number; findings_count: number };
+      }>("/intel/analyze", {
+        method: "POST",
+        token: accessToken,
+        body: { window_days: windowDays, max_transactions: 1000 },
+      });
+      await loadIntel();
+      setMsg(
+        `Analysis complete: ${res.analysis.transactions_analyzed} transactions evaluated, ${res.analysis.findings_count} pattern(s) surfaced.`
+      );
+    } catch (err) {
+      setMsg(err instanceof ApiError ? err.message : "Analysis failed.");
+    }
+  };
+
+  const selectFinding = async (id: string) => {
+    if (!accessToken) return;
+    try {
+      const detail = await apiRequest<IntelFindingDetail>(
+        `/intel/findings/${id}`,
+        { token: accessToken }
+      );
+      setSelected(detail);
+    } catch (err) {
+      setMsg(err instanceof ApiError ? err.message : "Could not load detail.");
+    }
+  };
+
+  const submitReview = async (statusValue: "RELEVANT" | "NOT_RELEVANT") => {
+    if (!accessToken || !selected) return;
+    setMsg(null);
+    try {
+      await apiRequest(`/intel/findings/${selected.id}/review`, {
+        method: "POST",
+        token: accessToken,
+        body: {
+          review_status: statusValue,
+          observation: observation.trim() || undefined,
+        },
+      });
+      setObservation("");
+      await loadIntel();
+      await selectFinding(selected.id);
+      setMsg(`Finding marked ${statusValue}.`);
+    } catch (err) {
+      setMsg(err instanceof ApiError ? err.message : "Review failed.");
+    }
+  };
+
+  return (
+    <AppShell title="ARTHA INTEL Analytics" breadcrumb="INTEL">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white p-4">
+        <div className="text-xs text-slate-600">
+          <strong className="text-slate-900">Investigative Intelligence:</strong>{" "}
+          Priority scores rank investigative leads only — never calibrated fraud
+          probabilities or guilt determinations.
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <select
+            value={windowDays}
+            onChange={(e) => setWindowDays(Number(e.target.value))}
+            aria-label="Analysis window"
+            className="rounded border border-slate-300 px-2.5 py-1.5 text-xs"
+          >
+            <option value={7}>Last 7 days</option>
+            <option value={30}>Last 30 days</option>
+            <option value={90}>Last 90 days</option>
+            <option value={365}>Last 365 days</option>
+          </select>
+          <select
+            value={reviewFilter}
+            onChange={(e) => setReviewFilter(e.target.value)}
+            aria-label="Filter review status"
+            className="rounded border border-slate-300 px-2.5 py-1.5 text-xs"
+          >
+            <option value="">All Review States</option>
+            <option value="UNREVIEWED">UNREVIEWED</option>
+            <option value="RELEVANT">RELEVANT</option>
+            <option value="NOT_RELEVANT">NOT_RELEVANT</option>
+          </select>
+          <button
+            type="button"
+            onClick={() => void runAnalysis()}
+            className="rounded-md bg-blue-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-800"
+          >
+            Run INTEL Analysis
+          </button>
+        </div>
+      </div>
+
+      {msg ? (
+        <div className="mb-4 rounded border border-blue-200 bg-blue-50 px-3 py-2 text-xs text-blue-900">
+          {msg}
+        </div>
+      ) : null}
+
+      {loading ? (
+        <LoadingState message="Loading ARTHA INTEL analytics..." />
+      ) : error ? (
+        <ErrorState message={error} onRetry={() => void loadIntel()} />
+      ) : (
+        <div className="space-y-6">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <MetricCard
+              title="Intelligence Leads"
+              value={overview?.total_findings ?? 0}
+              subtitle={overview?.engine_version ?? "intel-v1.0"}
+              tone="accent"
+            />
+            <MetricCard
+              title="Unreviewed Leads"
+              value={overview?.unreviewed_findings ?? 0}
+              subtitle="Awaiting analyst triage"
+              tone="warning"
+            />
+            <MetricCard
+              title="Deduplicated Exposure"
+              value={
+                overview?.latest_analysis
+                  ? formatPaiseToINR(
+                      overview.latest_analysis.deduplicated_exposure_minor
+                    )
+                  : "—"
+              }
+              subtitle="Unique transactions only"
+            />
+            <MetricCard
+              title="Network Graph"
+              value={
+                network
+                  ? `${network.observed_relationships} obs / ${network.inferred_relationships} inf`
+                  : "—"
+              }
+              subtitle="TRACE observed vs inferred"
+            />
+          </div>
+
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+            <div className="lg:col-span-6">
+              {findings.length === 0 ? (
+                <EmptyState
+                  title="No intelligence findings"
+                  description="Run ARTHA INTEL Analysis over your authorized transactions to surface explainable leads."
+                />
+              ) : (
+                <div className="overflow-hidden rounded-lg border border-slate-200 bg-white">
+                  <table className="w-full text-left text-xs">
+                    <thead className="border-b border-slate-200 bg-slate-50 text-slate-500">
+                      <tr>
+                        <th className="px-3 py-2.5 font-medium">Pattern</th>
+                        <th className="px-3 py-2.5 font-medium">Score</th>
+                        <th className="px-3 py-2.5 font-medium">Strength</th>
+                        <th className="px-3 py-2.5 font-medium">Review</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {findings.map((f) => (
+                        <tr
+                          key={f.id}
+                          onClick={() => void selectFinding(f.id)}
+                          className={`cursor-pointer hover:bg-slate-50 ${
+                            selected?.id === f.id ? "bg-blue-50/50" : ""
+                          }`}
+                        >
+                          <td className="px-3 py-2.5">
+                            <p className="font-medium text-slate-900">
+                              {f.pattern_code} · {f.title}
+                            </p>
+                            <p className="text-[11px] text-slate-500">
+                              {f.transaction_refs_json.length} tx &middot;{" "}
+                              {formatPaiseToINR(f.deduplicated_exposure_minor)}
+                            </p>
+                          </td>
+                          <td className="px-3 py-2.5 font-semibold tabular-nums">
+                            {f.intel_score}
+                          </td>
+                          <td className="px-3 py-2.5">
+                            <StatusBadge value={f.evidential_strength} />
+                          </td>
+                          <td className="px-3 py-2.5">
+                            <StatusBadge value={f.review_status} />
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+
+            <div className="lg:col-span-6">
+              {!selected ? (
+                <EmptyState
+                  title="Select an intelligence lead"
+                  description="Inspect pattern rationale, correlated modules, uncertainties/limitations, and analyst review actions."
+                />
+              ) : (
+                <div className="space-y-4 rounded-lg border border-slate-200 bg-white p-5 text-xs">
+                  <div className="flex flex-wrap items-start justify-between gap-2 border-b border-slate-100 pb-3">
+                    <div>
+                      <h2 className="text-sm font-semibold text-slate-900">
+                        {selected.pattern_code}: {selected.title}
+                      </h2>
+                      <p className="mt-0.5 text-[11px] text-slate-500">
+                        {selected.detection_method} &middot;{" "}
+                        {selected.feature_version} &middot;{" "}
+                        {selected.scoring_version}
+                      </p>
+                    </div>
+                    <StatusBadge value={selected.review_status} />
+                  </div>
+
+                  <p className="text-slate-700">{selected.explanation}</p>
+                  <p className="text-[11px] text-slate-500">
+                    Window: {formatTimestamp(selected.window_start)} to{" "}
+                    {formatTimestamp(selected.window_end)}
+                  </p>
+
+                  <div>
+                    <h3 className="font-semibold text-slate-700">
+                      Limitations &amp; Uncertainties
+                    </h3>
+                    <ul className="mt-1 list-disc pl-4 text-slate-600">
+                      {selected.limitations_json.map((l, idx) => (
+                        <li key={idx}>{l}</li>
+                      ))}
+                    </ul>
+                  </div>
+
+                  <div>
+                    <h3 className="font-semibold text-slate-700">
+                      Suggested Next Steps
+                    </h3>
+                    <ul className="mt-1 list-disc pl-4 text-slate-600">
+                      {selected.suggested_actions_json.map((a, idx) => (
+                        <li key={idx}>{a}</li>
+                      ))}
+                    </ul>
+                  </div>
+
+                  {selected.correlations.length > 0 ? (
+                    <div>
+                      <h3 className="font-semibold text-slate-700">
+                        Correlated Platform Signals ({selected.correlations.length})
+                      </h3>
+                      <ul className="mt-1 space-y-1">
+                        {selected.correlations.map((c) => (
+                          <li
+                            key={c.id}
+                            className="rounded border border-slate-100 bg-slate-50 p-2"
+                          >
+                            <strong>{c.source_module}</strong> ({c.source_type}):{" "}
+                            {c.correlation_reason}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  ) : null}
+
+                  {isAnalystOrAdmin ? (
+                    <div className="space-y-2 border-t border-slate-100 pt-3">
+                      <h3 className="font-semibold text-slate-700">
+                        Analyst Lead Review
+                      </h3>
+                      <input
+                        type="text"
+                        value={observation}
+                        onChange={(e) => setObservation(e.target.value)}
+                        placeholder="Investigative observation..."
+                        className="w-full rounded border border-slate-300 px-2.5 py-1.5 text-xs"
+                      />
+                      <div className="flex gap-2">
+                        <button
+                          type="button"
+                          onClick={() => void submitReview("RELEVANT")}
+                          className="rounded bg-blue-700 px-3 py-1.5 font-medium text-white hover:bg-blue-800"
+                        >
+                          Mark Relevant
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void submitReview("NOT_RELEVANT")}
+                          className="rounded border border-slate-300 bg-white px-3 py-1.5 font-medium text-slate-700 hover:bg-slate-50"
+                        >
+                          Mark Not Relevant
+                        </button>
+                      </div>
+                    </div>
+                  ) : null}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+    </AppShell>
+  );
+}

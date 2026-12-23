@@ -961,3 +961,141 @@ class CaseFinding(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=utc_now
     )
+
+
+class IntelAnalysis(Base):
+    __tablename__ = "intel_analyses"
+    __table_args__ = (Index("idx_intel_analyses_owner_time", "owner_user_id", "created_at"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    owner_user_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("users.id"), nullable=False, index=True
+    )
+    triggered_by: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("users.id"), nullable=False
+    )
+    window_start: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    window_end: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    engine_version: Mapped[str] = mapped_column(String(32), nullable=False, default="intel-v1.0")
+    feature_version: Mapped[str] = mapped_column(String(32), nullable=False, default="intel-feat-v1.0")
+    scoring_version: Mapped[str] = mapped_column(String(32), nullable=False, default="intel-score-v1.0")
+    transactions_analyzed: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    findings_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    deduplicated_exposure_minor: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
+    summary_json: Mapped[dict[str, object]] = mapped_column(JSONType, nullable=False, default=dict)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utc_now
+    )
+
+
+class IntelFinding(Base):
+    __tablename__ = "intel_findings"
+    __table_args__ = (
+        UniqueConstraint("owner_user_id", "fingerprint", name="uq_intel_finding_owner_fingerprint"),
+        Index("idx_intel_findings_owner_pattern", "owner_user_id", "pattern_code"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    analysis_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("intel_analyses.id"), nullable=False, index=True
+    )
+    owner_user_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("users.id"), nullable=False, index=True
+    )
+    fingerprint: Mapped[str] = mapped_column(String(64), nullable=False)
+    pattern_code: Mapped[str] = mapped_column(String(32), nullable=False)
+    detection_category: Mapped[str] = mapped_column(String(64), nullable=False)
+    title: Mapped[str] = mapped_column(String(200), nullable=False)
+    detection_method: Mapped[str] = mapped_column(String(64), nullable=False)
+    feature_version: Mapped[str] = mapped_column(String(32), nullable=False)
+    scoring_version: Mapped[str] = mapped_column(String(32), nullable=False)
+    evidential_strength: Mapped[str] = mapped_column(String(32), nullable=False)
+    confidence_rationale: Mapped[str] = mapped_column(Text, nullable=False)
+    intel_score: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    score_breakdown_json: Mapped[dict[str, object]] = mapped_column(
+        JSONType, nullable=False, default=dict
+    )
+    transaction_refs_json: Mapped[list[str]] = mapped_column(
+        JSONType, nullable=False, default=list
+    )
+    entity_refs_json: Mapped[list[str]] = mapped_column(JSONType, nullable=False, default=list)
+    deduplicated_exposure_minor: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
+    window_start: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    window_end: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    explanation: Mapped[str] = mapped_column(Text, nullable=False)
+    limitations_json: Mapped[list[str]] = mapped_column(JSONType, nullable=False, default=list)
+    suggested_actions_json: Mapped[list[str]] = mapped_column(
+        JSONType, nullable=False, default=list
+    )
+    review_status: Mapped[str] = mapped_column(String(32), nullable=False, default="UNREVIEWED")
+    linked_alert_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("alerts.id"), nullable=True
+    )
+    linked_case_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("investigation_cases.id"), nullable=True
+    )
+    detected_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utc_now
+    )
+
+
+class IntelCorrelation(Base):
+    __tablename__ = "intel_correlations"
+    __table_args__ = (
+        UniqueConstraint(
+            "finding_id", "source_module", "source_id", name="uq_intel_corr_finding_source"
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    finding_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("intel_findings.id"), nullable=False, index=True
+    )
+    owner_user_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("users.id"), nullable=False, index=True
+    )
+    source_module: Mapped[str] = mapped_column(String(32), nullable=False)
+    source_type: Mapped[str] = mapped_column(String(64), nullable=False)
+    source_id: Mapped[str] = mapped_column(String(128), nullable=False)
+    correlation_reason: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utc_now
+    )
+
+
+class IntelRecommendation(Base):
+    __tablename__ = "intel_recommendations"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    finding_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("intel_findings.id"), nullable=False, index=True
+    )
+    owner_user_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("users.id"), nullable=False, index=True
+    )
+    priority_rank: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    action_title: Mapped[str] = mapped_column(String(200), nullable=False)
+    rationale: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[str] = mapped_column(String(32), nullable=False, default="OPEN")
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utc_now
+    )
+
+
+class IntelReviewEvent(Base):
+    __tablename__ = "intel_review_events"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    finding_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("intel_findings.id"), nullable=False, index=True
+    )
+    actor_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("users.id"), nullable=False
+    )
+    action: Mapped[str] = mapped_column(String(64), nullable=False)
+    previous_status: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    new_status: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    observation: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utc_now
+    )

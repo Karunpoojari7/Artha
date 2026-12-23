@@ -14,6 +14,7 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
+  Radar,
   Receipt,
   Shield,
   X,
@@ -38,6 +39,7 @@ const NAV_ITEMS = [
   { href: "/transactions", label: "Transactions", icon: Receipt, roles: ["customer", "analyst", "admin"] },
   { href: "/trace", label: "TRACE Graph", icon: GitFork, roles: ["customer", "analyst", "admin"] },
   { href: "/sentinel", label: "SENTINEL Risk", icon: Activity, roles: ["customer", "analyst", "admin"] },
+  { href: "/intel", label: "INTEL Analytics", icon: Radar, roles: ["customer", "analyst", "admin"] },
   { href: "/connect", label: "CONNECT Data", icon: Database, roles: ["customer", "analyst", "admin"] },
 ];
 

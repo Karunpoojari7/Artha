@@ -22,3 +22,4 @@ Maps master requirements in `../ARTHA-Documentation` to `ARTHA-Platform` impleme
 | `SECURITY_REQUIREMENTS.md §6` | Non-root container, reproducible Docker environment | `backend/Dockerfile`, `docker-compose.yml` | Implemented |
 | `PRODUCT_REQUIREMENTS.md §8` | Web Analyst Console (Overview, Alerts, Cases, Transactions, TRACE, SENTINEL, CONNECT) | `apps/web/src/app/*`, `apps/web/src/components/*` | Tested (Vitest + Build) |
 | `TEST_STRATEGY.md §6` | Live Frontend-to-Backend Playwright E2E & Backup/Recovery Scripts | `apps/web/e2e/artha_live.spec.ts`, `scripts/backup_artha.ps1`, `scripts/restore_artha.ps1` | Tested (Live SQLite Runtime; PostgreSQL Pending Docker) |
+| `AI_FRAUD_ENGINE.md §7` | ARTHA INTEL 12-pattern analytics, correlation, and `/intel` workspace | `backend/app/modules/artha_intel/*`, `apps/web/src/app/intel/page.tsx` | Tested (SQLite + Vitest; PostgreSQL Pending Docker) |

@@ -102,3 +102,10 @@
 - **Auth Lifecycle Hardening:** Implemented single-flight in-memory refresh token rotation (`refreshPromiseRef` + `registerAuthHandlers`) in `apps/web/src/lib/api.ts` and `auth-context.tsx`, plus session-expired banner on `/login`.
 - **Live Browser Integration (Playwright):** Added `apps/web/e2e/artha_live.spec.ts` and `scripts/run_live_e2e.ps1`; fixed two `cases/page.tsx` schema mismatches (`CaseCreateRequest` `description`/`priority_level` and evidence `category="document"`/`access_classification="internal"`). All 3 live E2E tests passed against running FastAPI + Next.js (isolated SQLite runtime DB).
 - **Backup & Recovery + Readiness Docs:** Authored `scripts/backup_artha.ps1`, `scripts/restore_artha.ps1`, `docs/ARTHA_RUNTIME_READINESS_AUDIT.md`, `docs/ARTHA_LIVE_INTEGRATION_TESTING.md`, `docs/ARTHA_BACKUP_RECOVERY.md`, and `docs/ARTHA_DEPLOYMENT_READINESS.md`.
+
+## 2026-12-23 — Milestone 10: ARTHA INTEL (Advanced Financial Crime Intelligence)
+
+- **Schema & Migration (`0008_artha_intel.py`):** Added `intel_analyses`, `intel_findings`, `intel_correlations`, `intel_recommendations`, and `intel_review_events`.
+- **Intelligence Engine (`artha_intel/`):** Implemented 12 deterministic pattern detectors (`INTEL-PAT-01`..`12`), cross-module correlation without exposure double-counting, TRACE network intelligence (`OBSERVED`/`INFERRED`/`HYPOTHESIS`), and transparent `intel-score-v1.0` lead prioritization.
+- **API & Web Console:** Mounted `/v1/intel/*` in `main.py` and integrated `apps/web/src/app/intel/page.tsx` into the Analyst Console.
+- **Verification:** Added `tests/test_artha_intel.py` and `apps/web/src/__tests__/intel.test.tsx`.
