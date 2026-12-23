@@ -27,5 +27,12 @@
 - **CSV & Concurrency Hardening:** Added explicit field-length bounds matching PostgreSQL `VARCHAR` limits, per-row savepoints (`db.begin_nested()`) for concurrent `IntegrityError` handling, and `SQLAlchemyError` rollback handling.
 - **Verification:** Documented findings in `docs/MILESTONE_2_SECURITY_REVIEW.md` and added 7 security/concurrency/integrity tests in `tests/test_artha_connect_security.py`.
 
+## 2026-12-23 — Milestone 3: ARTHA SENTINEL (Fraud Detection & Risk Intelligence)
+
+- **Schema & Migration (`0004_artha_sentinel.py`):** Extended `risk_assessments` and added `detection_rules`, `detection_findings`, `assessment_evidence_refs`, and `ml_model_versions`.
+- **Intelligence Layer (`intelligence/`):** Implemented leakage-free Decimal-safe feature engineering (`features.py`), 10 versioned deterministic rules across 5 categories (`rules.py`), and separated synthetic Isolation Forest training/inference with SHA-256 artifact verification (`anomaly.py`).
+- **API & Security (`artha_sentinel/`):** Implemented `/v1/risk/assess`, `/v1/risk/assessments`, `/v1/risk/assessments/{id}`, `/v1/risk/assessments/{id}/findings`, `/v1/risk/rules`, `/v1/risk/engine`, and analyst/admin-only `/v1/risk/models/train-baseline` with ownership enforcement and audit logging.
+
+
 
 

@@ -22,6 +22,7 @@ htmlcov/
 *.sqlite
 *.sqlite3
 *.db
+.artha_models/
 
 # Node / Web
 node_modules/

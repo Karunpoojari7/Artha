@@ -8,7 +8,7 @@ Maps master requirements in `../ARTHA-Documentation` to `ARTHA-Platform` impleme
 | `SRS FR-014` | Security-relevant audit events | `backend/app/modules/artha_guard/audit.py` (`audit_events`) | Implemented & Tested |
 | `SRS FR-003`, `FR-004`, `FR-005` | Source freshness, synthetic data, CSV import | `backend/app/modules/artha_connect/` | Implemented & Tested |
 | `SRS FR-006`, `FR-007`, `FR-008` | Canonical schema, provider-scoped deduplication, dual timestamps | `backend/app/models/base.py`, `backend/app/modules/artha_connect/normalizer.py` | Implemented & Tested |
-| `SRS FR-009`, `FR-010`, `FR-011` | Versioned rules, score/reason storage, advisory-only | `backend/app/models/base.py` (`RiskAssessment`) | Schema Implemented |
+| `SRS FR-009`, `FR-010`, `FR-011` | Versioned rules, score/reason storage, advisory-only | `intelligence/`, `backend/app/modules/artha_sentinel/` | Implemented & Tested |
 | `SRS FR-012` | Incident management | `backend/app/models/base.py` (`Incident`) | Schema Implemented |
 | `SRS FR-013` | Consents, expiry, scope & revocation | `backend/app/modules/artha_connect/service.py` | Implemented & Tested |
 | `SRS §3` Security | No credentials/OTPs/PINs/CVVs/full account numbers in logs | `backend/app/core/logging.py` (`redact_sensitive_text`) | Implemented & Tested |

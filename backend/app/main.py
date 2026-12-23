@@ -19,6 +19,7 @@ from app.modules.artha_connect.router import (
     transactions_router,
 )
 from app.modules.artha_guard.router import auth_router, users_router
+from app.modules.artha_sentinel.router import risk_router
 
 logger = logging.getLogger("artha.main")
 
@@ -101,6 +102,7 @@ def create_app() -> FastAPI:
     v1_router.include_router(connections_router)
     v1_router.include_router(consents_router)
     v1_router.include_router(transactions_router)
+    v1_router.include_router(risk_router)
     app.include_router(v1_router)
     return app
 

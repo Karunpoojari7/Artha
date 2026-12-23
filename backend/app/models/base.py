@@ -7,6 +7,7 @@ from decimal import Decimal
 from sqlalchemy import (
     JSON,
     BigInteger,
+    Boolean,
     CheckConstraint,
     DateTime,
     ForeignKey,
@@ -238,15 +239,114 @@ class RiskAssessment(Base):
     )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("users.id"), nullable=True, index=True
+    )
+    account_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("bank_accounts.id"), nullable=True, index=True
+    )
     transaction_id: Mapped[uuid.UUID] = mapped_column(
         Uuid(as_uuid=True), ForeignKey("transactions.id"), nullable=False
     )
     score: Mapped[Decimal] = mapped_column(Numeric(5, 2), nullable=False)
     risk_level: Mapped[str] = mapped_column(String(32), nullable=False)
+    score_type: Mapped[str] = mapped_column(
+        String(32), nullable=False, default="heuristic_index"
+    )
+    detection_method: Mapped[str] = mapped_column(
+        String(64), nullable=False, default="hybrid_rules_iforest"
+    )
+    engine_version: Mapped[str] = mapped_column(String(32), nullable=False, default="sentinel-0.1.0")
+    feature_version: Mapped[str] = mapped_column(String(32), nullable=False, default="feat-0.1.0")
     model_version: Mapped[str] = mapped_column(String(64), nullable=False)
     rule_version: Mapped[str] = mapped_column(String(64), nullable=False)
     reasons: Mapped[list[dict[str, object]]] = mapped_column(JSONType, nullable=False)
+    explanation: Mapped[str | None] = mapped_column(Text, nullable=True)
+    limitations: Mapped[list[str]] = mapped_column(JSONType, nullable=False, default=list)
+    features_snapshot: Mapped[dict[str, object]] = mapped_column(
+        JSONType, nullable=False, default=dict
+    )
     assessed_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utc_now
+    )
+
+
+class DetectionRuleRecord(Base):
+    __tablename__ = "detection_rules"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    rule_id: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
+    version: Mapped[str] = mapped_column(String(32), nullable=False)
+    category: Mapped[str] = mapped_column(String(64), nullable=False)
+    name: Mapped[str] = mapped_column(String(128), nullable=False)
+    description: Mapped[str] = mapped_column(Text, nullable=False)
+    rationale: Mapped[str] = mapped_column(Text, nullable=False)
+    severity: Mapped[str] = mapped_column(String(32), nullable=False)
+    thresholds_json: Mapped[dict[str, object]] = mapped_column(
+        JSONType, nullable=False, default=dict
+    )
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utc_now
+    )
+
+
+class DetectionFinding(Base):
+    __tablename__ = "detection_findings"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    assessment_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("risk_assessments.id"), nullable=False, index=True
+    )
+    rule_id: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    rule_version: Mapped[str] = mapped_column(String(32), nullable=False)
+    category: Mapped[str] = mapped_column(String(64), nullable=False)
+    severity: Mapped[str] = mapped_column(String(32), nullable=False)
+    score_contribution: Mapped[Decimal] = mapped_column(Numeric(5, 2), nullable=False)
+    title: Mapped[str] = mapped_column(String(160), nullable=False)
+    rationale: Mapped[str] = mapped_column(Text, nullable=False)
+    details_json: Mapped[dict[str, object]] = mapped_column(JSONType, nullable=False, default=dict)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utc_now
+    )
+
+
+class AssessmentEvidenceRef(Base):
+    __tablename__ = "assessment_evidence_refs"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    assessment_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("risk_assessments.id"), nullable=False, index=True
+    )
+    finding_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("detection_findings.id"), nullable=True, index=True
+    )
+    transaction_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("transactions.id"), nullable=False, index=True
+    )
+    role_in_evidence: Mapped[str] = mapped_column(String(64), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utc_now
+    )
+
+
+class MLModelVersion(Base):
+    __tablename__ = "ml_model_versions"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    model_name: Mapped[str] = mapped_column(String(64), nullable=False)
+    model_version: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
+    feature_schema_version: Mapped[str] = mapped_column(String(32), nullable=False)
+    algorithm: Mapped[str] = mapped_column(String(64), nullable=False)
+    training_source: Mapped[str] = mapped_column(String(128), nullable=False)
+    training_sample_count: Mapped[int] = mapped_column(Integer, nullable=False)
+    random_seed: Mapped[int] = mapped_column(Integer, nullable=False)
+    artifact_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    artifact_path: Mapped[str | None] = mapped_column(Text, nullable=True)
+    metrics_json: Mapped[dict[str, object]] = mapped_column(JSONType, nullable=False, default=dict)
+    limitations: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[str] = mapped_column(String(32), nullable=False, default="active")
+    created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=utc_now
     )
 
