@@ -19,6 +19,10 @@ from app.models.base import (
     RefreshToken,
     RiskAssessment,
     ThreatIndicator,
+    TraceEntity,
+    TraceEntityEvidence,
+    TraceGraphBuild,
+    TraceRelationship,
     Transaction,
     User,
 )
@@ -42,6 +46,10 @@ __all__ = [
     "RefreshToken",
     "RiskAssessment",
     "ThreatIndicator",
+    "TraceEntity",
+    "TraceEntityEvidence",
+    "TraceGraphBuild",
+    "TraceRelationship",
     "Transaction",
     "User",
 ]

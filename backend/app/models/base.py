@@ -428,3 +428,129 @@ class AuditEvent(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=utc_now
     )
+
+
+class TraceGraphBuild(Base):
+    __tablename__ = "trace_graph_builds"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("users.id"), nullable=False, index=True
+    )
+    graph_version: Mapped[str] = mapped_column(String(32), nullable=False, default="trace-0.1.0")
+    status: Mapped[str] = mapped_column(String(32), nullable=False, default="completed")
+    node_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    edge_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    transaction_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    last_transaction_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    metadata_json: Mapped[dict[str, object]] = mapped_column(JSONType, nullable=False, default=dict)
+    built_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utc_now
+    )
+
+
+class TraceEntity(Base):
+    __tablename__ = "trace_entities"
+    __table_args__ = (
+        UniqueConstraint(
+            "user_id",
+            "entity_type",
+            "canonical_key",
+            name="uq_trace_entities_user_type_key",
+        ),
+        Index("idx_trace_entities_user_type", "user_id", "entity_type"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("users.id"), nullable=False, index=True
+    )
+    entity_type: Mapped[str] = mapped_column(String(32), nullable=False)
+    canonical_key: Mapped[str] = mapped_column(String(256), nullable=False)
+    display_label: Mapped[str] = mapped_column(String(160), nullable=False)
+    resolution_kind: Mapped[str] = mapped_column(String(32), nullable=False)
+    confidence: Mapped[Decimal] = mapped_column(Numeric(3, 2), nullable=False)
+    rationale: Mapped[str] = mapped_column(Text, nullable=False)
+    source_ref: Mapped[str] = mapped_column(String(128), nullable=False)
+    account_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("bank_accounts.id"), nullable=True
+    )
+    connection_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("financial_connections.id"), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utc_now
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utc_now
+    )
+
+
+class TraceRelationship(Base):
+    __tablename__ = "trace_relationships"
+    __table_args__ = (
+        UniqueConstraint(
+            "user_id",
+            "source_entity_id",
+            "target_entity_id",
+            "relationship_type",
+            name="uq_trace_rel_user_src_tgt_type",
+        ),
+        Index("idx_trace_rel_user_type", "user_id", "relationship_type"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("users.id"), nullable=False, index=True
+    )
+    source_entity_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("trace_entities.id"), nullable=False, index=True
+    )
+    target_entity_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("trace_entities.id"), nullable=False, index=True
+    )
+    relationship_type: Mapped[str] = mapped_column(String(48), nullable=False)
+    transaction_count: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    total_amount_minor: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
+    first_observed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    last_observed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    source_provenance: Mapped[str] = mapped_column(String(64), nullable=False)
+    confidence: Mapped[Decimal] = mapped_column(Numeric(3, 2), nullable=False)
+    supporting_transaction_ids: Mapped[list[str]] = mapped_column(
+        JSONType, nullable=False, default=list
+    )
+    assessment_refs: Mapped[list[dict[str, object]]] = mapped_column(
+        JSONType, nullable=False, default=list
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utc_now
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utc_now
+    )
+
+
+class TraceEntityEvidence(Base):
+    __tablename__ = "trace_entity_evidence"
+    __table_args__ = (
+        UniqueConstraint(
+            "entity_id",
+            "transaction_id",
+            "evidence_role",
+            name="uq_trace_entity_ev_entity_txn_role",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    entity_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("trace_entities.id"), nullable=False, index=True
+    )
+    transaction_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("transactions.id"), nullable=False, index=True
+    )
+    evidence_role: Mapped[str] = mapped_column(String(64), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utc_now
+    )

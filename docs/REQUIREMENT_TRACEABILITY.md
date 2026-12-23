@@ -11,6 +11,7 @@ Maps master requirements in `../ARTHA-Documentation` to `ARTHA-Platform` impleme
 | `SRS FR-009`, `FR-010`, `FR-011` | Versioned rules, score/reason storage, advisory-only | `intelligence/`, `backend/app/modules/artha_sentinel/`, `MILESTONE_3_SECURITY_AND_MODEL_REVIEW.md` | Implemented & Validated |
 | `SRS FR-012` | Incident management | `backend/app/models/base.py` (`Incident`) | Schema Implemented |
 | `SRS FR-013` | Consents, expiry, scope & revocation | `backend/app/modules/artha_connect/service.py` | Implemented & Tested |
+| `PRD §6` ARTHA TRACE | Entity resolution, money-trail & network analysis | `intelligence/trace_graph.py`, `backend/app/modules/artha_trace/` | Implemented & Tested |
 | `SRS §3` Security | No credentials/OTPs/PINs/CVVs/full account numbers in logs | `backend/app/core/logging.py` (`redact_sensitive_text`) | Implemented & Tested |
 | `SRS §4` Data Integrity | Store monetary values as `BIGINT` minor units (paise) | `backend/app/models/base.py` (`Transaction.amount_minor`) | Implemented & Tested |
 | `SRS §5` Error Handling | Stable error codes, safe messages, correlation IDs | `backend/app/core/errors.py`, `backend/app/main.py` | Implemented & Tested |

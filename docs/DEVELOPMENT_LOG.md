@@ -38,6 +38,13 @@
 - **Hardening:** Added configurable rule thresholds (`thresholds_override`), per-category correlation dampening (`_aggregate_rule_score`), `np.isfinite` ML input validation, trusted `_ARTIFACTS_DIR` path containment check, and explicit model rollback (`POST /v1/risk/models/{model_version}/activate`).
 - **Verification:** Documented in `docs/MILESTONE_3_SECURITY_AND_MODEL_REVIEW.md` and tested in `tests/test_artha_sentinel_validation.py`.
 
+## 2026-12-23 — Milestone 4: ARTHA TRACE (Relationship Graph & Money-Trail Engine)
+
+- **Schema & Migration (`0005_artha_trace.py`):** Added `trace_graph_builds`, `trace_entities`, `trace_relationships`, and `trace_entity_evidence`.
+- **Graph & Entity Resolution (`intelligence/trace_graph.py`):** Implemented identifier normalization without fuzzy merging, generic identifier confidence down-weighting, NetworkX `MultiDiGraph` construction, bounded forward/backward multi-hop tracing, shared counterparties, high-connectivity, pass-through leads, bounded cycles, and connected components.
+- **API & SENTINEL Correlation (`artha_trace/`):** Implemented `/v1/trace/*` endpoints with strict user ownership, bounded traversal, read-only SENTINEL assessment correlation, and audit logging.
+
+
 
 
 
