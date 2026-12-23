@@ -1,22 +1,12 @@
-# ARTHA Android Build Verification
+# ARTHA Android Build Verification (Milestone 16.1)
 
-**Date:** 2026-12-23  
-**Environment:** Flutter 3.50.1, Dart 3.14.0, Java JDK 21.0.10
+**Flutter & Java Preflight:**
+- `Flutter 3.50.1` (`Dart 3.14.0`) at `C:\src\flutter` — `[√]`
+- `Java 21.0.10` (`Java HotSpot(TM) 64-Bit Server VM`) — installed
+- `flutter analyze` — `No issues found!`
+- `flutter test` — `6/6` tests passed (`auth_and_api_test.dart`, `widget_flows_test.dart`)
 
-## 1. Environment Check (`flutter doctor -v`)
-- `[√] Flutter` 3.50.1 at `C:\src\flutter`
-- `[X] Android toolchain - Unable to locate Android SDK.` (`ANDROID_HOME` and `ANDROID_SDK_ROOT` unset; `$LOCALAPPDATA\Android\Sdk` absent).
-
-## 2. Verification Status
-- **`flutter analyze`**: **0 issues** (`No issues found!`).
-- **`flutter test`**: **6/6 tests passed**.
-- **`flutter build apk --debug` / `--release`**: **BLOCKED** by missing Android SDK on host.
-
-## 3. Exact Remediation Commands (Once Android Studio / SDK Command-Line Tools Are Installed)
-```powershell
-flutter config --android-sdk "$env:LOCALAPPDATA\Android\Sdk"
-flutter doctor --android-licenses
-Set-Location d:\Artha\ARTHA-Platform\apps\mobile
-flutter build apk --debug
-flutter build apk --release --no-shrink   # or with release keystore config
-```
+**Android APK Build Status:** **BLOCKED ON HOST (NOT BUILT)**
+- `ANDROID_HOME` and `ANDROID_SDK_ROOT` are unset; `%LOCALAPPDATA%\Android\Sdk` does not exist (`False`).
+- `flutter doctor -v` reports: `[X] Android toolchain - develop for Android devices: Unable to locate Android SDK.`
+- Required user action: Install Android Studio / Android SDK command-line tools, accept licenses (`flutter doctor --android-licenses`), and run `flutter build apk --debug` in `apps/mobile`.

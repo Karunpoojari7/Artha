@@ -173,3 +173,8 @@
 - **Docker & PostgreSQL Config:** Fixed `backend/Dockerfile` + `docker-compose.yml` build context so `intelligence/` is included in container builds; added least-privilege `artha_app` role in `infrastructure/postgres/init.sql` and `.env.example`; validated `docker-compose config -q` (`exit 0`).
 - **Shared Rate Limiting (`rate_limit.py`):** Implemented `DistributedRateLimiter` using Redis sorted sets (`artha:ratelimit:<key>`) with automatic fallback to `SlidingWindowRateLimiter`.
 - **Verification & Host Blocker:** Verified `0001`–`0009` schema, `BIGINT` paise, rollback isolation, and health sanitization on SQLite (`tests/test_infrastructure_and_deployment.py`). Live PostgreSQL 16 execution and `pg_dump`/`pg_restore` remain blocked on host (`com.docker.service` stopped; no local PostgreSQL 16 installed).
+
+## Milestone 16.1 — Infrastructure Blocker Resolution & Real Environment Verification
+- **Preflight & Exact Blockers:** Confirmed `docker ps` fails (`open //./pipe/dockerDesktopLinuxEngine: The system cannot find the file specified`, `com.docker.service` `Stopped`/`Manual`) and `flutter doctor -v` reports `Unable to locate Android SDK` (`Java 21.0.10` and `Flutter 3.50.1` present, `ANDROID_HOME` unset).
+- **Regressions Executed:** Backend Ruff (`All checks passed!`), SQLite pytest (`79 passed, 2 skipped`), Web (`vitest` 15 passed, ESLint 0 errors, Next.js `11/11` pages), Mobile (`flutter analyze` 0 issues, `flutter test` 6/6 passed).
+- **Honest Status:** PostgreSQL 16 migrations/concurrency/backup-restore and Android debug APK build remain **BLOCKED** pending elevated Docker Desktop startup and Android SDK installation.
