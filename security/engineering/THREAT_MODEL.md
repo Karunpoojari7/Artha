@@ -1,32 +1,23 @@
-# ARTHA Threat Model
+# ARTHA STRIDE Threat Model
 
-**Scope:** Backend (`artha_guard`, `artha_connect`, `artha_sentinel`, `artha_trace`, `artha_alert`, `artha_response`, `artha_intel`), Web Console (`apps/web`), Mobile App (`apps/mobile`), and Infrastructure (`docker-compose.yml`, `infrastructure/`).
-
-> [!NOTE]
-> Mitigations listed below reflect documented Milestone 1–18 controls. Independent source-code verification of each control is tracked in [`CONTROL_CATALOG.md`](./CONTROL_CATALOG.md).
+**Scope:** `artha_guard`, `artha_connect`, `artha_sentinel`, `artha_trace`, `artha_alert`, `artha_response`, `artha_intel`, `apps/web`, `apps/mobile`, and `docker-compose.yml` / `infrastructure/`.
 
 ---
 
-## 1. Trust Boundaries
+## 1. STRIDE Threat Matrix (13 Core Threat Scenarios)
 
-1. **Public Internet / Client -> FastAPI Edge:** Untrusted HTTP/JSON, CSV uploads, evidence file uploads, and authentication requests enter FastAPI behind rate limiting, CORS/security headers, and JWT verification.
-2. **FastAPI Service Layer -> Database / Evidence Vault:** Authenticated requests cross into SQLAlchemy ORM models, Alembic-managed tables, and filesystem/encrypted evidence storage (`evidence_crypto`).
-3. **FastAPI (`artha_intel`) -> External Intelligence Providers:** Outbound HTTP calls cross into untrusted network space and must pass provider allowlisting, SSRF/DNS-rebinding checks, response size caps, and timeouts.
-4. **Web/Mobile Clients -> Local Device Storage:** Browser memory / `HttpOnly` cookies (`apps/web`) and Android `SecureTokenStore` (`apps/mobile`).
-5. **Analyst Role vs. Customer / Unprivileged Role:** Strict separation of internal investigation notes, custody trails, and unverified intelligence from non-analyst contexts.
-
-## 2. Threat Actors & Attack Matrix
-
-| Actor | Target Surface | Primary Threats | Documented Mitigations | Open Gaps / Verification Notes |
-| --- | --- | --- | --- | --- |
-| **External Attacker** | Auth & Public API | Credential stuffing, brute force, JWT `alg=none` bypass, SQLi, XSS, SSRF, DNS rebinding | Argon2id, `PyJWT` HS256 enforcement, `DistributedRateLimiter` on `/login`, `/register`, `/refresh`, ORM parameterization, CSP/security headers, SSRF/private-IP/DNS-rebinding blocks | Multi-worker rate limiting requires Redis (`ARTHA_REDIS_URL`); verify live proxy header handling |
-| **Malicious Insider / Cross-Tenant User** | Object & Case APIs | BOLA/IDOR cross-user data access, unauthorized consent reuse, evidence tampering, silent verdict mutation | `enforce_ownership()`, RBAC (`analyst`/`admin`), consent scope/expiry/revocation checks, `SHA-256` + `AES-256-GCM` evidence/INTEL encryption, append-only audit/custody logs | Full multi-organization tenant isolation architecture (`ARTHA_MULTI_TENANCY_ARCHITECTURE.md`) should be verified against target deployment model |
-| **Compromised Analyst** | Alerts, Cases & INTEL | Mass export, promoting unverified intel to fact, altering historical risk baselines | Evidence-backed `VERIFIED` guard (reviewer, timestamp, reason, evidence refs), non-mutating SENTINEL `immediate` vs `retrospective` separation, refresh-token reuse detection & session revocation | Central immutable SIEM / 180-day log sink needed for production operations |
-| **Supply Chain / Host** | Dependencies & Containers | Vulnerable npm/PyPI packages, unpinned base images, privileged container execution | `npm audit --omit=dev` (0 vulns reported), non-root `artha` container user, pinned `postgres:16-alpine` / `redis:7-alpine` | Live PostgreSQL 16 runtime & Android APK build remain blocked/unverified on current host |
-
-## 3. High-Risk Abuse Cases Requiring Source Verification
-
-1. **Consent Bypass (`artha_connect`):** Ensuring `read`-only consent cannot trigger CSV import or synthetic/manual transaction ingestion.
-2. **Causal Leakage (`artha_sentinel`):** Ensuring `immediate` assessments strictly exclude future transactions and tie-break equal timestamps deterministically.
-3. **Evidence Vault Traversal & Orphaned State (`artha_response`):** Ensuring streaming size caps, magic-byte validation, atomic writes, and DB/filesystem consistency on failure.
-4. **SSRF & Redirect Bypass (`artha_intel`):** Ensuring DNS resolution checks cannot be bypassed via HTTP redirects or IPv6/mapped IPv4 literals.
+| # | Threat Scenario | STRIDE Category | Target Component | Attack Vector | Documented Mitigation & Source Location | Verification & Residual Risk |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | **Account Takeover** | Spoofing | `artha_guard` | Credential stuffing, brute force, disabled-account login | Argon2id (`hash_password`), `DistributedRateLimiter` on `/login`, `/register`, `/refresh`, `user.status != "active"` check (`get_current_user`) | Tested on SQLite; multi-worker requires Redis (`ARTHA_REDIS_URL`) |
+| 2 | **JWT & Token Attacks** | Spoofing / Tampering | `artha_guard/security.py` | `alg=none`, wrong secret, refresh-token replay | `decode_access_token` enforces `[settings.jwt_algorithm]` + required claims; `hash_refresh_token` SHA-256 + reuse detection | Tested in `test_artha_guard.py` & `security/tests/` |
+| 3 | **Privilege Escalation** | Elevation of Privilege | All API routers | Customer calling analyst/admin endpoints or forging role claims | Server-side `require_roles(...)` & `role` read from DB `User` record on every request | Tested; verify every new endpoint includes `require_roles` |
+| 4 | **IDOR / BOLA** | Information Disclosure / Tampering | `CONNECT`, `SENTINEL`, `TRACE`, `ALERT`, `RESPONSE`, `INTEL` | Accessing/modifying another user's connection, consent, case, alert, or evidence UUID | `enforce_ownership(owner_id, current_user, allow_roles=...)` in every service | Tested across modules; must be enforced on all new endpoints |
+| 5 | **SQL Injection** | Tampering / Info Disclosure | SQLAlchemy ORM & filters | Malicious strings in search/filter/login/indicator inputs | Parameterized SQLAlchemy ORM queries; no raw string-interpolated SQL in routers/services | Tested with SQLi payloads in `security/tests/` |
+| 6 | **SSRF & DNS Rebinding** | Spoofing / Info Disclosure | `artha_intel/provider.py` | User-supplied URLs or DNS resolving to `127.0.0.1` / `169.254.169.254` / RFC1918 | `validate_outbound_endpoint` enforces `https`, `allowed_hosts`, and `_is_disallowed_ip()` on resolved `getaddrinfo` IPs | Tested in `test_artha_external_providers.py` & `security/tests/` |
+| 7 | **Malicious File Uploads** | Tampering / DoS / RCE | `artha_response/evidence_store.py` | Oversized files, `.exe`/ELF/PHP/`<script>`, polyglot/JS-laden PDFs, `../` filenames | `MAX_EVIDENCE_BYTES` (10 MB), `ALLOWED_MIME_TO_EXT`, `_PROHIBITED_SIGNATURES`, `_PROHIBITED_PDF_TOKENS`, `sanitize_download_filename`, UUID filenames | Tested in `test_artha_response_security.py` & `security/tests/` |
+| 8 | **Evidence Tampering** | Tampering / Repudiation | `artha_response/evidence_crypto.py` | Modifying stored ciphertext on disk or altering evidence metadata | `AES-256-GCM` (`ARTHAENC1`) with `aad=f"{case_id}:{stored_name}"` + `SHA-256` verification over decrypted bytes | Tested in `test_evidence_encryption_and_ratelimit.py` & `security/tests/` |
+| 9 | **Encryption-Key Compromise** | Info Disclosure | `evidence_crypto.py`, `artha_intel/crypto.py` | Leaked KEK/AEAD/HMAC key or dev fallback used in prod | Prod/staging blocks dev fallback keys; key rotation supported (`ARTHA_EVIDENCE_KEYS_JSON`, `ARTHA_INTEL_*_KEYS`) | External KMS not yet wired on host; key rotation playbooks defined |
+| 10 | **API Abuse & DoS** | Denial of Service | API Edge / `rate_limit.py` | Auth flooding, `X-Forwarded-For` spoofing, unbounded graph hops | `auth_rate_limiter` keyed on `request.client.host`; bounded TRACE hops/paths; 10 MB upload cap | Redis required for multi-worker rate limiting |
+| 11 | **Insider Threats** | Repudiation / Info Disclosure | `GUARD`, `ALERT`, `RESPONSE`, `INTEL` | Silent verdict alteration, unverified intel promotion, log deletion | Append-only `AuditEvent` (`record_audit_event`), evidence-backed `VERIFIED` guard, `RedactingJsonFormatter` | Centralized immutable SIEM/180-day sink needed in prod |
+| 12 | **Supply-Chain Attacks** | Elevation / Tampering | `apps/web`, `backend`, `docker-compose.yml` | Vulnerable npm/PyPI packages, root container escape | `npm audit --omit=dev` (0 vulns in M18), non-root `artha` container user, pinned `postgres:16-alpine` / `redis:7-alpine` | Re-run `npm audit` and `pip-audit` continuously |
+| 13 | **Intelligence Poisoning** | Tampering / Repudiation | `artha_intel` | Unverified/conflicting synthetic or external feeds treated as fact | Epistemic classification (`observed` vs `hypothesis` vs `verified`), conflict detection, evidence-backed `VERIFIED` transition | Tested in `test_artha_external_providers.py` & `test_artha_intel_security_hardening.py` |

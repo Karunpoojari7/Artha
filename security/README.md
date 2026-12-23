@@ -1,20 +1,19 @@
-# ARTHA Security Documentation & Assurance Foundation
+# ARTHA Security Engineering Centre
 
 > [!IMPORTANT]
 > **Assurance Boundary & Disclaimer**
-> This directory is a **documentation and assurance foundation**, **not** proof that ARTHA is secure, production-certified, or legally compliant. Every control, threat mitigation, and audit reference documented here must be **independently verified against the actual source code and runtime environment** before any institutional pilot or production deployment.
+> This directory is a **security engineering, documentation, and assurance foundation**, **not** proof that ARTHA is production-certified or legally compliant. Every control documented here is mapped to its actual source-code location and automated test coverage, and open host/operational gaps (live PostgreSQL 16 execution, Android APK compilation, external KMS/SIEM) are explicitly tracked.
 
 ## Purpose & Audiences
 
-This `security/` workspace organizes ARTHA's security knowledge into three audience-focused tracks:
-
-| Audience | Directory | What You Will Find |
+| Audience | Primary Entry Points | Purpose |
 | --- | --- | --- |
-| **Developers** | [`developers/`](./developers/SECURE_CODING_STANDARDS.md) | How to build and maintain ARTHA securely: coding standards, auth/RBAC/secrets usage, and pre-merge security testing checklists. |
-| **Security Engineers** | [`engineering/`](./engineering/THREAT_MODEL.md) | Trust boundaries, threat model, module-by-module control catalog (with source-verification status), cryptography/KMS details, and the vulnerability & remediation register. |
-| **Institutional Reviewers** | [`assurance/`](./assurance/SECURITY_ARCHITECTURE_OVERVIEW.md) | High-level security architecture, curated index of supporting audit reports & test suites, regulatory/privacy readiness mapping (DPDP/RBI/CERT-In), and explicit open gaps. |
+| **Developers** | [`developers/SECURE_CODING_STANDARDS.md`](./developers/SECURE_CODING_STANDARDS.md), [`developers/SECURITY_POLICIES.md`](./developers/SECURITY_POLICIES.md) | Build and maintain ARTHA securely across FastAPI, Next.js, and Flutter. |
+| **Security Engineers** | [`engineering/THREAT_MODEL.md`](./engineering/THREAT_MODEL.md), [`engineering/CONTROL_CATALOG.md`](./engineering/CONTROL_CATALOG.md), [`engineering/INCIDENT_RESPONSE_PLAYBOOKS.md`](./engineering/INCIDENT_RESPONSE_PLAYBOOKS.md) | Analyze STRIDE threats, verify controls in source code, manage keys/vulnerabilities, and execute IR playbooks. |
+| **Threat Intel Engineers** | [`threat_intelligence/INTEL_SECURITY_AND_POISONING_GUIDE.md`](./threat_intelligence/INTEL_SECURITY_AND_POISONING_GUIDE.md) | Govern external provider SSRF safety, indicator cryptography, provenance, and intelligence-poisoning defenses. |
+| **Institutional Reviewers** | [`assurance/SECURITY_ARCHITECTURE_OVERVIEW.md`](./assurance/SECURITY_ARCHITECTURE_OVERVIEW.md), [`assurance/SECURITY_MATURITY.md`](./assurance/SECURITY_MATURITY.md), [`assurance/SECURITY_GAP_REGISTER.md`](./assurance/SECURITY_GAP_REGISTER.md) | Inspect defense-in-depth architecture, maturity (0–5), evidence/tests, regulatory readiness, and open gaps. |
 
-## Directory Map
+## Directory Structure
 
 ```text
 security/
@@ -22,27 +21,23 @@ security/
 ├── developers/
 │   ├── SECURE_CODING_STANDARDS.md
 │   ├── AUTH_RBAC_AND_SECRETS_GUIDE.md
+│   ├── SECURITY_POLICIES.md
 │   └── SECURITY_TESTING_CHECKLIST.md
 ├── engineering/
 │   ├── THREAT_MODEL.md
 │   ├── CONTROL_CATALOG.md
 │   ├── CRYPTOGRAPHY_AND_KEY_MANAGEMENT.md
-│   └── VULNERABILITY_AND_REMEDIATION_REGISTER.md
-└── assurance/
-    ├── SECURITY_ARCHITECTURE_OVERVIEW.md
-    ├── EVIDENCE_AND_AUDIT_INDEX.md
-    └── REGULATORY_AND_PRIVACY_READINESS.md
+│   ├── VULNERABILITY_AND_REMEDIATION_REGISTER.md
+│   └── INCIDENT_RESPONSE_PLAYBOOKS.md
+├── assurance/
+│   ├── SECURITY_ARCHITECTURE_OVERVIEW.md
+│   ├── EVIDENCE_AND_AUDIT_INDEX.md
+│   ├── REGULATORY_AND_PRIVACY_READINESS.md
+│   ├── SECURITY_MATURITY.md
+│   └── SECURITY_GAP_REGISTER.md
+├── threat_intelligence/
+│   └── INTEL_SECURITY_AND_POISONING_GUIDE.md
+└── tests/
+    ├── conftest.py
+    └── test_security_engineering_suite.py
 ```
-
-## Platform Scope Covered
-
-- **Backend (`backend/app/modules/`):** `artha_guard`, `artha_connect`, `artha_sentinel`, `artha_trace`, `artha_alert`, `artha_response`, `artha_intel`
-- **Web Analyst Console (`apps/web/`):** Next.js / React frontend
-- **Mobile Analyst App (`apps/mobile/`):** Flutter / Dart Android application
-- **Infrastructure (`infrastructure/`, `docker-compose.yml`):** PostgreSQL 16, Redis 7, RabbitMQ 3, non-root FastAPI container
-
-## Current Verification Posture (Summary)
-
-- **Documented & Tested on SQLite / Local Dev:** Backend unit, integration, and security regression suites; Web Vitest, ESLint, Next.js build, and Playwright E2E; Flutter `analyze` and unit tests.
-- **Pending / Blocked on Host Environment:** Live PostgreSQL 16 runtime/migration/concurrency execution (Docker Desktop daemon stopped on host) and Android APK compilation (Android SDK not installed on host).
-- **Next Step:** Source-code-level verification of each control listed in [`engineering/CONTROL_CATALOG.md`](./engineering/CONTROL_CATALOG.md) against the implementation files.
