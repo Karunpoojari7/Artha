@@ -1,0 +1,18 @@
+{
+  "scenario": "Scenario E — Benign Activity",
+  "synthetic_account_placeholder": "ACCT_SYNTH_E_001 (IFSC: ARTH0000105)",
+  "total_transactions": 10,
+  "expected_findings": [],
+  "labels": {
+    "PILOT_E_001": "benign",
+    "PILOT_E_002": "benign",
+    "PILOT_E_003": "benign",
+    "PILOT_E_004": "benign",
+    "PILOT_E_005": "benign",
+    "PILOT_E_006": "benign",
+    "PILOT_E_007": "benign",
+    "PILOT_E_008": "benign",
+    "PILOT_E_009": "benign",
+    "PILOT_E_010": "benign"
+  }
+}

@@ -1,0 +1,10 @@
+date,amount,direction,channel,counterparty,upi_ref,merchant,transaction_id,description
+2026-12-10T10:00:00+05:30,900.00,debit,UPI,metro_rail@okaxis,UPILB001,Metro Rail,PILOT_B_001,Commute pass
+2026-12-11T15:00:00+05:30,1500.00,debit,UPI,book_store@ybl,UPILB002,Book Store,PILOT_B_002,Books
+2026-12-16T02:00:00+05:30,120000.00,credit,NEFT,shell_hop_alpha,,,PILOT_B_003,Layer 1 inbound
+2026-12-16T02:10:00+05:30,55000.00,debit,IMPS,shell_hop_beta,,,PILOT_B_004,Layer 2 split outbound 1
+2026-12-16T02:15:00+05:30,52000.00,debit,IMPS,shell_hop_gamma,,,PILOT_B_005,Layer 2 split outbound 2
+2026-12-16T02:22:00+05:30,49000.00,credit,UPI,shell_hop_beta@okicici,UPILB006,,PILOT_B_006,Circular return leg
+2026-12-16T02:28:00+05:30,47000.00,debit,UPI,shared_sink_77@okaxis,UPILB007,,PILOT_B_007,Layer 3 consolidation 1
+2026-12-16T02:32:00+05:30,45000.00,debit,UPI,shared_sink_77@okaxis,UPILB008,,PILOT_B_008,Layer 3 consolidation 2
+2026-12-16T02:36:00+05:30,42000.00,debit,UPI,shared_sink_77@okaxis,UPILB009,,PILOT_B_009,Layer 3 consolidation 3

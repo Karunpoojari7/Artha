@@ -1,0 +1,11 @@
+date,amount,direction,channel,counterparty,upi_ref,merchant,transaction_id,description
+2026-12-10T09:00:00+05:30,500.00,debit,UPI,chai_corner@okaxis,UPIMA001,Chai Corner,PILOT_A_001,Morning tea
+2026-12-11T12:30:00+05:30,1200.00,debit,UPI,fresh_mart@ybl,UPIMA002,FreshMart,PILOT_A_002,Groceries
+2026-12-12T18:00:00+05:30,850.00,debit,POS,city_pharmacy@okicici,,City Pharmacy,PILOT_A_003,Medicine
+2026-12-15T01:10:00+05:30,45000.00,credit,IMPS,unrelated_src_01,,,PILOT_A_004,Unexplained late-night credit 1
+2026-12-15T01:14:00+05:30,48000.00,credit,IMPS,unrelated_src_02,,,PILOT_A_005,Unexplained late-night credit 2
+2026-12-15T01:18:00+05:30,42000.00,credit,UPI,unrelated_src_03@okaxis,UPIMA006,,PILOT_A_006,Unexplained late-night credit 3
+2026-12-15T01:22:00+05:30,65000.00,debit,UPI,mule_collector_99@okhdfcbank,UPIMA007,,PILOT_A_007,Rapid outward transfer 1
+2026-12-15T01:25:00+05:30,49000.00,debit,UPI,mule_collector_99@okhdfcbank,UPIMA008,,PILOT_A_008,Rapid outward transfer 2
+2026-12-15T01:28:00+05:30,18000.00,debit,UPI,mule_collector_99@okhdfcbank,UPIMA009,,PILOT_A_009,Rapid outward transfer 3
+2026-12-15T01:32:00+05:30,2500.00,debit,UPI,mule_collector_99@okhdfcbank,UPIMA010,,PILOT_A_010,Repeated beneficiary sweep

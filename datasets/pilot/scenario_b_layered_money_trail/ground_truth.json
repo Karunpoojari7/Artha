@@ -1,0 +1,17 @@
+{
+  "scenario": "Scenario B — Layered Money Trail",
+  "synthetic_account_placeholder": "ACCT_SYNTH_B_001 (IFSC: ARTH0000102)",
+  "total_transactions": 9,
+  "expected_findings": ["RULE_RAPID_IN_OUT", "INTEL-PAT-05", "INTEL-PAT-06", "RULE_UNUSUAL_HOURS_IST"],
+  "labels": {
+    "PILOT_B_001": "benign",
+    "PILOT_B_002": "benign",
+    "PILOT_B_003": "suspicious",
+    "PILOT_B_004": "suspicious",
+    "PILOT_B_005": "suspicious",
+    "PILOT_B_006": "suspicious",
+    "PILOT_B_007": "suspicious",
+    "PILOT_B_008": "suspicious",
+    "PILOT_B_009": "suspicious"
+  }
+}

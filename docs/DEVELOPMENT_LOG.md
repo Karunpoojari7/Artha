@@ -128,3 +128,9 @@
 - **Evidence Encryption at Rest:** Implemented `AES-256-GCM` envelope encryption (`ARTHAENC1`) and DEK/KEK rotation (`evidence_crypto.py`) in `evidence_store.py`, preserving SHA-256 plaintext verification and custody history.
 - **Multi-Tenancy & Distributed Rate Limiting Designs:** Authored `ARTHA_MULTI_TENANCY_ARCHITECTURE.md` (ADR-012 + PostgreSQL RLS) and `ARTHA_RATE_LIMITING_ARCHITECTURE.md` (Redis Lua sliding-window design).
 - **Environment Blockers:** Re-verified PostgreSQL 16 (Docker Desktop `com.docker.service` stopped/requires elevation) and Android APK build (`flutter doctor` reports missing Android SDK) remain blocked on host.
+
+## 2026-12-23 — Milestone 13: Institutional Pilot Simulation & Financial Crime Validation
+
+- **Synthetic Pilot Datasets (`datasets/pilot/`):** Created 5 deterministic Indian financial-crime scenarios (45 total transactions across Mule Activity, Layered Money Trail, Account Takeover, Merchant Anomalies, and Benign Activity) with ground-truth labels.
+- **SENTINEL & TRACE Validation (`tests/test_pilot_simulation.py`):** Evaluated SENTINEL against all 45 synthetic transactions (`TP=16, FP=0, TN=22, FN=7, Precision=1.00, Recall=0.70, F1=0.82`) with 0 false positives on benign activity, verified TRACE forward/backward paths and source provenance, and validated negative/security paths.
+- **Readiness Classification:** Internal Synthetic Demonstration **APPROVED**; Controlled Institutional Pilot **CONDITIONAL** (pending PostgreSQL 16 + Android SDK verification); Production **NOT APPROVED**.

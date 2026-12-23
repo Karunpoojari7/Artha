@@ -1,0 +1,16 @@
+{
+  "scenario": "Scenario D — Merchant and Payment Anomalies",
+  "synthetic_account_placeholder": "ACCT_SYNTH_D_001 (IFSC: ARTH0000104)",
+  "total_transactions": 8,
+  "expected_findings": ["RULE_HIGH_VALUE_DEVIATION", "RULE_HIGH_VELOCITY", "RULE_NEW_COUNTERPARTY_REPEAT", "INTEL-PAT-07"],
+  "labels": {
+    "PILOT_D_001": "benign",
+    "PILOT_D_002": "benign",
+    "PILOT_D_003": "benign",
+    "PILOT_D_004": "suspicious",
+    "PILOT_D_005": "suspicious",
+    "PILOT_D_006": "suspicious",
+    "PILOT_D_007": "suspicious",
+    "PILOT_D_008": "suspicious"
+  }
+}

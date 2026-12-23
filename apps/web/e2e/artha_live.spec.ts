@@ -43,7 +43,7 @@ test.describe("ARTHA Live Frontend-to-Backend Integration", () => {
     await page.getByLabel(/Password/i).fill(ANALYST_PASS);
     await page.getByRole("button", { name: /Sign in/i }).click();
     await expect(page).toHaveURL(/\/$/);
-    await expect(page.getByText("Executive Overview")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Executive Overview" })).toBeVisible();
 
     // Verify zero token persistence in browser storage
     const storageCounts = await page.evaluate(() => ({

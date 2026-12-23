@@ -1,0 +1,18 @@
+{
+  "scenario": "Scenario A — Mule Account Activity",
+  "synthetic_account_placeholder": "ACCT_SYNTH_A_001 (IFSC: ARTH0000101)",
+  "total_transactions": 10,
+  "expected_findings": ["RULE_RAPID_IN_OUT", "RULE_HIGH_VELOCITY", "RULE_NEW_COUNTERPARTY_REPEAT", "RULE_UNUSUAL_HOURS_IST"],
+  "labels": {
+    "PILOT_A_001": "benign",
+    "PILOT_A_002": "benign",
+    "PILOT_A_003": "benign",
+    "PILOT_A_004": "suspicious",
+    "PILOT_A_005": "suspicious",
+    "PILOT_A_006": "suspicious",
+    "PILOT_A_007": "suspicious",
+    "PILOT_A_008": "suspicious",
+    "PILOT_A_009": "suspicious",
+    "PILOT_A_010": "suspicious"
+  }
+}

@@ -1,0 +1,9 @@
+date,amount,direction,channel,counterparty,upi_ref,merchant,transaction_id,description
+2026-12-08T10:30:00+05:30,600.00,debit,UPI,bakery_local@okaxis,UPIAC001,Local Bakery,PILOT_C_001,Breakfast
+2026-12-09T19:00:00+05:30,1400.00,debit,UPI,grocery_hub@ybl,UPIAC002,Grocery Hub,PILOT_C_002,Groceries
+2026-12-10T11:00:00+05:30,45000.00,credit,NEFT,employer_payroll_01,,,PILOT_C_003,Salary credit
+2026-12-11T16:00:00+05:30,1100.00,debit,POS,fuel_station@okicici,,Fuel Station,PILOT_C_004,Petrol
+2026-12-17T03:05:00+05:30,29000.00,debit,UPI,ato_beneficiary_01@okaxis,UPIAC005,,PILOT_C_005,Post-ATO rapid drain 1
+2026-12-17T03:08:00+05:30,28000.00,debit,UPI,ato_beneficiary_01@okaxis,UPIAC006,,PILOT_C_006,Post-ATO rapid drain 2
+2026-12-17T03:11:00+05:30,27000.00,debit,UPI,ato_beneficiary_01@okaxis,UPIAC007,,PILOT_C_007,Post-ATO rapid drain 3
+2026-12-17T03:14:00+05:30,25000.00,debit,IMPS,ato_beneficiary_02,,,PILOT_C_008,Post-ATO secondary drain

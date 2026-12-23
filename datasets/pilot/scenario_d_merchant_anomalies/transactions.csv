@@ -1,0 +1,9 @@
+date,amount,direction,channel,counterparty,upi_ref,merchant,transaction_id,description
+2026-12-09T11:00:00+05:30,750.00,debit,POS,supermarket_south@okaxis,,South Supermarket,PILOT_D_001,Normal shopping
+2026-12-10T14:00:00+05:30,1200.00,debit,UPI,clinic_health@ybl,UPIMD002,Health Clinic,PILOT_D_002,Consultation
+2026-12-11T17:30:00+05:30,950.00,debit,POS,books_stationery@okicici,,Books & More,PILOT_D_003,Stationery
+2026-12-18T01:40:00+05:30,48500.00,debit,UPI,merchant_shell_90@okaxis,UPIMD004,Shell Electronics 90,PILOT_D_004,Near-threshold split 1
+2026-12-18T01:43:00+05:30,48900.00,debit,UPI,merchant_shell_90@okaxis,UPIMD005,Shell Electronics 90,PILOT_D_005,Near-threshold split 2
+2026-12-18T01:46:00+05:30,49200.00,debit,UPI,merchant_shell_90@okaxis,UPIMD006,Shell Electronics 90,PILOT_D_006,Near-threshold split 3
+2026-12-18T01:49:00+05:30,49500.00,debit,UPI,merchant_shell_90@okaxis,UPIMD007,Shell Electronics 90,PILOT_D_007,Near-threshold split 4
+2026-12-18T01:52:00+05:30,49800.00,debit,UPI,merchant_shell_90@okaxis,UPIMD008,Shell Electronics 90,PILOT_D_008,Near-threshold split 5

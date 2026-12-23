@@ -1,0 +1,20 @@
+{
+  "scenario": "Scenario C — Account Takeover Indicators",
+  "synthetic_account_placeholder": "ACCT_SYNTH_C_001 (IFSC: ARTH0000103)",
+  "synthetic_auth_anomalies": [
+    {"event": "LOGIN_NEW_DEVICE", "ip_placeholder": "198.51.100.44", "occurred_at": "2026-12-17T03:01:00+05:30"},
+    {"event": "FAILED_LOGIN_BURST", "count": 4, "occurred_at": "2026-12-17T02:58:00+05:30"}
+  ],
+  "total_transactions": 8,
+  "expected_findings": ["RULE_UNUSUAL_HOURS_IST", "RULE_HIGH_VELOCITY", "RULE_NEW_COUNTERPARTY_REPEAT"],
+  "labels": {
+    "PILOT_C_001": "benign",
+    "PILOT_C_002": "benign",
+    "PILOT_C_003": "benign",
+    "PILOT_C_004": "benign",
+    "PILOT_C_005": "suspicious",
+    "PILOT_C_006": "suspicious",
+    "PILOT_C_007": "suspicious",
+    "PILOT_C_008": "suspicious"
+  }
+}
