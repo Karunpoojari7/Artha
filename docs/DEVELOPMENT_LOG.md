@@ -158,3 +158,8 @@
 - **Provider & SSRF Safety (`provider.py`):** Added `IntelProviderAdapter` + `SyntheticInfrastructureIntelProvider` with strict SSRF/private-IP/URL validation (`422` on unsafe inputs, `503` on simulated provider failure).
 - **Integrations & Lifecycle (`context_service.py`, `router.py`):** Added `NEW -> UNDER_REVIEW -> VERIFIED / REJECTED / EXPIRED` lifecycle with RBAC/audit, non-mutating SENTINEL context, contextual TRACE relationships, ALERT context enrichment/acknowledgement, and RESPONSE case linkage.
 - **Web & Mobile UI:** Extended `apps/web/src/app/intel/page.tsx` with indicator search, creation, infra lookup, verification actions, and TRACE context; updated `apps/mobile/lib/screens/transactions_intel_screen.dart` with read-only indicator summaries.
+
+## Milestone 14.1 — Intelligence Security Hardening & Evidence-Based Verification
+- **Sensitive Identifier Protection (`crypto.py`):** Upgraded `IntelIndicator` fingerprinting to keyed HMAC-SHA256 with multi-key rotation and legacy SHA-256 read compatibility; added AES-256-GCM (`AEAD1:...`) at-rest encryption for `bank_account`, `phone`, and `device` values.
+- **Evidence-Backed Verification & Concurrency (`context_service.py`):** Required documented `reason` (`>= 5` chars) and supporting evidence/basis before `VERIFIED`, preserved `origin_immutable`, and enforced atomic conditional updates (`409 CONCURRENT_LIFECYCLE_CONFLICT`).
+- **Relationship Integrity & Web UI:** Blocked relationships on `EXPIRED`/`REJECTED` indicators, flagged contradictory relationships, and enhanced `apps/web/src/app/intel/page.tsx` with provenance, verification basis/reason inputs, and review history.

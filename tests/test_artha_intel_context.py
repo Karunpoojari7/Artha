@@ -110,7 +110,11 @@ def test_intel_indicators_ssrf_lifecycle_and_isolation(client: TestClient, test_
     )
     ver = client.post(
         f"/v1/intel/indicators/{ind_id}/lifecycle",
-        json={"new_status": "VERIFIED", "notes": "Corroborated"},
+        json={
+            "new_status": "VERIFIED",
+            "reason": "Corroborated against synthetic case records",
+            "basis": "analyst_corroboration",
+        },
         headers=analyst,
     )
     assert ver.status_code == 200
@@ -119,7 +123,11 @@ def test_intel_indicators_ssrf_lifecycle_and_isolation(client: TestClient, test_
 
     exp = client.post(
         f"/v1/intel/indicators/{ind_id}/lifecycle",
-        json={"new_status": "EXPIRED", "notes": "Stale indicator"},
+        json={
+            "new_status": "EXPIRED",
+            "reason": "Indicator TTL elapsed during review",
+            "basis": "ttl_expired",
+        },
         headers=analyst,
     )
     assert exp.status_code == 200

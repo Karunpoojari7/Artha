@@ -159,6 +159,16 @@ class IntelIndicatorLifecycleRequest(BaseModel):
 
     new_status: Literal["NEW", "UNDER_REVIEW", "VERIFIED", "REJECTED", "EXPIRED"]
     notes: str | None = Field(default=None, max_length=2000)
+    reason: str | None = Field(default=None, max_length=1000)
+    basis: Literal[
+        "evidence_backed_review",
+        "analyst_corroboration",
+        "contradicted_by_evidence",
+        "ttl_expired",
+        "triage_started",
+    ] | None = None
+    supporting_evidence_ids: list[uuid.UUID] = Field(default_factory=list, max_length=20)
+    expected_current_status: Literal["NEW", "UNDER_REVIEW", "VERIFIED", "REJECTED", "EXPIRED"] | None = None
 
 
 class IntelIndicatorEventResponse(BaseModel):

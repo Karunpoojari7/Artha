@@ -77,13 +77,30 @@ interface IntelIndicator {
   protected_value: string;
   source_type: string;
   source_name: string;
+  provenance_json?: {
+    latest_verification?: {
+      reviewer_email?: string;
+      reviewed_at?: string;
+      reason?: string;
+      basis?: string;
+    };
+    verification_history?: Array<{
+      reviewer_email?: string;
+      reviewed_at?: string;
+      previous_status?: string;
+      new_status?: string;
+      reason?: string;
+      basis?: string;
+    }>;
+  };
   epistemic_class: string;
   confidence_level: string;
   verification_status: string;
+  collected_at: string;
+  expires_at?: string | null;
   analyst_notes: string | null;
   linked_alert_id: string | null;
   linked_case_id: string | null;
-  collected_at: string;
 }
 
 interface TraceContextRel {
@@ -94,6 +111,7 @@ interface TraceContextRel {
   classification: string;
   source_name: string;
   verification_status: string;
+  contradiction_detected?: boolean;
 }
 
 export default function IntelPage() {
@@ -108,6 +126,8 @@ export default function IntelPage() {
   const [newIndType, setNewIndType] = useState("domain");
   const [newIndValue, setNewIndValue] = useState("");
   const [newIndSource, setNewIndSource] = useState("analyst_investigation");
+  const [verifyReason, setVerifyReason] = useState("");
+  const [verifyBasis, setVerifyBasis] = useState("evidence_backed_review");
   const [lookupResult, setLookupResult] = useState<string | null>(null);
   const [windowDays, setWindowDays] = useState(30);
   const [reviewFilter, setReviewFilter] = useState("");
@@ -241,7 +261,8 @@ export default function IntelPage() {
 
   const transitionIndicator = async (
     id: string,
-    newStatus: "UNDER_REVIEW" | "VERIFIED" | "REJECTED" | "EXPIRED"
+    newStatus: "UNDER_REVIEW" | "VERIFIED" | "REJECTED" | "EXPIRED",
+    expectedCurrentStatus: string
   ) => {
     if (!accessToken) return;
     setMsg(null);
@@ -249,8 +270,14 @@ export default function IntelPage() {
       await apiRequest(`/intel/indicators/${id}/lifecycle`, {
         method: "POST",
         token: accessToken,
-        body: { new_status: newStatus },
+        body: {
+          new_status: newStatus,
+          reason: verifyReason.trim() || "Analyst lifecycle review",
+          basis: verifyBasis,
+          expected_current_status: expectedCurrentStatus,
+        },
       });
+      setVerifyReason("");
       await loadIntel();
       setMsg(`Indicator transitioned to ${newStatus}.`);
     } catch (err) {
@@ -592,6 +619,31 @@ export default function IntelPage() {
               </div>
             ) : null}
 
+            {isAnalystOrAdmin && indicators.length > 0 ? (
+              <div className="mt-3 flex flex-wrap items-center gap-2 rounded border border-slate-200 bg-slate-50 px-3 py-2">
+                <span className="text-[11px] font-semibold text-slate-700">
+                  Verification Basis:
+                </span>
+                <select
+                  value={verifyBasis}
+                  onChange={(e) => setVerifyBasis(e.target.value)}
+                  className="rounded border border-slate-300 bg-white px-2 py-1 text-xs"
+                >
+                  <option value="evidence_backed_review">Evidence-Backed Review</option>
+                  <option value="analyst_corroboration">Analyst Corroboration</option>
+                  <option value="contradicted_by_evidence">Contradicted by Evidence</option>
+                  <option value="ttl_expired">TTL Expired</option>
+                </select>
+                <input
+                  type="text"
+                  value={verifyReason}
+                  onChange={(e) => setVerifyReason(e.target.value)}
+                  placeholder="Document verification/rejection reason (min 5 chars)..."
+                  className="min-w-[260px] flex-1 rounded border border-slate-300 bg-white px-2.5 py-1 text-xs"
+                />
+              </div>
+            ) : null}
+
             {indicators.length === 0 ? (
               <div className="mt-3">
                 <EmptyState
@@ -601,42 +653,60 @@ export default function IntelPage() {
               </div>
             ) : (
               <div className="mt-3 space-y-2">
-                {indicators.map((ind) => (
-                  <div
-                    key={ind.id}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded border border-slate-100 bg-slate-50 px-3 py-2 text-xs"
-                  >
-                    <div>
-                      <span className="font-semibold text-slate-900">
-                        {ind.protected_value}
-                      </span>{" "}
-                      <span className="text-slate-500">
-                        ({ind.indicator_type} · {ind.source_name} · {ind.epistemic_class})
-                      </span>
+                {indicators.map((ind) => {
+                  const latestVer = ind.provenance_json?.latest_verification;
+                  const verCount = ind.provenance_json?.verification_history?.length ?? 0;
+                  return (
+                    <div
+                      key={ind.id}
+                      className="flex flex-wrap items-center justify-between gap-2 rounded border border-slate-100 bg-slate-50 px-3 py-2 text-xs"
+                    >
+                      <div className="space-y-0.5">
+                        <div>
+                          <span className="font-semibold text-slate-900">
+                            {ind.protected_value}
+                          </span>{" "}
+                          <span className="text-slate-500">
+                            ({ind.indicator_type} · {ind.source_type}: {ind.source_name} ·{" "}
+                            confidence: {ind.confidence_level} · {ind.epistemic_class})
+                          </span>
+                        </div>
+                        <div className="text-[11px] text-slate-500">
+                          Collected: {formatTimestamp(ind.collected_at)}
+                          {ind.expires_at ? ` · Expires: ${formatTimestamp(ind.expires_at)}` : ""}
+                          {latestVer
+                            ? ` · Last review by ${latestVer.reviewer_email ?? "analyst"} (${latestVer.basis ?? "review"}: ${latestVer.reason ?? ""}) [${verCount} event(s)]`
+                            : " · Unverified indicator (not confirmed fact)"}
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <StatusBadge value={ind.verification_status} />
+                        {isAnalystOrAdmin ? (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                void transitionIndicator(ind.id, "VERIFIED", ind.verification_status)
+                              }
+                              className="rounded border border-emerald-300 bg-white px-2 py-0.5 text-[11px] font-medium text-emerald-700 hover:bg-emerald-50"
+                            >
+                              Verify
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                void transitionIndicator(ind.id, "REJECTED", ind.verification_status)
+                              }
+                              className="rounded border border-rose-300 bg-white px-2 py-0.5 text-[11px] font-medium text-rose-700 hover:bg-rose-50"
+                            >
+                              Reject
+                            </button>
+                          </>
+                        ) : null}
+                      </div>
                     </div>
-                    <div className="flex items-center gap-2">
-                      <StatusBadge value={ind.verification_status} />
-                      {isAnalystOrAdmin ? (
-                        <>
-                          <button
-                            type="button"
-                            onClick={() => void transitionIndicator(ind.id, "VERIFIED")}
-                            className="rounded border border-emerald-300 bg-white px-2 py-0.5 text-[11px] font-medium text-emerald-700 hover:bg-emerald-50"
-                          >
-                            Verify
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => void transitionIndicator(ind.id, "REJECTED")}
-                            className="rounded border border-rose-300 bg-white px-2 py-0.5 text-[11px] font-medium text-rose-700 hover:bg-rose-50"
-                          >
-                            Reject
-                          </button>
-                        </>
-                      ) : null}
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
 
@@ -653,6 +723,7 @@ export default function IntelPage() {
                     >
                       <strong>{r.relationship_type}</strong> ({r.classification}) ·{" "}
                       {r.source_name} · {r.verification_status}
+                      {r.contradiction_detected ? " · [CONTRADICTION FLAGGED]" : ""}
                     </div>
                   ))}
                 </div>

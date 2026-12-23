@@ -1,13 +1,12 @@
-"""ARTHA INTEL Milestone 14 context service: indicators, provenance, lifecycle, provider, and integrations."""
+"""ARTHA INTEL Milestone 14/14.1 context service: keyed HMAC, AEAD, evidence-backed lifecycle, and integrations."""
 
 from __future__ import annotations
 
-import hashlib
 import uuid
 from datetime import UTC, datetime
 
 from fastapi import status
-from sqlalchemy import desc, or_, select
+from sqlalchemy import desc, or_, select, update
 from sqlalchemy.orm import Session
 
 from app.core.errors import ArthaError
@@ -24,6 +23,13 @@ from app.models.base import (
     User,
 )
 from app.modules.artha_guard.dependencies import enforce_ownership
+from app.modules.artha_intel.crypto import (
+    SENSITIVE_INDICATOR_TYPES,
+    all_candidate_fingerprints,
+    compute_keyed_fingerprint,
+    encrypt_sensitive_indicator_value,
+    get_intel_keyring,
+)
 from app.modules.artha_intel.provider import (
     SyntheticInfrastructureIntelProvider,
     mask_sensitive_indicator,
@@ -48,10 +54,6 @@ _PROVIDER = SyntheticInfrastructureIntelProvider()
 
 def _is_privileged(user: User) -> bool:
     return user.role.lower() in {"analyst", "admin"}
-
-
-def _indicator_fingerprint(indicator_type: str, normalized_value: str) -> str:
-    return hashlib.sha256(f"{indicator_type}:{normalized_value.lower()}".encode()).hexdigest()
 
 
 def _record_audit(
@@ -81,18 +83,22 @@ def create_indicator(
     payload: IntelIndicatorCreateRequest,
 ) -> IntelIndicator:
     safe_value = validate_safe_indicator_value(payload.indicator_type, payload.indicator_value)
-    fp = _indicator_fingerprint(payload.indicator_type, safe_value)
+    kr = get_intel_keyring()
+    candidates = all_candidate_fingerprints(payload.indicator_type, safe_value, keyring=kr)
 
     existing = db.scalar(
         select(IntelIndicator).where(
             IntelIndicator.owner_user_id == actor.id,
-            IntelIndicator.fingerprint == fp,
+            IntelIndicator.fingerprint.in_(candidates),
         )
     )
     if existing is not None:
         raise ArthaError(
             code="DUPLICATE_INDICATOR",
-            message=f"An intelligence indicator for {payload.indicator_type} '{mask_sensitive_indicator(payload.indicator_type, safe_value)}' already exists.",
+            message=(
+                f"An intelligence indicator for {payload.indicator_type} "
+                f"'{mask_sensitive_indicator(payload.indicator_type, safe_value)}' already exists."
+            ),
             status_code=status.HTTP_409_CONFLICT,
         )
 
@@ -115,16 +121,35 @@ def create_indicator(
 
     now = datetime.now(UTC)
     protected = mask_sensitive_indicator(payload.indicator_type, safe_value)
+    fp = compute_keyed_fingerprint(payload.indicator_type, safe_value, keyring=kr)
+    aad = f"{actor.id}:{payload.indicator_type}"
+    stored_value = encrypt_sensitive_indicator_value(
+        payload.indicator_type, safe_value, aad=aad, keyring=kr
+    )
+
+    prov = dict(payload.provenance_json)
+    prov["origin_immutable"] = {
+        "source_type": payload.source_type,
+        "source_name": payload.source_name,
+        "collected_at": now.isoformat(),
+    }
+    prov["crypto_meta"] = {
+        "fingerprint_scheme": "hmac-sha256",
+        "hmac_key_id": kr.active_hmac_kid,
+        "value_encrypted_at_rest": payload.indicator_type in SENSITIVE_INDICATOR_TYPES,
+        "aead_key_id": kr.active_aead_kid if payload.indicator_type in SENSITIVE_INDICATOR_TYPES else None,
+    }
+
     ind = IntelIndicator(
         owner_user_id=actor.id,
         created_by=actor.id,
         indicator_type=payload.indicator_type,
-        indicator_value=safe_value,
+        indicator_value=stored_value,
         protected_value=protected,
         fingerprint=fp,
         source_type=payload.source_type,
         source_name=payload.source_name,
-        provenance_json=payload.provenance_json,
+        provenance_json=prov,
         epistemic_class=payload.epistemic_class,
         confidence_level=payload.confidence_level,
         verification_status="NEW",
@@ -160,6 +185,7 @@ def create_indicator(
             "indicator_type": ind.indicator_type,
             "source_type": ind.source_type,
             "epistemic_class": ind.epistemic_class,
+            "encrypted_at_rest": ind.indicator_type in SENSITIVE_INDICATOR_TYPES,
         },
     )
     db.commit()
@@ -232,18 +258,103 @@ def transition_indicator_lifecycle(
     enforce_ownership(ind.owner_user_id, actor, allow_roles=("analyst", "admin"))
 
     prev = ind.verification_status
-    if payload.new_status not in _ALLOWED_LIFECYCLE_TRANSITIONS.get(prev, set()):
+    if payload.expected_current_status is not None and prev != payload.expected_current_status:
+        raise ArthaError(
+            code="CONCURRENT_LIFECYCLE_CONFLICT",
+            message=f"Expected status '{payload.expected_current_status}', found '{prev}'.",
+            status_code=status.HTTP_409_CONFLICT,
+        )
+    if payload.new_status == prev or payload.new_status not in _ALLOWED_LIFECYCLE_TRANSITIONS.get(prev, set()):
         raise ArthaError(
             code="INVALID_LIFECYCLE_TRANSITION",
             message=f"Cannot transition indicator from '{prev}' to '{payload.new_status}'.",
             status_code=status.HTTP_409_CONFLICT,
         )
 
-    ind.verification_status = payload.new_status
+    reason_text = (payload.reason or payload.notes or "").strip()
+    if payload.new_status in {"VERIFIED", "REJECTED", "EXPIRED"} and len(reason_text) < 5:
+        raise ArthaError(
+            code="VERIFICATION_REASON_REQUIRED",
+            message=f"A documented reason (at least 5 characters) is required for '{payload.new_status}'.",
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+        )
+
+    # Validate supporting evidence items if provided
+    validated_ev_ids: list[str] = []
+    for ev_id in payload.supporting_evidence_ids:
+        ev = db.get(CaseEvidence, ev_id)
+        if ev is None:
+            raise ArthaError(
+                code="EVIDENCE_NOT_FOUND",
+                message=f"Supporting evidence '{ev_id}' was not found.",
+                status_code=404,
+            )
+        case = db.get(InvestigationCase, ev.case_id)
+        if case is not None:
+            enforce_ownership(case.owner_user_id, actor, allow_roles=("analyst", "admin"))
+        validated_ev_ids.append(str(ev_id))
+
     if payload.new_status == "VERIFIED":
-        ind.epistemic_class = "analyst_confirmed"
-    if payload.notes:
-        ind.analyst_notes = payload.notes
+        has_context_basis = bool(
+            validated_ev_ids
+            or ind.linked_evidence_id is not None
+            or ind.linked_case_id is not None
+            or ind.linked_alert_id is not None
+            or payload.basis in {"evidence_backed_review", "analyst_corroboration"}
+        )
+        if not has_context_basis:
+            raise ArthaError(
+                code="VERIFICATION_BASIS_REQUIRED",
+                message=(
+                    "Verifying an indicator requires supporting evidence, a linked alert/case, "
+                    "or an explicit corroboration basis."
+                ),
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            )
+
+    now = datetime.now(UTC)
+    new_epistemic = "analyst_confirmed" if payload.new_status == "VERIFIED" else ind.epistemic_class
+    new_notes = payload.notes or payload.reason or ind.analyst_notes
+
+    prov = dict(ind.provenance_json or {})
+    history = list(prov.get("verification_history") or [])
+    history.append(
+        {
+            "reviewer_id": str(actor.id),
+            "reviewer_email": actor.email,
+            "reviewed_at": now.isoformat(),
+            "previous_status": prev,
+            "new_status": payload.new_status,
+            "reason": reason_text,
+            "basis": payload.basis or "analyst_review",
+            "supporting_evidence_ids": validated_ev_ids,
+        }
+    )
+    prov["verification_history"] = history
+    prov["latest_verification"] = history[-1]
+
+    # Atomic concurrency-safe conditional update
+    res = db.execute(
+        update(IntelIndicator)
+        .where(
+            IntelIndicator.id == ind.id,
+            IntelIndicator.verification_status == prev,
+        )
+        .values(
+            verification_status=payload.new_status,
+            epistemic_class=new_epistemic,
+            analyst_notes=new_notes,
+            provenance_json=prov,
+            updated_at=now,
+        )
+    )
+    if res.rowcount != 1:
+        db.rollback()
+        raise ArthaError(
+            code="CONCURRENT_LIFECYCLE_CONFLICT",
+            message="Indicator was modified concurrently; refresh and retry.",
+            status_code=status.HTTP_409_CONFLICT,
+        )
 
     db.add(
         IntelIndicatorEvent(
@@ -252,7 +363,7 @@ def transition_indicator_lifecycle(
             action=f"lifecycle_{payload.new_status.lower()}",
             previous_status=prev,
             new_status=payload.new_status,
-            notes=payload.notes,
+            notes=reason_text or None,
         )
     )
     _record_audit(
@@ -261,11 +372,18 @@ def transition_indicator_lifecycle(
         action="intel.indicator_lifecycle_changed",
         resource_type="intel_indicator",
         resource_id=str(ind.id),
-        metadata={"previous_status": prev, "new_status": payload.new_status},
+        metadata={
+            "previous_status": prev,
+            "new_status": payload.new_status,
+            "basis": payload.basis or "analyst_review",
+            "supporting_evidence_count": len(validated_ev_ids),
+        },
     )
     db.commit()
-    db.refresh(ind)
-    return ind
+    db.expire_all()
+    refreshed = db.get(IntelIndicator, ind.id)
+    assert refreshed is not None
+    return refreshed
 
 
 def lookup_infrastructure_context(
@@ -304,6 +422,25 @@ def create_context_relationship(
     enforce_ownership(src.owner_user_id, actor, allow_roles=("analyst", "admin"))
     enforce_ownership(tgt.owner_user_id, actor, allow_roles=("analyst", "admin"))
 
+    if src.verification_status in {"EXPIRED", "REJECTED"} or tgt.verification_status in {"EXPIRED", "REJECTED"}:
+        raise ArthaError(
+            code="STALE_OR_REJECTED_INDICATOR",
+            message="Cannot establish contextual relationships using EXPIRED or REJECTED indicators.",
+            status_code=status.HTTP_409_CONFLICT,
+        )
+
+    if payload.linked_case_id is not None:
+        case = db.get(InvestigationCase, payload.linked_case_id)
+        if case is None:
+            raise ArthaError(code="CASE_NOT_FOUND", message="Case not found.", status_code=404)
+        enforce_ownership(case.owner_user_id, actor, allow_roles=("analyst", "admin"))
+
+    if payload.linked_alert_id is not None:
+        alert = db.get(Alert, payload.linked_alert_id)
+        if alert is None:
+            raise ArthaError(code="ALERT_NOT_FOUND", message="Alert not found.", status_code=404)
+        enforce_ownership(alert.user_id, actor, allow_roles=("analyst", "admin"))
+
     rel = IntelContextRelationship(
         owner_user_id=src.owner_user_id,
         source_indicator_id=src.id,
@@ -338,13 +475,21 @@ def get_trace_context_relationships(
     if not _is_privileged(actor):
         stmt = stmt.where(IntelContextRelationship.owner_user_id == actor.id)
     rels = list(db.scalars(stmt.order_by(desc(IntelContextRelationship.created_at)).limit(limit)).all())
-    return {
-        "relationship_category": "contextual_intelligence",
-        "caveat": (
-            "Contextual intelligence relationships are distinct from observed financial transactions; "
-            "shared IP, domain, or hosting infrastructure does not prove common ownership or criminal activity."
-        ),
-        "items": [
+
+    # Detect contradictory relationships between the same source/target pair
+    pair_map: dict[tuple[uuid.UUID, uuid.UUID], list[IntelContextRelationship]] = {}
+    for r in rels:
+        pair_map.setdefault((r.source_indicator_id, r.target_indicator_id), []).append(r)
+
+    items = []
+    for r in rels:
+        siblings = pair_map.get((r.source_indicator_id, r.target_indicator_id), [])
+        contradictions = [
+            str(s.id)
+            for s in siblings
+            if s.id != r.id and (s.classification != r.classification or s.relationship_type != r.relationship_type)
+        ]
+        items.append(
             {
                 "id": str(r.id),
                 "source_indicator_id": str(r.source_indicator_id),
@@ -354,10 +499,19 @@ def get_trace_context_relationships(
                 "source_name": r.source_name,
                 "provenance_ref": r.provenance_ref,
                 "verification_status": r.verification_status,
+                "contradiction_detected": bool(contradictions),
+                "contradicts_relationship_ids": contradictions,
                 "observed_at": r.observed_at.isoformat(),
             }
-            for r in rels
-        ],
+        )
+
+    return {
+        "relationship_category": "contextual_intelligence",
+        "caveat": (
+            "Contextual intelligence relationships are distinct from observed financial transactions; "
+            "shared IP, domain, or hosting infrastructure does not prove common ownership or criminal activity."
+        ),
+        "items": items,
     }
 
 
@@ -370,19 +524,14 @@ def get_sentinel_assessment_context(
     enforce_ownership(assessment.user_id, actor, allow_roles=("analyst", "admin"))
 
     txn = db.get(Transaction, assessment.transaction_id)
-    stmt = select(IntelIndicator)
-    if not _is_privileged(actor):
-        stmt = stmt.where(IntelIndicator.owner_user_id == actor.id)
-    candidates = list(db.scalars(stmt).all())
-
     matched: list[IntelIndicator] = []
     if txn is not None and txn.counterparty:
-        cp_lower = txn.counterparty.lower()
-        matched = [
-            c
-            for c in candidates
-            if c.indicator_value.lower() == cp_lower or cp_lower in c.indicator_value.lower()
-        ]
+        kr = get_intel_keyring()
+        cp_fps = all_candidate_fingerprints("counterparty", txn.counterparty, keyring=kr)
+        stmt = select(IntelIndicator).where(IntelIndicator.fingerprint.in_(cp_fps))
+        if not _is_privileged(actor):
+            stmt = stmt.where(IntelIndicator.owner_user_id == actor.id)
+        matched = list(db.scalars(stmt).all())
 
     return {
         "assessment_id": str(assessment.id),
