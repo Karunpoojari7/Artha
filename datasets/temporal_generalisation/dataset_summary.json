@@ -1,0 +1,39 @@
+{
+  "total_transactions": 165,
+  "total_accounts": 12,
+  "splits": {
+    "tuning": {
+      "accounts": [
+        "TG-TUNE-ATO",
+        "TG-TUNE-BENIGN",
+        "TG-TUNE-BURST",
+        "TG-TUNE-PASS"
+      ],
+      "total": 55,
+      "suspicious": 8,
+      "benign": 47
+    },
+    "validation": {
+      "accounts": [
+        "TG-VAL-ATO",
+        "TG-VAL-BENIGN",
+        "TG-VAL-BURST",
+        "TG-VAL-PASS"
+      ],
+      "total": 55,
+      "suspicious": 8,
+      "benign": 47
+    },
+    "holdout": {
+      "accounts": [
+        "TG-HOLD-ATO",
+        "TG-HOLD-BENIGN",
+        "TG-HOLD-BURST",
+        "TG-HOLD-PASS"
+      ],
+      "total": 55,
+      "suspicious": 8,
+      "benign": 47
+    }
+  }
+}

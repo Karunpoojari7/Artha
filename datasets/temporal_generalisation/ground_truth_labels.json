@@ -1,0 +1,992 @@
+{
+  "TG-TX-00001": {
+    "split": "tuning",
+    "account_key": "TG-TUNE-BURST",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00002": {
+    "split": "tuning",
+    "account_key": "TG-TUNE-BURST",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00003": {
+    "split": "tuning",
+    "account_key": "TG-TUNE-BURST",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00004": {
+    "split": "tuning",
+    "account_key": "TG-TUNE-BURST",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00005": {
+    "split": "tuning",
+    "account_key": "TG-TUNE-BURST",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00006": {
+    "split": "tuning",
+    "account_key": "TG-TUNE-BURST",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00007": {
+    "split": "tuning",
+    "account_key": "TG-TUNE-BURST",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00008": {
+    "split": "tuning",
+    "account_key": "TG-TUNE-BURST",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00009": {
+    "split": "tuning",
+    "account_key": "TG-TUNE-BURST",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00010": {
+    "split": "tuning",
+    "account_key": "TG-TUNE-BURST",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00011": {
+    "split": "tuning",
+    "account_key": "TG-TUNE-BURST",
+    "is_suspicious": true,
+    "scenario": "rapid_burst"
+  },
+  "TG-TX-00012": {
+    "split": "tuning",
+    "account_key": "TG-TUNE-BURST",
+    "is_suspicious": true,
+    "scenario": "rapid_burst"
+  },
+  "TG-TX-00013": {
+    "split": "tuning",
+    "account_key": "TG-TUNE-BURST",
+    "is_suspicious": true,
+    "scenario": "rapid_burst"
+  },
+  "TG-TX-00014": {
+    "split": "tuning",
+    "account_key": "TG-TUNE-PASS",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00015": {
+    "split": "tuning",
+    "account_key": "TG-TUNE-PASS",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00016": {
+    "split": "tuning",
+    "account_key": "TG-TUNE-PASS",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00017": {
+    "split": "tuning",
+    "account_key": "TG-TUNE-PASS",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00018": {
+    "split": "tuning",
+    "account_key": "TG-TUNE-PASS",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00019": {
+    "split": "tuning",
+    "account_key": "TG-TUNE-PASS",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00020": {
+    "split": "tuning",
+    "account_key": "TG-TUNE-PASS",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00021": {
+    "split": "tuning",
+    "account_key": "TG-TUNE-PASS",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00022": {
+    "split": "tuning",
+    "account_key": "TG-TUNE-PASS",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00023": {
+    "split": "tuning",
+    "account_key": "TG-TUNE-PASS",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00024": {
+    "split": "tuning",
+    "account_key": "TG-TUNE-PASS",
+    "is_suspicious": false,
+    "scenario": "benign_inflow"
+  },
+  "TG-TX-00025": {
+    "split": "tuning",
+    "account_key": "TG-TUNE-PASS",
+    "is_suspicious": true,
+    "scenario": "pass_through"
+  },
+  "TG-TX-00026": {
+    "split": "tuning",
+    "account_key": "TG-TUNE-PASS",
+    "is_suspicious": true,
+    "scenario": "pass_through"
+  },
+  "TG-TX-00027": {
+    "split": "tuning",
+    "account_key": "TG-TUNE-ATO",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00028": {
+    "split": "tuning",
+    "account_key": "TG-TUNE-ATO",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00029": {
+    "split": "tuning",
+    "account_key": "TG-TUNE-ATO",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00030": {
+    "split": "tuning",
+    "account_key": "TG-TUNE-ATO",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00031": {
+    "split": "tuning",
+    "account_key": "TG-TUNE-ATO",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00032": {
+    "split": "tuning",
+    "account_key": "TG-TUNE-ATO",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00033": {
+    "split": "tuning",
+    "account_key": "TG-TUNE-ATO",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00034": {
+    "split": "tuning",
+    "account_key": "TG-TUNE-ATO",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00035": {
+    "split": "tuning",
+    "account_key": "TG-TUNE-ATO",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00036": {
+    "split": "tuning",
+    "account_key": "TG-TUNE-ATO",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00037": {
+    "split": "tuning",
+    "account_key": "TG-TUNE-ATO",
+    "is_suspicious": true,
+    "scenario": "late_night_ato"
+  },
+  "TG-TX-00038": {
+    "split": "tuning",
+    "account_key": "TG-TUNE-ATO",
+    "is_suspicious": true,
+    "scenario": "late_night_ato"
+  },
+  "TG-TX-00039": {
+    "split": "tuning",
+    "account_key": "TG-TUNE-ATO",
+    "is_suspicious": true,
+    "scenario": "late_night_ato"
+  },
+  "TG-TX-00040": {
+    "split": "tuning",
+    "account_key": "TG-TUNE-BENIGN",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00041": {
+    "split": "tuning",
+    "account_key": "TG-TUNE-BENIGN",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00042": {
+    "split": "tuning",
+    "account_key": "TG-TUNE-BENIGN",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00043": {
+    "split": "tuning",
+    "account_key": "TG-TUNE-BENIGN",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00044": {
+    "split": "tuning",
+    "account_key": "TG-TUNE-BENIGN",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00045": {
+    "split": "tuning",
+    "account_key": "TG-TUNE-BENIGN",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00046": {
+    "split": "tuning",
+    "account_key": "TG-TUNE-BENIGN",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00047": {
+    "split": "tuning",
+    "account_key": "TG-TUNE-BENIGN",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00048": {
+    "split": "tuning",
+    "account_key": "TG-TUNE-BENIGN",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00049": {
+    "split": "tuning",
+    "account_key": "TG-TUNE-BENIGN",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00050": {
+    "split": "tuning",
+    "account_key": "TG-TUNE-BENIGN",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00051": {
+    "split": "tuning",
+    "account_key": "TG-TUNE-BENIGN",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00052": {
+    "split": "tuning",
+    "account_key": "TG-TUNE-BENIGN",
+    "is_suspicious": false,
+    "scenario": "benign_high_freq"
+  },
+  "TG-TX-00053": {
+    "split": "tuning",
+    "account_key": "TG-TUNE-BENIGN",
+    "is_suspicious": false,
+    "scenario": "benign_high_freq"
+  },
+  "TG-TX-00054": {
+    "split": "tuning",
+    "account_key": "TG-TUNE-BENIGN",
+    "is_suspicious": false,
+    "scenario": "benign_high_value"
+  },
+  "TG-TX-00055": {
+    "split": "tuning",
+    "account_key": "TG-TUNE-BENIGN",
+    "is_suspicious": false,
+    "scenario": "benign_salary"
+  },
+  "TG-TX-00056": {
+    "split": "validation",
+    "account_key": "TG-VAL-BURST",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00057": {
+    "split": "validation",
+    "account_key": "TG-VAL-BURST",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00058": {
+    "split": "validation",
+    "account_key": "TG-VAL-BURST",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00059": {
+    "split": "validation",
+    "account_key": "TG-VAL-BURST",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00060": {
+    "split": "validation",
+    "account_key": "TG-VAL-BURST",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00061": {
+    "split": "validation",
+    "account_key": "TG-VAL-BURST",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00062": {
+    "split": "validation",
+    "account_key": "TG-VAL-BURST",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00063": {
+    "split": "validation",
+    "account_key": "TG-VAL-BURST",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00064": {
+    "split": "validation",
+    "account_key": "TG-VAL-BURST",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00065": {
+    "split": "validation",
+    "account_key": "TG-VAL-BURST",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00066": {
+    "split": "validation",
+    "account_key": "TG-VAL-BURST",
+    "is_suspicious": true,
+    "scenario": "rapid_burst"
+  },
+  "TG-TX-00067": {
+    "split": "validation",
+    "account_key": "TG-VAL-BURST",
+    "is_suspicious": true,
+    "scenario": "rapid_burst"
+  },
+  "TG-TX-00068": {
+    "split": "validation",
+    "account_key": "TG-VAL-BURST",
+    "is_suspicious": true,
+    "scenario": "rapid_burst"
+  },
+  "TG-TX-00069": {
+    "split": "validation",
+    "account_key": "TG-VAL-PASS",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00070": {
+    "split": "validation",
+    "account_key": "TG-VAL-PASS",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00071": {
+    "split": "validation",
+    "account_key": "TG-VAL-PASS",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00072": {
+    "split": "validation",
+    "account_key": "TG-VAL-PASS",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00073": {
+    "split": "validation",
+    "account_key": "TG-VAL-PASS",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00074": {
+    "split": "validation",
+    "account_key": "TG-VAL-PASS",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00075": {
+    "split": "validation",
+    "account_key": "TG-VAL-PASS",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00076": {
+    "split": "validation",
+    "account_key": "TG-VAL-PASS",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00077": {
+    "split": "validation",
+    "account_key": "TG-VAL-PASS",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00078": {
+    "split": "validation",
+    "account_key": "TG-VAL-PASS",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00079": {
+    "split": "validation",
+    "account_key": "TG-VAL-PASS",
+    "is_suspicious": false,
+    "scenario": "benign_inflow"
+  },
+  "TG-TX-00080": {
+    "split": "validation",
+    "account_key": "TG-VAL-PASS",
+    "is_suspicious": true,
+    "scenario": "pass_through"
+  },
+  "TG-TX-00081": {
+    "split": "validation",
+    "account_key": "TG-VAL-PASS",
+    "is_suspicious": true,
+    "scenario": "pass_through"
+  },
+  "TG-TX-00082": {
+    "split": "validation",
+    "account_key": "TG-VAL-ATO",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00083": {
+    "split": "validation",
+    "account_key": "TG-VAL-ATO",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00084": {
+    "split": "validation",
+    "account_key": "TG-VAL-ATO",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00085": {
+    "split": "validation",
+    "account_key": "TG-VAL-ATO",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00086": {
+    "split": "validation",
+    "account_key": "TG-VAL-ATO",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00087": {
+    "split": "validation",
+    "account_key": "TG-VAL-ATO",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00088": {
+    "split": "validation",
+    "account_key": "TG-VAL-ATO",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00089": {
+    "split": "validation",
+    "account_key": "TG-VAL-ATO",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00090": {
+    "split": "validation",
+    "account_key": "TG-VAL-ATO",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00091": {
+    "split": "validation",
+    "account_key": "TG-VAL-ATO",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00092": {
+    "split": "validation",
+    "account_key": "TG-VAL-ATO",
+    "is_suspicious": true,
+    "scenario": "late_night_ato"
+  },
+  "TG-TX-00093": {
+    "split": "validation",
+    "account_key": "TG-VAL-ATO",
+    "is_suspicious": true,
+    "scenario": "late_night_ato"
+  },
+  "TG-TX-00094": {
+    "split": "validation",
+    "account_key": "TG-VAL-ATO",
+    "is_suspicious": true,
+    "scenario": "late_night_ato"
+  },
+  "TG-TX-00095": {
+    "split": "validation",
+    "account_key": "TG-VAL-BENIGN",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00096": {
+    "split": "validation",
+    "account_key": "TG-VAL-BENIGN",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00097": {
+    "split": "validation",
+    "account_key": "TG-VAL-BENIGN",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00098": {
+    "split": "validation",
+    "account_key": "TG-VAL-BENIGN",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00099": {
+    "split": "validation",
+    "account_key": "TG-VAL-BENIGN",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00100": {
+    "split": "validation",
+    "account_key": "TG-VAL-BENIGN",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00101": {
+    "split": "validation",
+    "account_key": "TG-VAL-BENIGN",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00102": {
+    "split": "validation",
+    "account_key": "TG-VAL-BENIGN",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00103": {
+    "split": "validation",
+    "account_key": "TG-VAL-BENIGN",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00104": {
+    "split": "validation",
+    "account_key": "TG-VAL-BENIGN",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00105": {
+    "split": "validation",
+    "account_key": "TG-VAL-BENIGN",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00106": {
+    "split": "validation",
+    "account_key": "TG-VAL-BENIGN",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00107": {
+    "split": "validation",
+    "account_key": "TG-VAL-BENIGN",
+    "is_suspicious": false,
+    "scenario": "benign_high_freq"
+  },
+  "TG-TX-00108": {
+    "split": "validation",
+    "account_key": "TG-VAL-BENIGN",
+    "is_suspicious": false,
+    "scenario": "benign_high_freq"
+  },
+  "TG-TX-00109": {
+    "split": "validation",
+    "account_key": "TG-VAL-BENIGN",
+    "is_suspicious": false,
+    "scenario": "benign_high_value"
+  },
+  "TG-TX-00110": {
+    "split": "validation",
+    "account_key": "TG-VAL-BENIGN",
+    "is_suspicious": false,
+    "scenario": "benign_salary"
+  },
+  "TG-TX-00111": {
+    "split": "holdout",
+    "account_key": "TG-HOLD-BURST",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00112": {
+    "split": "holdout",
+    "account_key": "TG-HOLD-BURST",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00113": {
+    "split": "holdout",
+    "account_key": "TG-HOLD-BURST",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00114": {
+    "split": "holdout",
+    "account_key": "TG-HOLD-BURST",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00115": {
+    "split": "holdout",
+    "account_key": "TG-HOLD-BURST",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00116": {
+    "split": "holdout",
+    "account_key": "TG-HOLD-BURST",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00117": {
+    "split": "holdout",
+    "account_key": "TG-HOLD-BURST",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00118": {
+    "split": "holdout",
+    "account_key": "TG-HOLD-BURST",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00119": {
+    "split": "holdout",
+    "account_key": "TG-HOLD-BURST",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00120": {
+    "split": "holdout",
+    "account_key": "TG-HOLD-BURST",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00121": {
+    "split": "holdout",
+    "account_key": "TG-HOLD-BURST",
+    "is_suspicious": true,
+    "scenario": "rapid_burst"
+  },
+  "TG-TX-00122": {
+    "split": "holdout",
+    "account_key": "TG-HOLD-BURST",
+    "is_suspicious": true,
+    "scenario": "rapid_burst"
+  },
+  "TG-TX-00123": {
+    "split": "holdout",
+    "account_key": "TG-HOLD-BURST",
+    "is_suspicious": true,
+    "scenario": "rapid_burst"
+  },
+  "TG-TX-00124": {
+    "split": "holdout",
+    "account_key": "TG-HOLD-PASS",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00125": {
+    "split": "holdout",
+    "account_key": "TG-HOLD-PASS",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00126": {
+    "split": "holdout",
+    "account_key": "TG-HOLD-PASS",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00127": {
+    "split": "holdout",
+    "account_key": "TG-HOLD-PASS",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00128": {
+    "split": "holdout",
+    "account_key": "TG-HOLD-PASS",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00129": {
+    "split": "holdout",
+    "account_key": "TG-HOLD-PASS",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00130": {
+    "split": "holdout",
+    "account_key": "TG-HOLD-PASS",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00131": {
+    "split": "holdout",
+    "account_key": "TG-HOLD-PASS",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00132": {
+    "split": "holdout",
+    "account_key": "TG-HOLD-PASS",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00133": {
+    "split": "holdout",
+    "account_key": "TG-HOLD-PASS",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00134": {
+    "split": "holdout",
+    "account_key": "TG-HOLD-PASS",
+    "is_suspicious": false,
+    "scenario": "benign_inflow"
+  },
+  "TG-TX-00135": {
+    "split": "holdout",
+    "account_key": "TG-HOLD-PASS",
+    "is_suspicious": true,
+    "scenario": "pass_through"
+  },
+  "TG-TX-00136": {
+    "split": "holdout",
+    "account_key": "TG-HOLD-PASS",
+    "is_suspicious": true,
+    "scenario": "pass_through"
+  },
+  "TG-TX-00137": {
+    "split": "holdout",
+    "account_key": "TG-HOLD-ATO",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00138": {
+    "split": "holdout",
+    "account_key": "TG-HOLD-ATO",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00139": {
+    "split": "holdout",
+    "account_key": "TG-HOLD-ATO",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00140": {
+    "split": "holdout",
+    "account_key": "TG-HOLD-ATO",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00141": {
+    "split": "holdout",
+    "account_key": "TG-HOLD-ATO",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00142": {
+    "split": "holdout",
+    "account_key": "TG-HOLD-ATO",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00143": {
+    "split": "holdout",
+    "account_key": "TG-HOLD-ATO",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00144": {
+    "split": "holdout",
+    "account_key": "TG-HOLD-ATO",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00145": {
+    "split": "holdout",
+    "account_key": "TG-HOLD-ATO",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00146": {
+    "split": "holdout",
+    "account_key": "TG-HOLD-ATO",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00147": {
+    "split": "holdout",
+    "account_key": "TG-HOLD-ATO",
+    "is_suspicious": true,
+    "scenario": "late_night_ato"
+  },
+  "TG-TX-00148": {
+    "split": "holdout",
+    "account_key": "TG-HOLD-ATO",
+    "is_suspicious": true,
+    "scenario": "late_night_ato"
+  },
+  "TG-TX-00149": {
+    "split": "holdout",
+    "account_key": "TG-HOLD-ATO",
+    "is_suspicious": true,
+    "scenario": "late_night_ato"
+  },
+  "TG-TX-00150": {
+    "split": "holdout",
+    "account_key": "TG-HOLD-BENIGN",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00151": {
+    "split": "holdout",
+    "account_key": "TG-HOLD-BENIGN",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00152": {
+    "split": "holdout",
+    "account_key": "TG-HOLD-BENIGN",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00153": {
+    "split": "holdout",
+    "account_key": "TG-HOLD-BENIGN",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00154": {
+    "split": "holdout",
+    "account_key": "TG-HOLD-BENIGN",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00155": {
+    "split": "holdout",
+    "account_key": "TG-HOLD-BENIGN",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00156": {
+    "split": "holdout",
+    "account_key": "TG-HOLD-BENIGN",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00157": {
+    "split": "holdout",
+    "account_key": "TG-HOLD-BENIGN",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00158": {
+    "split": "holdout",
+    "account_key": "TG-HOLD-BENIGN",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00159": {
+    "split": "holdout",
+    "account_key": "TG-HOLD-BENIGN",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00160": {
+    "split": "holdout",
+    "account_key": "TG-HOLD-BENIGN",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00161": {
+    "split": "holdout",
+    "account_key": "TG-HOLD-BENIGN",
+    "is_suspicious": false,
+    "scenario": "baseline_history"
+  },
+  "TG-TX-00162": {
+    "split": "holdout",
+    "account_key": "TG-HOLD-BENIGN",
+    "is_suspicious": false,
+    "scenario": "benign_high_freq"
+  },
+  "TG-TX-00163": {
+    "split": "holdout",
+    "account_key": "TG-HOLD-BENIGN",
+    "is_suspicious": false,
+    "scenario": "benign_high_freq"
+  },
+  "TG-TX-00164": {
+    "split": "holdout",
+    "account_key": "TG-HOLD-BENIGN",
+    "is_suspicious": false,
+    "scenario": "benign_high_value"
+  },
+  "TG-TX-00165": {
+    "split": "holdout",
+    "account_key": "TG-HOLD-BENIGN",
+    "is_suspicious": false,
+    "scenario": "benign_salary"
+  }
+}
