@@ -49,6 +49,13 @@
 - **Hardening:** Purged stale `TraceEntity` / `TraceEntityEvidence` on rebuild after disconnection, added `SQLAlchemyError` rollback protection, enforced `Literal` enum validation on node/edge queries, and added date/amount range validation on `MoneyTraceRequest`.
 - **Verification:** Documented in `docs/MILESTONE_4_SECURITY_REVIEW.md` and tested in `tests/test_artha_trace_security.py`.
 
+## 2026-12-23 — Milestone 5: ARTHA ALERT (Alerting, Lifecycle, Collaboration & Notifications)
+
+- **Schema & Migration (`0006_artha_alert.py`):** Extended `alerts` and added `alert_source_references`, `alert_lifecycle_events`, `alert_assignments`, `alert_comments`, `alert_escalations`, `notifications`, and `alert_policies`.
+- **Engine & Service (`artha_alert/`):** Implemented SENTINEL/TRACE alert ingestion, transaction-level correlation, unique source-reference deduplication, `NEW -> ACKNOWLEDGED -> IN_REVIEW -> ESCALATED -> RESOLVED/DISMISSED` state machine, analyst assignment, internal/public comments, escalation, in-app notifications, and SQL dashboard metrics/trends.
+- **Verification:** Documented in `docs/ARTHA_ALERT_*.md` and tested in `tests/test_artha_alert.py`.
+
+
 
 
 

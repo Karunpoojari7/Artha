@@ -13,6 +13,7 @@ from app.core.database import check_database_health
 from app.core.errors import register_exception_handlers
 from app.core.logging import configure_logging, correlation_id_ctx, generate_correlation_id
 from app.core.security import SecurityHeadersMiddleware
+from app.modules.artha_alert.router import alerts_router, notifications_router
 from app.modules.artha_connect.router import (
     connections_router,
     consents_router,
@@ -105,6 +106,8 @@ def create_app() -> FastAPI:
     v1_router.include_router(transactions_router)
     v1_router.include_router(risk_router)
     v1_router.include_router(trace_router)
+    v1_router.include_router(alerts_router)
+    v1_router.include_router(notifications_router)
     app.include_router(v1_router)
     return app
 

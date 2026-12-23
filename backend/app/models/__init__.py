@@ -2,6 +2,12 @@
 
 from app.models.base import (
     Alert,
+    AlertAssignment,
+    AlertComment,
+    AlertEscalation,
+    AlertLifecycleEvent,
+    AlertPolicy,
+    AlertSourceReference,
     AssessmentEvidenceRef,
     AuditEvent,
     BankAccount,
@@ -15,6 +21,7 @@ from app.models.base import (
     Incident,
     IncidentEvidence,
     MLModelVersion,
+    NotificationRecord,
     RawTransactionRecord,
     RefreshToken,
     RiskAssessment,
@@ -29,6 +36,12 @@ from app.models.base import (
 
 __all__ = [
     "Alert",
+    "AlertAssignment",
+    "AlertComment",
+    "AlertEscalation",
+    "AlertLifecycleEvent",
+    "AlertPolicy",
+    "AlertSourceReference",
     "AssessmentEvidenceRef",
     "AuditEvent",
     "BankAccount",
@@ -42,6 +55,7 @@ __all__ = [
     "Incident",
     "IncidentEvidence",
     "MLModelVersion",
+    "NotificationRecord",
     "RawTransactionRecord",
     "RefreshToken",
     "RiskAssessment",
