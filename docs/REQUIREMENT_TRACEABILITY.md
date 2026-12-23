@@ -1,0 +1,15 @@
+# ARTHA Platform — Requirement Traceability Matrix
+
+Maps master requirements in `../ARTHA-Documentation` to `ARTHA-Platform` implementation artifacts.
+
+| Requirement ID / Source | Requirement Summary | Implemented Artifact | Status |
+|---|---|---|---|
+| `SRS FR-001`, `FR-002` | Customer auth & per-resource ownership | `backend/app/modules/artha_guard/` | Planned (Milestone 1) |
+| `SRS FR-006`, `FR-007`, `FR-008` | Canonical schema, provider-scoped deduplication, dual timestamps | `backend/app/models/base.py` (`Transaction`), `0001_initial_schema.py` | Schema Implemented |
+| `SRS FR-009`, `FR-010`, `FR-011` | Versioned rules, score/reason storage, advisory-only | `backend/app/models/base.py` (`RiskAssessment`) | Schema Implemented |
+| `SRS FR-012`, `FR-013`, `FR-014` | Incidents, consents & revocation, audit events | `backend/app/models/base.py` (`Incident`, `Consent`, `ConsentEvent`, `AuditEvent`) | Schema Implemented |
+| `SRS §3` Security | No credentials/OTPs/PINs/CVVs/full account numbers in logs | `backend/app/core/logging.py` (`redact_sensitive_text`) | Implemented & Tested |
+| `SRS §4` Data Integrity | Store monetary values as `BIGINT` minor units (paise) | `backend/app/models/base.py` (`Transaction.amount_minor`) | Implemented & Tested |
+| `SRS §5` Error Handling | Stable error codes, safe messages, correlation IDs | `backend/app/core/errors.py`, `backend/app/main.py` | Implemented & Tested |
+| `API_SPECIFICATION.md §1` | Versioned `/v1` REST API, CORS, security headers | `backend/app/main.py`, `backend/app/core/security.py` | Implemented & Tested |
+| `SECURITY_REQUIREMENTS.md §6` | Non-root container, reproducible Docker environment | `backend/Dockerfile`, `docker-compose.yml` | Implemented |

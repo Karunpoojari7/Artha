@@ -1,0 +1,14 @@
+fastapi<1.0.0,>=0.115.0
+uvicorn[standard]<1.0.0,>=0.30.0
+pydantic<3.0.0,>=2.9.0
+pydantic-settings<3.0.0,>=2.5.0
+sqlalchemy<3.0.0,>=2.0.35
+psycopg[binary]<4.0.0,>=3.2.0
+alembic<2.0.0,>=1.13.0
+redis<6.0.0,>=5.1.0
+aio-pika<10.0.0,>=9.4.0
+
+[dev]
+pytest<9.0.0,>=8.3.0
+httpx<1.0.0,>=0.27.0
+ruff<1.0.0,>=0.6.0

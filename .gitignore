@@ -1,0 +1,47 @@
+# Environments & Secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+htmlcov/
+.coverage
+
+# Databases & Local Storage
+*.sqlite
+*.sqlite3
+*.db
+
+# Node / Web
+node_modules/
+.next/
+out/
+dist/
+
+# Flutter / Android
+apps/mobile/.dart_tool/
+apps/mobile/build/
+apps/mobile/.flutter-plugins*
+apps/mobile/.packages
+
+# Financial Data Protection (Never commit real statements or customer exports)
+uploads/
+exports/
+*.bank.csv
+*.statement.csv
+
+# IDE & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

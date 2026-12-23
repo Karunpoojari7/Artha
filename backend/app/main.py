@@ -1,0 +1,97 @@
+"""FastAPI application entrypoint for ARTHA Platform."""
+
+import logging
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
+from fastapi import APIRouter, FastAPI, Request, Response, status
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+
+from app.core.config import get_settings
+from app.core.database import check_database_health
+from app.core.errors import register_exception_handlers
+from app.core.logging import configure_logging, correlation_id_ctx, generate_correlation_id
+from app.core.security import SecurityHeadersMiddleware
+
+logger = logging.getLogger("artha.main")
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    settings = get_settings()
+    configure_logging(level=settings.log_level, use_json=settings.log_json)
+    logger.info("ARTHA backend starting (env=%s, version=%s)", settings.env, settings.app_version)
+    yield
+    logger.info("ARTHA backend shutting down")
+
+
+def create_app() -> FastAPI:
+    settings = get_settings()
+
+    app = FastAPI(
+        title="ARTHA Financial Crime Intelligence API",
+        version=settings.app_version,
+        docs_url=f"{settings.api_prefix}/docs" if settings.env != "production" else None,
+        redoc_url=None,
+        openapi_url=f"{settings.api_prefix}/openapi.json"
+        if settings.env != "production"
+        else None,
+        lifespan=lifespan,
+    )
+
+    app.add_middleware(SecurityHeadersMiddleware)
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.cors_origin_list,
+        allow_credentials=True,
+        allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+        allow_headers=["Authorization", "Content-Type", "X-Correlation-ID", "Idempotency-Key"],
+    )
+
+    @app.middleware("http")
+    async def correlation_id_middleware(request: Request, call_next) -> Response:
+        corr_id = request.headers.get("X-Correlation-ID") or generate_correlation_id()
+        token = correlation_id_ctx.set(corr_id)
+        try:
+            response = await call_next(request)
+            response.headers["X-Correlation-ID"] = corr_id
+            return response
+        finally:
+            correlation_id_ctx.reset(token)
+
+    register_exception_handlers(app)
+
+    v1_router = APIRouter(prefix=settings.api_prefix)
+
+    @v1_router.get("/health", tags=["Health"])
+    def liveness_health() -> dict[str, str]:
+        """Liveness probe confirming the API process is responsive."""
+        return {
+            "status": "ok",
+            "service": settings.app_name,
+            "version": settings.app_version,
+            "environment": settings.env,
+        }
+
+    @v1_router.get("/health/ready", tags=["Health"])
+    def readiness_health() -> JSONResponse:
+        """Readiness probe verifying database connectivity."""
+        db_status = check_database_health()
+        is_ready = db_status["status"] == "healthy"
+        code = status.HTTP_200_OK if is_ready else status.HTTP_503_SERVICE_UNAVAILABLE
+        return JSONResponse(
+            status_code=code,
+            content={
+                "status": "ready" if is_ready else "degraded",
+                "dependencies": {
+                    "database": db_status,
+                },
+            },
+        )
+
+    app.include_router(v1_router)
+    return app
+
+
+app = create_app()
