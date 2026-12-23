@@ -6,6 +6,7 @@ from datetime import UTC, datetime, timedelta
 
 from fastapi import status
 from sqlalchemy import and_, func, or_, select, update
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.core.errors import ArthaError
@@ -312,10 +313,24 @@ def verify_active_consent(
             message="An active financial data consent is required.",
             status_code=status.HTTP_403_FORBIDDEN,
         )
-    if connection is not None and consent.connection_id is not None and consent.connection_id != connection.id:
+    if connection is not None:
+        if consent.connection_id is not None and consent.connection_id != connection.id:
+            raise ArthaError(
+                code="CONSENT_MISMATCH",
+                message="Consent does not apply to the target financial connection.",
+                status_code=status.HTTP_403_FORBIDDEN,
+            )
+        if consent.provider_id != connection.provider_id:
+            raise ArthaError(
+                code="CONSENT_PROVIDER_MISMATCH",
+                message="Consent provider does not match the target connection provider.",
+                status_code=status.HTTP_403_FORBIDDEN,
+            )
+    txn_scope = consent.scope.get("transactions")
+    if txn_scope not in {"read", "ingest", "write", True}:
         raise ArthaError(
-            code="CONSENT_MISMATCH",
-            message="Consent does not apply to the target financial connection.",
+            code="CONSENT_SCOPE_DENIED",
+            message="Consent scope does not authorize transaction ingestion.",
             status_code=status.HTTP_403_FORBIDDEN,
         )
     return consent
@@ -586,67 +601,82 @@ def import_csv_statement(
     duplicates = 0
     imported_timestamps: list[datetime] = []
 
-    for row in parse_result.valid_rows:
-        if _is_duplicate_transaction(
+    try:
+        for row in parse_result.valid_rows:
+            if _is_duplicate_transaction(
+                db,
+                account_id=account.id,
+                provider_transaction_id=row.provider_transaction_id,
+                fingerprint=row.fingerprint,
+            ):
+                duplicates += 1
+                continue
+
+            try:
+                with db.begin_nested():
+                    raw_rec = RawTransactionRecord(
+                        import_batch_id=batch.id,
+                        account_id=account.id,
+                        source_provider=conn.provider_id,
+                        raw_payload=row.raw_payload,
+                        record_hash=hash_raw_payload(row.raw_payload),
+                    )
+                    db.add(raw_rec)
+                    db.flush()
+
+                    txn = Transaction(
+                        account_id=account.id,
+                        import_batch_id=batch.id,
+                        raw_record_id=raw_rec.id,
+                        provider_transaction_id=row.provider_transaction_id,
+                        fingerprint=row.fingerprint,
+                        amount_minor=row.amount_minor,
+                        currency="INR",
+                        direction=row.direction,
+                        transaction_type=row.transaction_type,
+                        beneficiary_token=row.counterparty,
+                        counterparty=row.counterparty,
+                        upi_reference=row.upi_reference,
+                        merchant_name=row.merchant_name,
+                        merchant_category=row.merchant_category,
+                        description=row.description,
+                        occurred_at=row.occurred_at,
+                        source=conn.provider_id,
+                        normalisation_version=NORMALISATION_VERSION,
+                    )
+                    db.add(txn)
+                    db.flush()
+            except IntegrityError:
+                duplicates += 1
+                continue
+
+            imported += 1
+            imported_timestamps.append(row.occurred_at)
+
+        batch.imported_count = imported
+        batch.duplicate_count = duplicates
+        batch.status = "completed"
+        batch.completed_at = datetime.now(UTC)
+
+        _update_connection_coverage(db, conn, imported_timestamps)
+        record_audit_event(
             db,
-            account_id=account.id,
-            provider_transaction_id=row.provider_transaction_id,
-            fingerprint=row.fingerprint,
-        ):
-            duplicates += 1
-            continue
-
-        raw_rec = RawTransactionRecord(
-            import_batch_id=batch.id,
-            account_id=account.id,
-            source_provider=conn.provider_id,
-            raw_payload=row.raw_payload,
-            record_hash=hash_raw_payload(row.raw_payload),
+            actor_id=user.id,
+            action="import.csv_completed",
+            resource_type="import_batch",
+            resource_id=str(batch.id),
+            metadata={"imported": imported, "duplicates": duplicates},
         )
-        db.add(raw_rec)
-        db.flush()
-
-        txn = Transaction(
-            account_id=account.id,
-            import_batch_id=batch.id,
-            raw_record_id=raw_rec.id,
-            provider_transaction_id=row.provider_transaction_id,
-            fingerprint=row.fingerprint,
-            amount_minor=row.amount_minor,
-            currency="INR",
-            direction=row.direction,
-            transaction_type=row.transaction_type,
-            beneficiary_token=row.counterparty,
-            counterparty=row.counterparty,
-            upi_reference=row.upi_reference,
-            merchant_name=row.merchant_name,
-            merchant_category=row.merchant_category,
-            description=row.description,
-            occurred_at=row.occurred_at,
-            source=conn.provider_id,
-            normalisation_version=NORMALISATION_VERSION,
-        )
-        db.add(txn)
-        imported += 1
-        imported_timestamps.append(row.occurred_at)
-
-    batch.imported_count = imported
-    batch.duplicate_count = duplicates
-    batch.status = "completed"
-    batch.completed_at = datetime.now(UTC)
-
-    _update_connection_coverage(db, conn, imported_timestamps)
-    record_audit_event(
-        db,
-        actor_id=user.id,
-        action="import.csv_completed",
-        resource_type="import_batch",
-        resource_id=str(batch.id),
-        metadata={"imported": imported, "duplicates": duplicates},
-    )
-    db.commit()
-    db.refresh(batch)
-    return batch, preview_rows
+        db.commit()
+        db.refresh(batch)
+        return batch, preview_rows
+    except SQLAlchemyError as exc:
+        db.rollback()
+        raise ArthaError(
+            code="IMPORT_FAILED",
+            message="CSV import failed due to a database error; all changes were rolled back.",
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+        ) from exc
 
 
 def generate_synthetic_for_connection(

@@ -21,4 +21,11 @@
 - **Connections & Consents:** Implemented `/v1/connections/*` and `/v1/consents/*` with strict ownership checks, consent history, revocation, expiry enforcement, and audit events.
 - **Ingestion, Normalization & Deduplication:** Implemented `/v1/transactions/*` with exact `Decimal`-to-paise `BIGINT` conversion, CSV preview/atomic import with formula-injection sanitization, provider-scoped deduplication, and synthetic Indian UPI/IMPS/NEFT/RTGS/ATM/POS generator.
 
+## 2026-12-23 — Milestone 2 Security & Data Integrity Review
+
+- **Consent & Scope Hardening:** Enforced `consent.provider_id == connection.provider_id` and `consent.scope["transactions"]` in `verify_active_consent`.
+- **CSV & Concurrency Hardening:** Added explicit field-length bounds matching PostgreSQL `VARCHAR` limits, per-row savepoints (`db.begin_nested()`) for concurrent `IntegrityError` handling, and `SQLAlchemyError` rollback handling.
+- **Verification:** Documented findings in `docs/MILESTONE_2_SECURITY_REVIEW.md` and added 7 security/concurrency/integrity tests in `tests/test_artha_connect_security.py`.
+
+
 

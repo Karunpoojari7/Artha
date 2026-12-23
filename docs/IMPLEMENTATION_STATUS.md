@@ -10,7 +10,7 @@
 | Database Schema & Alembic Migrations | Tested | 15 core tables including `import_batches` & `raw_transaction_records` (`0001`–`0003`) |
 | Health & Readiness Endpoints (`/v1/health`, `/v1/health/ready`) | Tested | Liveness + DB readiness without credential leakage |
 | ARTHA GUARD (Auth, RBAC, Ownership, Audit) | Tested | Argon2id, JWT access + rotating refresh tokens with reuse detection, RBAC, BOLA/IDOR guards, `audit_events` |
-| ARTHA CONNECT (Synthetic Data, CSV Import, Consent) | Tested | Connections, consents/revocation/expiry, CSV preview & atomic import, paise precision, deduplication, synthetic Indian UPI/bank generator |
+| ARTHA CONNECT (Synthetic Data, CSV Import, Consent) | Tested | Security & data-integrity reviewed (`MILESTONE_2_SECURITY_REVIEW.md`); live PostgreSQL verification pending Docker |
 | ARTHA SENTINEL (Rules, Features, Anomaly Engine) | Planned | Next milestone (Milestone 3) |
 | ARTHA SENTINEL (Rules, Features, Anomaly Engine) | Planned | Milestone 3 |
 | ARTHA ALERT & ARTHA INTEL | Planned | Milestone 4 |

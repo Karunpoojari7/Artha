@@ -10,7 +10,7 @@ Maps master requirements in `../ARTHA-Documentation` to `ARTHA-Platform` impleme
 | `SRS FR-006`, `FR-007`, `FR-008` | Canonical schema, provider-scoped deduplication, dual timestamps | `backend/app/models/base.py`, `backend/app/modules/artha_connect/normalizer.py` | Implemented & Tested |
 | `SRS FR-009`, `FR-010`, `FR-011` | Versioned rules, score/reason storage, advisory-only | `backend/app/models/base.py` (`RiskAssessment`) | Schema Implemented |
 | `SRS FR-012` | Incident management | `backend/app/models/base.py` (`Incident`) | Schema Implemented |
-| `SRS FR-013` | Consents, expiry & revocation | `backend/app/modules/artha_connect/service.py` | Implemented & Tested |
+| `SRS FR-013` | Consents, expiry, scope & revocation | `backend/app/modules/artha_connect/service.py` | Implemented & Tested |
 | `SRS §3` Security | No credentials/OTPs/PINs/CVVs/full account numbers in logs | `backend/app/core/logging.py` (`redact_sensitive_text`) | Implemented & Tested |
 | `SRS §4` Data Integrity | Store monetary values as `BIGINT` minor units (paise) | `backend/app/models/base.py` (`Transaction.amount_minor`) | Implemented & Tested |
 | `SRS §5` Error Handling | Stable error codes, safe messages, correlation IDs | `backend/app/core/errors.py`, `backend/app/main.py` | Implemented & Tested |

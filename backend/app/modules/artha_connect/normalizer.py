@@ -10,6 +10,9 @@ from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
 MAX_CSV_BYTES = 5 * 1024 * 1024  # 5 MB
 MAX_CSV_ROWS = 10_000
+MAX_FIELD_LEN_SHORT = 128
+MAX_FIELD_LEN_MEDIUM = 160
+MAX_DESCRIPTION_LEN = 500
 NORMALISATION_VERSION = "norm-0.1"
 
 _FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
@@ -223,38 +226,53 @@ def parse_csv_statement(
                 raise ValueError(f"Invalid direction: {raw_dir or '<empty>'}")
 
             txn_type = (normalized_input.get("transaction_type") or "BANK_TRANSFER").upper()[:32]
-            counterparty = (normalized_input.get("counterparty") or None)
-            upi_ref = (normalized_input.get("upi_reference") or None)
-            merchant_name = (normalized_input.get("merchant_name") or None)
-            merchant_cat = (normalized_input.get("merchant_category") or None)
-            description = (normalized_input.get("description") or None)
-            prov_id = (normalized_input.get("provider_transaction_id") or None)
+            counterparty = normalized_input.get("counterparty") or None
+            upi_ref = normalized_input.get("upi_reference") or None
+            merchant_name = normalized_input.get("merchant_name") or None
+            merchant_cat = normalized_input.get("merchant_category") or None
+            description = normalized_input.get("description") or None
+            prov_id = normalized_input.get("provider_transaction_id") or None
 
-            base_key = (
-                occurred_at.isoformat(),
-                amount_minor,
-                direction,
-                prov_id or "",
-                upi_ref or "",
-                counterparty or "",
-                merchant_name or "",
-                description or "",
-            )
-            occ_index = seen_base_keys.get(base_key, 0)
-            seen_base_keys[base_key] = occ_index + 1
+            if counterparty and len(counterparty) > MAX_FIELD_LEN_MEDIUM:
+                raise ValueError("counterparty exceeds maximum length of 160 characters.")
+            if upi_ref and len(upi_ref) > MAX_FIELD_LEN_SHORT:
+                raise ValueError("upi_reference exceeds maximum length of 128 characters.")
+            if merchant_name and len(merchant_name) > MAX_FIELD_LEN_MEDIUM:
+                raise ValueError("merchant_name exceeds maximum length of 160 characters.")
+            if merchant_cat and len(merchant_cat) > 64:
+                raise ValueError("merchant_category exceeds maximum length of 64 characters.")
+            if prov_id and len(prov_id) > MAX_FIELD_LEN_SHORT:
+                raise ValueError("provider_transaction_id exceeds maximum length of 128 characters.")
+            if description and len(description) > MAX_DESCRIPTION_LEN:
+                raise ValueError("description exceeds maximum length of 500 characters.")
 
-            fingerprint = compute_transaction_fingerprint(
-                account_id=account_id,
-                occurred_at=occurred_at,
-                amount_minor=amount_minor,
-                direction=direction,
-                provider_transaction_id=prov_id,
-                upi_reference=upi_ref,
-                counterparty=counterparty,
-                merchant_name=merchant_name,
-                description=description,
-                occurrence_index=occ_index,
-            )
+            # When provider_transaction_id is present, it is the authoritative deduplication key;
+            # fingerprint is computed only when provider_transaction_id is absent.
+            fingerprint: str | None = None
+            if prov_id is None:
+                base_key = (
+                    occurred_at.isoformat(),
+                    amount_minor,
+                    direction,
+                    upi_ref or "",
+                    counterparty or "",
+                    merchant_name or "",
+                    description or "",
+                )
+                occ_index = seen_base_keys.get(base_key, 0)
+                seen_base_keys[base_key] = occ_index + 1
+                fingerprint = compute_transaction_fingerprint(
+                    account_id=account_id,
+                    occurred_at=occurred_at,
+                    amount_minor=amount_minor,
+                    direction=direction,
+                    provider_transaction_id=None,
+                    upi_reference=upi_ref,
+                    counterparty=counterparty,
+                    merchant_name=merchant_name,
+                    description=description,
+                    occurrence_index=occ_index,
+                )
 
             raw_payload = {str(k): (v or "") for k, v in raw_row.items() if k is not None}
             valid_rows.append(
