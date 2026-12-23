@@ -1,7 +1,7 @@
 "use client";
 
-import React, { createContext, useCallback, useContext, useMemo, useState } from "react";
-import { apiRequest } from "@/lib/api";
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { apiRequest, registerAuthHandlers } from "@/lib/api";
 
 export interface UserProfile {
   id: string;
@@ -33,6 +33,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [refreshToken, setRefreshToken] = useState<string | null>(null);
   const [user, setUser] = useState<UserProfile | null>(null);
   const [sessionExpired, setSessionExpired] = useState(false);
+  const refreshPromiseRef = useRef<Promise<string | null> | null>(null);
+  const refreshTokenRef = useRef<string | null>(null);
+  refreshTokenRef.current = refreshToken;
 
   const handleUnauthorized = useCallback(() => {
     setAccessToken(null);
@@ -40,6 +43,44 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setUser(null);
     setSessionExpired(true);
   }, []);
+
+  const refreshAccessToken = useCallback(async (): Promise<string | null> => {
+    if (refreshPromiseRef.current) {
+      return refreshPromiseRef.current;
+    }
+    const currentRefresh = refreshTokenRef.current;
+    if (!currentRefresh) {
+      handleUnauthorized();
+      return null;
+    }
+    const promise = (async () => {
+      try {
+        const rotated = await apiRequest<{
+          access_token: string;
+          refresh_token: string;
+        }>("/auth/refresh", {
+          method: "POST",
+          body: { refresh_token: currentRefresh },
+        });
+        setAccessToken(rotated.access_token);
+        setRefreshToken(rotated.refresh_token);
+        setSessionExpired(false);
+        return rotated.access_token;
+      } catch {
+        handleUnauthorized();
+        return null;
+      } finally {
+        refreshPromiseRef.current = null;
+      }
+    })();
+    refreshPromiseRef.current = promise;
+    return promise;
+  }, [handleUnauthorized]);
+
+  useEffect(() => {
+    registerAuthHandlers(refreshAccessToken, handleUnauthorized);
+    return () => registerAuthHandlers(null, null);
+  }, [refreshAccessToken, handleUnauthorized]);
 
   const login = useCallback(async (identifier: string, password: string) => {
     setSessionExpired(false);

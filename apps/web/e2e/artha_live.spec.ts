@@ -1,0 +1,116 @@
+import { test, expect } from "@playwright/test";
+
+const API_URL = process.env.NEXT_PUBLIC_ARTHA_API_URL || "http://127.0.0.1:8000/v1";
+const ANALYST_EMAIL = process.env.ARTHA_E2E_ANALYST_EMAIL || "e2e_analyst@artha.local";
+const ANALYST_PASS = process.env.ARTHA_E2E_ANALYST_PASS || "ArthaE2E!Pass99";
+const CUST_EMAIL = process.env.ARTHA_E2E_CUST_EMAIL || "e2e_customer@artha.local";
+const CUST_PASS = process.env.ARTHA_E2E_CUST_PASS || "ArthaCust!Pass99";
+
+test.describe("ARTHA Live Frontend-to-Backend Integration", () => {
+  test("redirects unauthenticated user to /login", async ({ page }) => {
+    await page.goto("/");
+    await expect(page).toHaveURL(/\/login/);
+    await expect(page.getByText("ARTHA Analyst Console")).toBeVisible();
+  });
+
+  test("customer role sees restricted UI (no analyst model controls)", async ({ page }) => {
+    await page.goto("/login");
+    await page.getByLabel(/Email or Phone Identifier/i).fill(CUST_EMAIL);
+    await page.getByLabel(/Password/i).fill(CUST_PASS);
+    await page.getByRole("button", { name: /Sign in/i }).click();
+    await expect(page).toHaveURL(/\/$/);
+
+    await page.getByRole("link", { name: "SENTINEL Risk" }).click();
+    await expect(page).toHaveURL(/\/sentinel/);
+    await expect(page.getByText(/Advisory Score Notice/i)).toBeVisible();
+    await expect(page.getByRole("button", { name: "Train Baseline" })).toHaveCount(0);
+
+    await page.getByRole("button", { name: /Sign out/i }).click();
+    await expect(page).toHaveURL(/\/login/);
+  });
+
+  test("full analyst workflow: login -> CONNECT -> Transactions -> SENTINEL -> TRACE -> Alerts -> Cases -> Logout", async ({
+    page,
+  }) => {
+    const consoleErrors: string[] = [];
+    page.on("console", (msg) => {
+      if (msg.type() === "error") consoleErrors.push(msg.text());
+    });
+
+    // 1. Login
+    await page.goto("/login");
+    await page.getByLabel(/Email or Phone Identifier/i).fill(ANALYST_EMAIL);
+    await page.getByLabel(/Password/i).fill(ANALYST_PASS);
+    await page.getByRole("button", { name: /Sign in/i }).click();
+    await expect(page).toHaveURL(/\/$/);
+    await expect(page.getByText("Executive Overview")).toBeVisible();
+
+    // Verify zero token persistence in browser storage
+    const storageCounts = await page.evaluate(() => ({
+      ls: window.localStorage.length,
+      ss: window.sessionStorage.length,
+    }));
+    expect(storageCounts.ls).toBe(0);
+    expect(storageCounts.ss).toBe(0);
+
+    // 2. CONNECT: create connection, grant consent, generate synthetic data
+    await page.getByRole("link", { name: "CONNECT Data" }).click();
+    await expect(page).toHaveURL(/\/connect/);
+    await page.getByRole("button", { name: "Add Connection" }).click();
+    await expect(page.getByText(/Created synthetic connection/i)).toBeVisible();
+    await page.getByRole("button", { name: "Grant Ingest Consent" }).first().click();
+    await expect(page.getByText(/Ingest consent granted/i)).toBeVisible();
+    await page.getByRole("button", { name: /Generate 15 Synthetic Transactions/i }).click();
+    await expect(page.getByText(/Generated 15 synthetic/i)).toBeVisible();
+
+    // 3. Transactions: verify INR formatting & trigger SENTINEL assessment
+    await page.getByRole("link", { name: "Transactions" }).click();
+    await expect(page).toHaveURL(/\/transactions/);
+    const firstRow = page.locator("tbody tr").first();
+    await expect(firstRow).toBeVisible();
+    await firstRow.click();
+    await page.getByRole("button", { name: /Run SENTINEL Risk Assessment/i }).click();
+    await expect(page.getByText(/Assessment .*Score/i)).toBeVisible();
+
+    // 4. SENTINEL workspace
+    await page.getByRole("link", { name: "SENTINEL Risk" }).click();
+    await expect(page).toHaveURL(/\/sentinel/);
+    await expect(page.getByText(/Advisory Score Notice/i)).toBeVisible();
+    await expect(page.getByRole("button", { name: "Train Baseline" })).toBeVisible();
+
+    // 5. TRACE graph
+    await page.getByRole("link", { name: "TRACE Graph" }).click();
+    await expect(page).toHaveURL(/\/trace/);
+    await page.getByRole("button", { name: /Build \/ Refresh Graph/i }).click();
+    await expect(
+      page.getByRole("img", { name: "ARTHA TRACE Financial Relationship Graph" })
+    ).toBeVisible();
+
+    // 6. Cases: open investigation case, upload evidence, generate report
+    await page.getByRole("link", { name: "Investigations" }).click();
+    await expect(page).toHaveURL(/\/cases/);
+    await page.getByPlaceholder("Case title...").fill("Playwright Live Investigation");
+    await page.getByRole("button", { name: "Create Case" }).click();
+    await expect(page.getByText("Investigation case created.")).toBeVisible();
+
+    await page.locator('input[type="file"]').setInputFiles({
+      name: "synthetic_note.txt",
+      mimeType: "text/plain",
+      buffer: Buffer.from("Synthetic investigation artifact for ARTHA E2E."),
+    });
+    await page.getByRole("button", { name: "Upload Evidence" }).click();
+    await expect(page.getByText(/SHA-256 digest and custody record/i)).toBeVisible();
+
+    await page.getByRole("button", { name: "Generate Report" }).click();
+    await expect(page.getByText("Investigation Report Preview")).toBeVisible();
+
+    // 7. Logout & verify protected route redirects
+    await page.getByRole("button", { name: /Sign out/i }).click();
+    await expect(page).toHaveURL(/\/login/);
+    await page.goto("/alerts");
+    await expect(page).toHaveURL(/\/login/);
+
+    expect(consoleErrors).toEqual([]);
+    expect(API_URL).toContain("/v1");
+  });
+});

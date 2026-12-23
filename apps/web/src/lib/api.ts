@@ -26,6 +26,19 @@ export interface RequestOptions {
   body?: unknown;
   formData?: FormData;
   onUnauthorized?: () => void;
+  _retried?: boolean;
+}
+
+type RefreshHandler = () => Promise<string | null>;
+let globalRefreshHandler: RefreshHandler | null = null;
+let globalUnauthorizedHandler: (() => void) | null = null;
+
+export function registerAuthHandlers(
+  refreshHandler: RefreshHandler | null,
+  unauthorizedHandler: (() => void) | null
+) {
+  globalRefreshHandler = refreshHandler;
+  globalUnauthorizedHandler = unauthorizedHandler;
 }
 
 export async function apiRequest<T>(path: string, opts: RequestOptions = {}): Promise<T> {
@@ -49,8 +62,25 @@ export async function apiRequest<T>(path: string, opts: RequestOptions = {}): Pr
     body: fetchBody,
   });
 
-  if (res.status === 401 && opts.onUnauthorized) {
-    opts.onUnauthorized();
+  if (
+    res.status === 401 &&
+    opts.token &&
+    !opts._retried &&
+    globalRefreshHandler &&
+    !path.startsWith("/auth/")
+  ) {
+    const newToken = await globalRefreshHandler();
+    if (newToken) {
+      return apiRequest<T>(path, { ...opts, token: newToken, _retried: true });
+    }
+  }
+
+  if (res.status === 401) {
+    if (opts.onUnauthorized) {
+      opts.onUnauthorized();
+    } else if (opts.token && globalUnauthorizedHandler && !path.startsWith("/auth/")) {
+      globalUnauthorizedHandler();
+    }
   }
 
   if (res.status === 204) {

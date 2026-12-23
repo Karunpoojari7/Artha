@@ -3,3 +3,5 @@ node_modules/
 out/
 coverage/
 .env*.local
+playwright-report/
+test-results/

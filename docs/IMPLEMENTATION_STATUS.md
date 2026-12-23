@@ -1,7 +1,7 @@
 # ARTHA Platform — Implementation Status
 
 **Last Updated:** 2026-12-23  
-**Current Phase:** Milestone 8 — Web Analyst Console (`apps/web`)
+**Current Phase:** Milestone 9 — Database, Live Integration & Deployment Readiness
 
 | Component / Module | Status | Notes |
 |---|---|---|
@@ -16,5 +16,5 @@
 | ARTHA ALERT (Alerts, Lifecycle, Notifications, Dashboard) | Tested | Security, correlation & concurrency reviewed (`ARTHA_ALERT_SECURITY_REVIEW.md`); live PostgreSQL verification pending Docker |
 | ARTHA RESPONSE (Cases, Evidence, Custody, Findings, Report) | Tested | Security & integrity reviewed (`ARTHA_RESPONSE_SECURITY_REVIEW.md`); live PostgreSQL verification pending Docker |
 | End-to-End Platform Integration (`GUARD -> RESPONSE`) | Tested (SQLite) | Reproducible synthetic scenario & cross-module security boundaries (`tests/integration/test_artha_end_to_end.py`) |
-| Web Analyst Console (`apps/web`, Next.js/React) | Tested | Enterprise light-theme console connected to GUARD, CONNECT, SENTINEL, TRACE, ALERT, RESPONSE; 13 Vitest tests, ESLint, and Next.js production build |
+| Web Analyst Console (`apps/web`, Next.js/React) | Tested (Vitest + Live Playwright) | 14 Vitest unit tests, ESLint, Next.js build, and 3 live Playwright E2E tests against FastAPI (SQLite runtime; PostgreSQL pending Docker) |
 | ARTHA INTEL & Mobile App (`apps/mobile`, Flutter/Dart + SQLCipher) | Planned | Next milestones |

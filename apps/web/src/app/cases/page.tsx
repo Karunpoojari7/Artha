@@ -132,14 +132,21 @@ export default function CasesPage() {
     if (!accessToken || !newTitle.trim()) return;
     setMsg(null);
     try {
+      const priorityMap: Record<string, string> = {
+        CRITICAL: "P1",
+        HIGH: "P2",
+        MEDIUM: "P3",
+        LOW: "P4",
+      };
       const created = await apiRequest<CaseItem>("/cases", {
         method: "POST",
         token: accessToken,
         body: {
           title: newTitle.trim(),
+          description: `Investigation case opened via ARTHA Web Console: ${newTitle.trim()}`,
           category: newCategory,
           severity: newSeverity,
-          priority_level: newSeverity,
+          priority_level: priorityMap[newSeverity] ?? "P3",
           alert_ids: newAlertId.trim() ? [newAlertId.trim()] : [],
         },
       });
@@ -185,10 +192,10 @@ export default function CasesPage() {
     e.preventDefault();
     if (!accessToken || !selected || !uploadFile) return;
     const form = new FormData();
-    form.append("category", "UPLOADED_DOCUMENT");
+    form.append("category", "document");
     form.append("title", uploadTitle.trim() || uploadFile.name);
     form.append("description", "Uploaded via ARTHA Web Console");
-    form.append("access_classification", "INTERNAL");
+    form.append("access_classification", "internal");
     form.append("file", uploadFile);
     try {
       await apiRequest(`/cases/${selected.id}/evidence/upload`, {
@@ -309,6 +316,12 @@ export default function CasesPage() {
         </form>
       </div>
 
+      {msg ? (
+        <div className="mb-4 rounded border border-blue-200 bg-blue-50 px-3 py-2 text-xs text-blue-900">
+          {msg}
+        </div>
+      ) : null}
+
       {loading ? (
         <LoadingState message="Loading investigation cases..." />
       ) : error ? (
@@ -390,12 +403,6 @@ export default function CasesPage() {
                     </button>
                   </div>
                 </div>
-
-                {msg ? (
-                  <div className="rounded border border-blue-200 bg-blue-50 px-3 py-2 text-xs text-blue-900">
-                    {msg}
-                  </div>
-                ) : null}
 
                 {/* Lifecycle Transition */}
                 <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 pb-3">

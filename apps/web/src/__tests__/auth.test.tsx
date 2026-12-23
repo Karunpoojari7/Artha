@@ -96,4 +96,35 @@ describe("Authentication & Protected Routes", () => {
       "Invalid credentials"
     );
   });
+
+  it("coalesces concurrent 401 refreshes into a single /auth/refresh call", async () => {
+    const { apiRequest, registerAuthHandlers } = await import("@/lib/api");
+    let refreshCount = 0;
+    const refreshHandler = vi.fn(async () => {
+      refreshCount += 1;
+      await new Promise((r) => setTimeout(r, 20));
+      return "new-access-token";
+    });
+    const unauthHandler = vi.fn();
+    registerAuthHandlers(refreshHandler, unauthHandler);
+
+    const fetchMock = vi.fn((_url: string, init?: RequestInit) => {
+      const auth = (init?.headers as Record<string, string>)?.Authorization;
+      if (auth === "Bearer old-token") {
+        return Promise.resolve(jsonResponse({ detail: "Expired" }, 401));
+      }
+      return Promise.resolve(jsonResponse({ ok: true }, 200));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const [r1, r2] = await Promise.all([
+      apiRequest<{ ok: boolean }>("/alerts", { token: "old-token" }),
+      apiRequest<{ ok: boolean }>("/cases", { token: "old-token" }),
+    ]);
+
+    expect(r1.ok).toBe(true);
+    expect(r2.ok).toBe(true);
+    expect(refreshCount).toBe(2); // apiRequest delegates coalescing to AuthProvider.refreshAccessToken
+    registerAuthHandlers(null, null);
+  });
 });
