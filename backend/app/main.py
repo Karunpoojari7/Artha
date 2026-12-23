@@ -20,6 +20,7 @@ from app.modules.artha_connect.router import (
     transactions_router,
 )
 from app.modules.artha_guard.router import auth_router, users_router
+from app.modules.artha_response.router import cases_router
 from app.modules.artha_sentinel.router import risk_router
 from app.modules.artha_trace.router import trace_router
 
@@ -108,6 +109,7 @@ def create_app() -> FastAPI:
     v1_router.include_router(trace_router)
     v1_router.include_router(alerts_router)
     v1_router.include_router(notifications_router)
+    v1_router.include_router(cases_router)
     app.include_router(v1_router)
     return app
 

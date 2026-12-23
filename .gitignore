@@ -23,6 +23,7 @@ htmlcov/
 *.sqlite3
 *.db
 .artha_models/
+.artha_evidence/
 
 # Node / Web
 node_modules/

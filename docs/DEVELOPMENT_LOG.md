@@ -60,6 +60,13 @@
 - **Hardening:** Added atomic compare-and-swap status updates (`409 CONCURRENT_STATUS_CONFLICT`), 24h configurable correlation window (`POL-CORR-WINDOW`), `IntegrityError` recovery on TRACE alert ingestion, `409 ALREADY_ESCALATED` guard, and idempotent same-analyst assignment.
 - **Verification:** Documented in `docs/ARTHA_ALERT_SECURITY_REVIEW.md` and tested in `tests/test_artha_alert_security.py`.
 
+## 2026-12-23 — Milestone 6: ARTHA RESPONSE (Investigation & Case Management)
+
+- **Schema & Migration (`0007_artha_response.py`):** Added `investigation_cases`, `case_alerts`, `case_assignments`, `case_evidence`, `evidence_custody_events`, `case_timeline_events`, `case_notes`, `case_tasks`, and `case_findings`.
+- **Service & Evidence Vault (`artha_response/`):** Implemented case lifecycle with atomic CAS transitions, SHA-256 evidence vault with executable rejection & tamper detection, append-only chain of custody, timeline, workspace notes/tasks, evidence-backed findings, and investigation report with official India `1930` / `cybercrime.gov.in` guidance.
+- **Verification:** Tested in `tests/test_artha_response.py`.
+
+
 
 
 
