@@ -163,3 +163,8 @@
 - **Sensitive Identifier Protection (`crypto.py`):** Upgraded `IntelIndicator` fingerprinting to keyed HMAC-SHA256 with multi-key rotation and legacy SHA-256 read compatibility; added AES-256-GCM (`AEAD1:...`) at-rest encryption for `bank_account`, `phone`, and `device` values.
 - **Evidence-Backed Verification & Concurrency (`context_service.py`):** Required documented `reason` (`>= 5` chars) and supporting evidence/basis before `VERIFIED`, preserved `origin_immutable`, and enforced atomic conditional updates (`409 CONCURRENT_LIFECYCLE_CONFLICT`).
 - **Relationship Integrity & Web UI:** Blocked relationships on `EXPIRED`/`REJECTED` indicators, flagged contradictory relationships, and enhanced `apps/web/src/app/intel/page.tsx` with provenance, verification basis/reason inputs, and review history.
+
+## Milestone 15 — External Intelligence Integration & Trusted Provider Framework
+- **Provider Framework & Transport (`provider.py`):** Added `ProviderConfig`, `ProviderHealthState`, `validate_outbound_endpoint()` (HTTPS + allowlist + DNS private/reserved IP blocking), `ProtectedProviderTransport` (redirect blocking, timeouts, max response bytes, rate/retry limits, protected credentials), and 3 synthetic adapters (`synthetic_infra_v1`, `synthetic_threat_feed_v1`, `synthetic_fraud_intel_v1`).
+- **Correlation & Conflict Management (`provider_service.py`, `router.py`):** Added `GET /v1/intel/providers` and `POST /v1/intel/providers/query` with stale filtering, conflict detection (`contested`), and reliability-aware corroboration without score averaging.
+- **Web UI (`apps/web/src/app/intel/page.tsx`):** Added allowlisted provider status badges and `Compare Sources` multi-provider comparison display; kept Mobile read-only.

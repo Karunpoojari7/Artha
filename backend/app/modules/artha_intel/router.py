@@ -25,6 +25,10 @@ from app.modules.artha_intel.context_service import (
     lookup_infrastructure_context,
     transition_indicator_lifecycle,
 )
+from app.modules.artha_intel.provider_service import (
+    list_registered_providers,
+    query_providers_and_correlate,
+)
 from app.modules.artha_intel.schemas import (
     IntelAlertAckRequest,
     IntelAnalysisResponse,
@@ -40,6 +44,7 @@ from app.modules.artha_intel.schemas import (
     IntelIndicatorLifecycleRequest,
     IntelIndicatorResponse,
     IntelInfraLookupRequest,
+    IntelMultiProviderQueryRequest,
     IntelRecommendationResponse,
     IntelReviewEventResponse,
     IntelReviewRequest,
@@ -289,6 +294,29 @@ def link_intel_indicator_to_case(
         db, actor=current_user, indicator_id=indicator_id, case_id=payload.case_id, notes=payload.notes
     )
     return IntelIndicatorResponse.model_validate(ind)
+
+
+@intel_router.get("/providers")
+def list_intel_providers(
+    _: User = Depends(get_current_user),
+) -> dict[str, object]:
+    items = list_registered_providers()
+    return {"items": items, "total": len(items)}
+
+
+@intel_router.post("/providers/query")
+def query_intel_providers(
+    payload: IntelMultiProviderQueryRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict[str, object]:
+    return query_providers_and_correlate(
+        db,
+        actor=current_user,
+        indicator_type=payload.indicator_type,
+        indicator_value=payload.indicator_value,
+        provider_ids=payload.provider_ids,
+    )
 
 
 @intel_router.post("/providers/lookup")

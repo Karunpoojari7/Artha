@@ -4,7 +4,7 @@
 
 | # | Gate | Status | Evidence / Notes |
 |---|---|---|---|
-| 1 | Backend unit & integration tests (SQLite) | **PASS** | `pytest ../tests` (75 passed, 2 PG-gated skipped; 550-tx holdout F1=0.992; 3-stage evolving F1=0.9600; INTEL HMAC/AEAD & evidence verification verified) |
+| 1 | Backend unit & integration tests (SQLite) | **PASS** | `pytest ../tests` (77 passed, 2 PG-gated skipped; 550-tx holdout F1=0.992; 3-stage evolving F1=0.9600; external provider security verified) |
 | 2 | Web Console tests, lint & production build | **PASS** | Vitest (15/15) + ESLint 9 + Next.js 16.5.3 build + CSP/security headers |
 | 3 | Mobile static analysis & unit/widget tests | **PASS** | `flutter analyze` (0 issues) + `flutter test` (6/6) |
 | 4 | PostgreSQL 16 migrations (`0001`–`0008`) & regression | **BLOCKED** | Docker Desktop `com.docker.service` stopped on host |

@@ -252,3 +252,11 @@ class IntelAlertAckRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     notes: str | None = Field(default=None, max_length=2000)
+
+
+class IntelMultiProviderQueryRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    indicator_type: Literal["domain", "ip_address", "counterparty", "merchant", "bank_account", "device"]
+    indicator_value: str = Field(min_length=1, max_length=256)
+    provider_ids: list[str] | None = Field(default=None, max_length=10)

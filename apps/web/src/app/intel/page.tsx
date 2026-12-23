@@ -114,6 +114,30 @@ interface TraceContextRel {
   contradiction_detected?: boolean;
 }
 
+interface ProviderInfo {
+  provider_id: string;
+  display_name: string;
+  capabilities: string[];
+  source_reliability: string;
+  is_synthetic: boolean;
+  status: string;
+}
+
+interface MultiProviderResult {
+  aggregated_confidence: string;
+  conflict_detected: boolean;
+  conflict_summary: string | null;
+  stale_observations_count: number;
+  observations: Array<{
+    provider_id: string;
+    source_reliability: string;
+    confidence_level: string;
+    is_stale: boolean;
+    expires_at: string | null;
+    summary: string;
+  }>;
+}
+
 export default function IntelPage() {
   const { accessToken, user } = useAuth();
   const [overview, setOverview] = useState<IntelOverview | null>(null);
@@ -129,6 +153,8 @@ export default function IntelPage() {
   const [verifyReason, setVerifyReason] = useState("");
   const [verifyBasis, setVerifyBasis] = useState("evidence_backed_review");
   const [lookupResult, setLookupResult] = useState<string | null>(null);
+  const [providers, setProviders] = useState<ProviderInfo[]>([]);
+  const [multiQuery, setMultiQuery] = useState<MultiProviderResult | null>(null);
   const [windowDays, setWindowDays] = useState(30);
   const [reviewFilter, setReviewFilter] = useState("");
   const [observation, setObservation] = useState("");
@@ -147,7 +173,7 @@ export default function IntelPage() {
     try {
       const qs = reviewFilter ? `?review_status=${reviewFilter}` : "";
       const indQs = indicatorQuery ? `?q=${encodeURIComponent(indicatorQuery)}` : "";
-      const [ov, fRes, net, indRes, tcRes] = await Promise.all([
+      const [ov, fRes, net, indRes, tcRes, provRes] = await Promise.all([
         apiRequest<IntelOverview>("/intel/overview", { token: accessToken }),
         apiRequest<{ items?: IntelFinding[] }>(`/intel/findings${qs}`, {
           token: accessToken,
@@ -159,12 +185,16 @@ export default function IntelPage() {
         apiRequest<{ items?: TraceContextRel[] }>("/intel/trace/context", {
           token: accessToken,
         }).catch(() => ({ items: [] })),
+        apiRequest<{ items?: ProviderInfo[] }>("/intel/providers", {
+          token: accessToken,
+        }).catch(() => ({ items: [] })),
       ]);
       setOverview(ov);
       setFindings(fRes.items ?? []);
       setNetwork(net);
       setIndicators(indRes.items ?? []);
       setTraceContext(tcRes.items ?? []);
+      setProviders(provRes.items ?? []);
     } catch (err) {
       setError(
         err instanceof ApiError
@@ -256,6 +286,25 @@ export default function IntelPage() {
       setLookupResult(`${res.summary} (${res.caveat})`);
     } catch (err) {
       setLookupResult(err instanceof ApiError ? err.message : "Lookup failed.");
+    }
+  };
+
+  const compareProviders = async () => {
+    if (!accessToken || !newIndValue.trim()) return;
+    setMultiQuery(null);
+    setMsg(null);
+    try {
+      const res = await apiRequest<MultiProviderResult>("/intel/providers/query", {
+        method: "POST",
+        token: accessToken,
+        body: {
+          indicator_type: newIndType,
+          indicator_value: newIndValue.trim(),
+        },
+      });
+      setMultiQuery(res);
+    } catch (err) {
+      setMsg(err instanceof ApiError ? err.message : "Multi-provider query failed.");
     }
   };
 
@@ -611,7 +660,61 @@ export default function IntelPage() {
               >
                 Infra Lookup
               </button>
+              <button
+                type="button"
+                onClick={() => void compareProviders()}
+                className="rounded border border-blue-300 bg-blue-50 px-3 py-1.5 text-xs font-medium text-blue-800 hover:bg-blue-100"
+              >
+                Compare Sources
+              </button>
             </div>
+
+            {providers.length > 0 ? (
+              <div className="mt-2 flex flex-wrap gap-2">
+                {providers.map((p) => (
+                  <span
+                    key={p.provider_id}
+                    className="rounded border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] text-slate-700"
+                  >
+                    <strong>{p.display_name}</strong> · {p.source_reliability} · {p.status}
+                    {p.is_synthetic ? " (synthetic)" : ""}
+                  </span>
+                ))}
+              </div>
+            ) : null}
+
+            {multiQuery ? (
+              <div className="mt-2 space-y-1.5 rounded border border-slate-200 bg-slate-50 p-3 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-semibold text-slate-900">
+                    Multi-Source Comparison · Aggregated: {multiQuery.aggregated_confidence}
+                    {multiQuery.stale_observations_count > 0
+                      ? ` · ${multiQuery.stale_observations_count} stale`
+                      : ""}
+                  </span>
+                  {multiQuery.conflict_detected ? (
+                    <span className="rounded bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-900">
+                      CONFLICT DETECTED
+                    </span>
+                  ) : null}
+                </div>
+                {multiQuery.conflict_summary ? (
+                  <p className="text-[11px] text-amber-800">{multiQuery.conflict_summary}</p>
+                ) : null}
+                <div className="space-y-1">
+                  {multiQuery.observations.map((o) => (
+                    <div
+                      key={o.provider_id}
+                      className="rounded border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] text-slate-700"
+                    >
+                      <strong>{o.provider_id}</strong> ({o.source_reliability}) · confidence:{" "}
+                      {o.confidence_level}
+                      {o.is_stale ? " · [EXPIRED/STALE]" : ""} — {o.summary}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ) : null}
 
             {lookupResult ? (
               <div className="mt-2 rounded border border-blue-200 bg-blue-50 px-3 py-2 text-xs text-blue-900">
