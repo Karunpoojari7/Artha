@@ -10,6 +10,10 @@ from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.models import User
 from app.modules.artha_guard.dependencies import get_current_user, require_roles
+from app.modules.artha_response.evidence_store import (
+    MAX_EVIDENCE_BYTES,
+    sanitize_download_filename,
+)
 from app.modules.artha_response.schemas import (
     CaseAssignRequest,
     CaseCreateRequest,
@@ -141,7 +145,23 @@ async def upload_evidence(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> CaseEvidenceResponse:
-    content = await file.read()
+    chunks: list[bytes] = []
+    total_bytes = 0
+    while True:
+        chunk = await file.read(65536)
+        if not chunk:
+            break
+        total_bytes += len(chunk)
+        if total_bytes > MAX_EVIDENCE_BYTES:
+            from app.core.errors import ArthaError
+
+            raise ArthaError(
+                code="INVALID_EVIDENCE_FILE",
+                message="Uploaded evidence file exceeds maximum size of 10 MB.",
+                status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            )
+        chunks.append(chunk)
+    content = b"".join(chunks)
     ev = upload_case_evidence_file(
         db,
         actor=current_user,
@@ -183,7 +203,7 @@ def download_evidence(
     ev, data = download_and_verify_evidence(
         db, actor=current_user, case_id=case_id, evidence_id=evidence_id
     )
-    safe_name = ev.original_filename or "evidence.bin"
+    safe_name = sanitize_download_filename(ev.original_filename)
     return Response(
         content=data,
         media_type="application/octet-stream",

@@ -33,6 +33,7 @@ from app.models import (
 from app.modules.artha_guard.audit import record_audit_event
 from app.modules.artha_guard.dependencies import enforce_ownership
 from app.modules.artha_response.evidence_store import (
+    delete_evidence_file,
     validate_and_store_evidence_file,
     verify_and_read_evidence_file,
 )
@@ -264,9 +265,19 @@ def link_alert_to_case(
     return link
 
 
+def _require_investigator_role(actor: User) -> None:
+    if actor.role not in {"analyst", "admin"}:
+        raise ArthaError(
+            code="FORBIDDEN",
+            message="Investigator (analyst or admin) privileges are required.",
+            status_code=status.HTTP_403_FORBIDDEN,
+        )
+
+
 def assign_case(
     db: Session, *, actor: User, case_id: uuid.UUID, payload: CaseAssignRequest
 ) -> InvestigationCase:
+    _require_investigator_role(actor)
     case = get_case_for_actor(db, actor=actor, case_id=case_id)
 
     def _validate_staff(uid: uuid.UUID | None) -> uuid.UUID | None:
@@ -333,6 +344,7 @@ def assign_case(
 def transition_case_status(
     db: Session, *, actor: User, case_id: uuid.UUID, payload: CaseTransitionRequest
 ) -> InvestigationCase:
+    _require_investigator_role(actor)
     case = get_case_for_actor(db, actor=actor, case_id=case_id)
     if not is_valid_case_transition(case.status, payload.to_status):
         raise ArthaError(
@@ -489,9 +501,12 @@ def upload_case_evidence_file(
         return ev
     except SQLAlchemyError as exc:
         db.rollback()
+        delete_evidence_file(
+            case_id=case.id, stored_filename=stored_name, storage_root=storage_root
+        )
         raise ArthaError(
             code="EVIDENCE_PERSIST_FAILED",
-            message="Failed to register evidence in database.",
+            message="Failed to register evidence in database; uploaded file cleaned up.",
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
         ) from exc
 
@@ -597,6 +612,12 @@ def download_and_verify_evidence(
             message="Case evidence not found.",
             status_code=status.HTTP_404_NOT_FOUND,
         )
+    if ev.access_classification == "internal" and actor.role not in {"analyst", "admin"}:
+        raise ArthaError(
+            code="FORBIDDEN",
+            message="Internal evidence cannot be downloaded by non-investigator accounts.",
+            status_code=status.HTTP_403_FORBIDDEN,
+        )
     if not ev.stored_filename or not ev.sha256_hash:
         raise ArthaError(
             code="NO_FILE_CONTENT",
@@ -656,6 +677,7 @@ def record_custody_event(
     evidence_id: uuid.UUID,
     payload: CustodyEventRequest,
 ) -> EvidenceCustodyEvent:
+    _require_investigator_role(actor)
     case = get_case_for_actor(db, actor=actor, case_id=case_id)
     ev = db.get(CaseEvidence, evidence_id)
     if ev is None or ev.case_id != case.id:
@@ -664,6 +686,36 @@ def record_custody_event(
             message="Case evidence not found.",
             status_code=status.HTTP_404_NOT_FOUND,
         )
+
+    prev_custodian: uuid.UUID | None = None
+    if payload.event_type == "transferred":
+        if payload.new_custodian_id is None:
+            raise ArthaError(
+                code="CUSTODIAN_REQUIRED",
+                message="Custody transfer requires a valid new_custodian_id.",
+                status_code=status.HTTP_400_BAD_REQUEST,
+            )
+        target_custodian = db.get(User, payload.new_custodian_id)
+        if (
+            target_custodian is None
+            or target_custodian.status != "active"
+            or target_custodian.role not in {"analyst", "admin"}
+        ):
+            raise ArthaError(
+                code="INVALID_CUSTODIAN",
+                message="Target custodian must be an active analyst or admin.",
+                status_code=status.HTTP_400_BAD_REQUEST,
+            )
+        last_custody = db.scalar(
+            select(EvidenceCustodyEvent)
+            .where(
+                EvidenceCustodyEvent.evidence_id == ev.id,
+                EvidenceCustodyEvent.new_custodian_id.is_not(None),
+            )
+            .order_by(EvidenceCustodyEvent.created_at.desc())
+        )
+        prev_custodian = last_custody.new_custodian_id if last_custody else ev.collected_by
+
     if payload.event_type == "legal_hold":
         ev.status = "legal_hold"
     elif payload.event_type == "released":
@@ -674,6 +726,7 @@ def record_custody_event(
         evidence_id=ev.id,
         event_type=payload.event_type,
         actor_id=actor.id,
+        previous_custodian_id=prev_custodian,
         new_custodian_id=payload.new_custodian_id,
         reason=payload.reason.strip(),
         integrity_hash=ev.sha256_hash,
@@ -805,6 +858,7 @@ def add_case_task(
 def add_case_finding(
     db: Session, *, actor: User, case_id: uuid.UUID, payload: CaseFindingRequest
 ) -> CaseFinding:
+    _require_investigator_role(actor)
     case = get_case_for_actor(db, actor=actor, case_id=case_id)
     case_ev_ids = set(
         db.scalars(select(CaseEvidence.id).where(CaseEvidence.case_id == case.id)).all()

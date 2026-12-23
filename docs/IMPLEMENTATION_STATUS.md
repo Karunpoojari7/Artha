@@ -14,7 +14,7 @@
 | ARTHA SENTINEL (Rules, Features, Anomaly Engine) | Tested | Security & ML validated (`MILESTONE_3_SECURITY_AND_MODEL_REVIEW.md`); live PostgreSQL verification pending Docker |
 | ARTHA TRACE (Relationship Graph & Money Trail) | Tested | Graph integrity & security reviewed (`MILESTONE_4_SECURITY_REVIEW.md`); live PostgreSQL verification pending Docker |
 | ARTHA ALERT (Alerts, Lifecycle, Notifications, Dashboard) | Tested | Security, correlation & concurrency reviewed (`ARTHA_ALERT_SECURITY_REVIEW.md`); live PostgreSQL verification pending Docker |
-| ARTHA RESPONSE (Cases, Evidence, Custody, Findings, Report) | Tested | Case lifecycle, SHA-256 evidence vault, append-only custody, timeline, workspace, findings, 1930 report (`/v1/cases/*`) |
+| ARTHA RESPONSE (Cases, Evidence, Custody, Findings, Report) | Tested | Security & integrity reviewed (`ARTHA_RESPONSE_SECURITY_REVIEW.md`); live PostgreSQL verification pending Docker |
 | ARTHA INTEL & Client Apps (`apps/web`, `apps/mobile`) | Planned | Next milestones |
 | ARTHA SENTINEL (Rules, Features, Anomaly Engine) | Planned | Milestone 3 |
 | ARTHA ALERT & ARTHA INTEL | Planned | Milestone 4 |

@@ -66,6 +66,12 @@
 - **Service & Evidence Vault (`artha_response/`):** Implemented case lifecycle with atomic CAS transitions, SHA-256 evidence vault with executable rejection & tamper detection, append-only chain of custody, timeline, workspace notes/tasks, evidence-backed findings, and investigation report with official India `1930` / `cybercrime.gov.in` guidance.
 - **Verification:** Tested in `tests/test_artha_response.py`.
 
+## 2026-12-23 — Milestone 6 Independent Security & Integrity Review
+
+- **Hardening:** Added 64 KB streaming upload limit (`413`), atomic `tempfile`+`os.replace` writes with orphaned-file cleanup on DB rollback, PDF `%%EOF` & active-action rejection, symlink guards, filename header sanitization, service-layer RBAC, `internal` evidence download restriction, and custodian transfer validation.
+- **Verification:** Documented in `docs/ARTHA_RESPONSE_SECURITY_REVIEW.md` and tested in `tests/test_artha_response_security.py`.
+
+
 
 
 
