@@ -1,0 +1,56 @@
+date,amount,direction,channel,counterparty,upi_ref,merchant,transaction_id,description
+2026-11-01T09:00:00+05:30,1551.97,debit,UPI,retail_shop_0@okaxis,UPITA_B_000,Retail Shop 0,TA_B_000,Normal retail purchase
+2026-11-01T15:00:00+05:30,1240.05,debit,UPI,retail_shop_1@okaxis,UPITA_B_001,Retail Shop 1,TA_B_001,Normal retail purchase
+2026-11-01T21:00:00+05:30,383.38,debit,UPI,retail_shop_2@okaxis,UPITA_B_002,Retail Shop 2,TA_B_002,Normal retail purchase
+2026-11-02T03:00:00+05:30,1676.51,debit,UPI,retail_shop_3@okaxis,UPITA_B_003,Retail Shop 3,TA_B_003,Normal retail purchase
+2026-11-02T09:00:00+05:30,451.35,debit,UPI,retail_shop_4@okaxis,UPITA_B_004,Retail Shop 4,TA_B_004,Normal retail purchase
+2026-11-02T15:00:00+05:30,479.37,debit,UPI,retail_shop_0@okaxis,UPITA_B_005,Retail Shop 0,TA_B_005,Normal retail purchase
+2026-11-02T21:00:00+05:30,2148.64,debit,UPI,retail_shop_1@okaxis,UPITA_B_006,Retail Shop 1,TA_B_006,Normal retail purchase
+2026-11-03T03:00:00+05:30,1518.92,debit,UPI,retail_shop_2@okaxis,UPITA_B_007,Retail Shop 2,TA_B_007,Normal retail purchase
+2026-11-03T09:00:00+05:30,1250.76,debit,UPI,retail_shop_3@okaxis,UPITA_B_008,Retail Shop 3,TA_B_008,Normal retail purchase
+2026-11-03T15:00:00+05:30,1630.37,debit,UPI,retail_shop_4@okaxis,UPITA_B_009,Retail Shop 4,TA_B_009,Normal retail purchase
+2026-11-03T21:00:00+05:30,914.50,debit,UPI,retail_shop_0@okaxis,UPITA_B_010,Retail Shop 0,TA_B_010,Normal retail purchase
+2026-11-04T03:00:00+05:30,1509.97,debit,UPI,retail_shop_1@okaxis,UPITA_B_011,Retail Shop 1,TA_B_011,Normal retail purchase
+2026-11-04T09:00:00+05:30,1240.40,debit,UPI,retail_shop_2@okaxis,UPITA_B_012,Retail Shop 2,TA_B_012,Normal retail purchase
+2026-11-04T15:00:00+05:30,398.31,debit,UPI,retail_shop_3@okaxis,UPITA_B_013,Retail Shop 3,TA_B_013,Normal retail purchase
+2026-11-04T21:00:00+05:30,1209.70,debit,UPI,retail_shop_4@okaxis,UPITA_B_014,Retail Shop 4,TA_B_014,Normal retail purchase
+2026-11-05T03:00:00+05:30,2059.61,debit,UPI,retail_shop_0@okaxis,UPITA_B_015,Retail Shop 0,TA_B_015,Normal retail purchase
+2026-11-05T09:00:00+05:30,1934.01,debit,UPI,retail_shop_1@okaxis,UPITA_B_016,Retail Shop 1,TA_B_016,Normal retail purchase
+2026-11-05T15:00:00+05:30,1290.83,debit,UPI,retail_shop_2@okaxis,UPITA_B_017,Retail Shop 2,TA_B_017,Normal retail purchase
+2026-11-05T21:00:00+05:30,1484.63,debit,UPI,retail_shop_3@okaxis,UPITA_B_018,Retail Shop 3,TA_B_018,Normal retail purchase
+2026-11-06T03:00:00+05:30,918.36,debit,UPI,retail_shop_4@okaxis,UPITA_B_019,Retail Shop 4,TA_B_019,Normal retail purchase
+2026-11-06T09:00:00+05:30,395.02,debit,UPI,retail_shop_0@okaxis,UPITA_B_020,Retail Shop 0,TA_B_020,Normal retail purchase
+2026-11-06T15:00:00+05:30,1679.29,debit,UPI,retail_shop_1@okaxis,UPITA_B_021,Retail Shop 1,TA_B_021,Normal retail purchase
+2026-11-06T21:00:00+05:30,742.17,debit,UPI,retail_shop_2@okaxis,UPITA_B_022,Retail Shop 2,TA_B_022,Normal retail purchase
+2026-11-07T03:00:00+05:30,1074.63,debit,UPI,retail_shop_3@okaxis,UPITA_B_023,Retail Shop 3,TA_B_023,Normal retail purchase
+2026-11-07T09:00:00+05:30,2171.58,debit,UPI,retail_shop_4@okaxis,UPITA_B_024,Retail Shop 4,TA_B_024,Normal retail purchase
+2026-11-11T01:00:00+05:30,52010.56,credit,IMPS,mule_src_0@okicici,,,TA_S_000,Unrelated inbound credit
+2026-11-11T01:03:00+05:30,38197.23,debit,UPI,mule_collector_88@okhdfcbank,UPITA_S_001,,TA_S_001,Rapid mule pass-through leg
+2026-11-11T01:06:00+05:30,56278.96,credit,IMPS,mule_src_2@okicici,,,TA_S_002,Unrelated inbound credit
+2026-11-11T01:09:00+05:30,63767.09,debit,UPI,mule_collector_88@okhdfcbank,UPITA_S_003,,TA_S_003,Rapid mule pass-through leg
+2026-11-11T01:12:00+05:30,37511.95,credit,IMPS,mule_src_4@okicici,,,TA_S_004,Unrelated inbound credit
+2026-11-11T01:15:00+05:30,50460.51,debit,UPI,mule_collector_88@okhdfcbank,UPITA_S_005,,TA_S_005,Rapid mule pass-through leg
+2026-11-11T01:18:00+05:30,36024.73,credit,IMPS,mule_src_6@okicici,,,TA_S_006,Unrelated inbound credit
+2026-11-11T01:21:00+05:30,67017.92,debit,UPI,mule_collector_88@okhdfcbank,UPITA_S_007,,TA_S_007,Rapid mule pass-through leg
+2026-11-11T01:24:00+05:30,54002.43,credit,IMPS,mule_src_8@okicici,,,TA_S_008,Unrelated inbound credit
+2026-11-11T01:27:00+05:30,56314.01,debit,UPI,mule_collector_88@okhdfcbank,UPITA_S_009,,TA_S_009,Rapid mule pass-through leg
+2026-11-11T01:30:00+05:30,61377.99,credit,IMPS,mule_src_10@okicici,,,TA_S_010,Unrelated inbound credit
+2026-11-11T01:33:00+05:30,59657.81,debit,UPI,mule_collector_88@okhdfcbank,UPITA_S_011,,TA_S_011,Rapid mule pass-through leg
+2026-11-11T01:36:00+05:30,43413.02,credit,IMPS,mule_src_12@okicici,,,TA_S_012,Unrelated inbound credit
+2026-11-11T01:39:00+05:30,59321.91,debit,UPI,mule_collector_88@okhdfcbank,UPITA_S_013,,TA_S_013,Rapid mule pass-through leg
+2026-11-11T01:42:00+05:30,35708.80,credit,IMPS,mule_src_14@okicici,,,TA_S_014,Unrelated inbound credit
+2026-11-11T01:45:00+05:30,54519.17,debit,UPI,mule_collector_88@okhdfcbank,UPITA_S_015,,TA_S_015,Rapid mule pass-through leg
+2026-11-11T01:48:00+05:30,59226.16,credit,IMPS,mule_src_16@okicici,,,TA_S_016,Unrelated inbound credit
+2026-11-11T01:51:00+05:30,37875.33,debit,UPI,mule_collector_88@okhdfcbank,UPITA_S_017,,TA_S_017,Rapid mule pass-through leg
+2026-11-11T01:54:00+05:30,52347.76,credit,IMPS,mule_src_18@okicici,,,TA_S_018,Unrelated inbound credit
+2026-11-11T01:57:00+05:30,53910.76,debit,UPI,mule_collector_88@okhdfcbank,UPITA_S_019,,TA_S_019,Rapid mule pass-through leg
+2026-11-11T02:00:00+05:30,66210.24,credit,IMPS,mule_src_20@okicici,,,TA_S_020,Unrelated inbound credit
+2026-11-11T02:03:00+05:30,55029.29,debit,UPI,mule_collector_88@okhdfcbank,UPITA_S_021,,TA_S_021,Rapid mule pass-through leg
+2026-11-11T02:06:00+05:30,57642.18,credit,IMPS,mule_src_22@okicici,,,TA_S_022,Unrelated inbound credit
+2026-11-11T02:09:00+05:30,48090.53,debit,UPI,mule_collector_88@okhdfcbank,UPITA_S_023,,TA_S_023,Rapid mule pass-through leg
+2026-11-11T02:12:00+05:30,61277.50,credit,IMPS,mule_src_24@okicici,,,TA_S_024,Unrelated inbound credit
+2026-11-11T02:15:00+05:30,42768.11,debit,UPI,mule_collector_88@okhdfcbank,UPITA_S_025,,TA_S_025,Rapid mule pass-through leg
+2026-11-11T02:18:00+05:30,60637.79,credit,IMPS,mule_src_26@okicici,,,TA_S_026,Unrelated inbound credit
+2026-11-11T02:21:00+05:30,48345.10,debit,UPI,mule_collector_88@okhdfcbank,UPITA_S_027,,TA_S_027,Rapid mule pass-through leg
+2026-11-11T02:24:00+05:30,44338.27,credit,IMPS,mule_src_28@okicici,,,TA_S_028,Unrelated inbound credit
+2026-11-11T02:27:00+05:30,55202.90,debit,UPI,mule_collector_88@okhdfcbank,UPITA_S_029,,TA_S_029,Rapid mule pass-through leg

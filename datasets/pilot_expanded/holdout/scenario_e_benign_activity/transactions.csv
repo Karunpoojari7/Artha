@@ -1,0 +1,66 @@
+date,amount,direction,channel,counterparty,upi_ref,merchant,transaction_id,description
+2026-11-01T09:00:00+05:30,75000.00,credit,NEFT,employer_payroll_corp,,,HE_B_000,Salary credit
+2026-11-01T14:00:00+05:30,24000.00,debit,NEFT,landlord_housing_01,,,HE_B_001,Monthly rent
+2026-11-01T19:00:00+05:30,15000.00,debit,NEFT,mutual_fund_sip,,,HE_B_002,SIP investment
+2026-11-02T00:00:00+05:30,399.53,debit,UPI,trusted_payee_3@okaxis,UPIHE_B_003,Trusted Payee 3,HE_B_003,Regular household spend
+2026-11-02T05:00:00+05:30,2630.29,debit,UPI,trusted_payee_4@okaxis,UPIHE_B_004,Trusted Payee 4,HE_B_004,Regular household spend
+2026-11-02T10:00:00+05:30,2039.59,debit,UPI,trusted_payee_5@okaxis,UPIHE_B_005,Trusted Payee 5,HE_B_005,Regular household spend
+2026-11-02T15:00:00+05:30,2218.29,debit,UPI,trusted_payee_6@okaxis,UPIHE_B_006,Trusted Payee 6,HE_B_006,Regular household spend
+2026-11-02T20:00:00+05:30,780.22,debit,UPI,trusted_payee_7@okaxis,UPIHE_B_007,Trusted Payee 7,HE_B_007,Regular household spend
+2026-11-03T01:00:00+05:30,1325.87,debit,UPI,trusted_payee_0@okaxis,UPIHE_B_008,Trusted Payee 0,HE_B_008,Regular household spend
+2026-11-03T06:00:00+05:30,240.22,debit,UPI,trusted_payee_1@okaxis,UPIHE_B_009,Trusted Payee 1,HE_B_009,Regular household spend
+2026-11-03T11:00:00+05:30,2143.60,debit,UPI,trusted_payee_2@okaxis,UPIHE_B_010,Trusted Payee 2,HE_B_010,Regular household spend
+2026-11-03T16:00:00+05:30,3066.54,debit,UPI,trusted_payee_3@okaxis,UPIHE_B_011,Trusted Payee 3,HE_B_011,Regular household spend
+2026-11-03T21:00:00+05:30,840.47,debit,UPI,trusted_payee_4@okaxis,UPIHE_B_012,Trusted Payee 4,HE_B_012,Regular household spend
+2026-11-04T02:00:00+05:30,418.73,debit,UPI,trusted_payee_5@okaxis,UPIHE_B_013,Trusted Payee 5,HE_B_013,Regular household spend
+2026-11-04T07:00:00+05:30,2525.17,debit,UPI,trusted_payee_6@okaxis,UPIHE_B_014,Trusted Payee 6,HE_B_014,Regular household spend
+2026-11-04T12:00:00+05:30,75000.00,credit,NEFT,employer_payroll_corp,,,HE_B_015,Salary credit
+2026-11-04T17:00:00+05:30,24000.00,debit,NEFT,landlord_housing_01,,,HE_B_016,Monthly rent
+2026-11-04T22:00:00+05:30,15000.00,debit,NEFT,mutual_fund_sip,,,HE_B_017,SIP investment
+2026-11-05T03:00:00+05:30,2978.73,debit,UPI,trusted_payee_2@okaxis,UPIHE_B_018,Trusted Payee 2,HE_B_018,Regular household spend
+2026-11-05T08:00:00+05:30,2711.03,debit,UPI,trusted_payee_3@okaxis,UPIHE_B_019,Trusted Payee 3,HE_B_019,Regular household spend
+2026-11-05T13:00:00+05:30,2180.16,debit,UPI,trusted_payee_4@okaxis,UPIHE_B_020,Trusted Payee 4,HE_B_020,Regular household spend
+2026-11-05T18:00:00+05:30,272.09,debit,UPI,trusted_payee_5@okaxis,UPIHE_B_021,Trusted Payee 5,HE_B_021,Regular household spend
+2026-11-05T23:00:00+05:30,410.77,debit,UPI,trusted_payee_6@okaxis,UPIHE_B_022,Trusted Payee 6,HE_B_022,Regular household spend
+2026-11-06T04:00:00+05:30,259.20,debit,UPI,trusted_payee_7@okaxis,UPIHE_B_023,Trusted Payee 7,HE_B_023,Regular household spend
+2026-11-06T09:00:00+05:30,228.99,debit,UPI,trusted_payee_0@okaxis,UPIHE_B_024,Trusted Payee 0,HE_B_024,Regular household spend
+2026-11-06T14:00:00+05:30,1100.80,debit,UPI,trusted_payee_1@okaxis,UPIHE_B_025,Trusted Payee 1,HE_B_025,Regular household spend
+2026-11-06T19:00:00+05:30,963.28,debit,UPI,trusted_payee_2@okaxis,UPIHE_B_026,Trusted Payee 2,HE_B_026,Regular household spend
+2026-11-07T00:00:00+05:30,3194.25,debit,UPI,trusted_payee_3@okaxis,UPIHE_B_027,Trusted Payee 3,HE_B_027,Regular household spend
+2026-11-07T05:00:00+05:30,2643.94,debit,UPI,trusted_payee_4@okaxis,UPIHE_B_028,Trusted Payee 4,HE_B_028,Regular household spend
+2026-11-07T10:00:00+05:30,1891.87,debit,UPI,trusted_payee_5@okaxis,UPIHE_B_029,Trusted Payee 5,HE_B_029,Regular household spend
+2026-11-07T15:00:00+05:30,75000.00,credit,NEFT,employer_payroll_corp,,,HE_B_030,Salary credit
+2026-11-07T20:00:00+05:30,24000.00,debit,NEFT,landlord_housing_01,,,HE_B_031,Monthly rent
+2026-11-08T01:00:00+05:30,15000.00,debit,NEFT,mutual_fund_sip,,,HE_B_032,SIP investment
+2026-11-08T06:00:00+05:30,2662.39,debit,UPI,trusted_payee_1@okaxis,UPIHE_B_033,Trusted Payee 1,HE_B_033,Regular household spend
+2026-11-08T11:00:00+05:30,2234.53,debit,UPI,trusted_payee_2@okaxis,UPIHE_B_034,Trusted Payee 2,HE_B_034,Regular household spend
+2026-11-08T16:00:00+05:30,2831.87,debit,UPI,trusted_payee_3@okaxis,UPIHE_B_035,Trusted Payee 3,HE_B_035,Regular household spend
+2026-11-08T21:00:00+05:30,1830.68,debit,UPI,trusted_payee_4@okaxis,UPIHE_B_036,Trusted Payee 4,HE_B_036,Regular household spend
+2026-11-09T02:00:00+05:30,1036.89,debit,UPI,trusted_payee_5@okaxis,UPIHE_B_037,Trusted Payee 5,HE_B_037,Regular household spend
+2026-11-09T07:00:00+05:30,3069.21,debit,UPI,trusted_payee_6@okaxis,UPIHE_B_038,Trusted Payee 6,HE_B_038,Regular household spend
+2026-11-09T12:00:00+05:30,1465.49,debit,UPI,trusted_payee_7@okaxis,UPIHE_B_039,Trusted Payee 7,HE_B_039,Regular household spend
+2026-11-09T17:00:00+05:30,1518.02,debit,UPI,trusted_payee_0@okaxis,UPIHE_B_040,Trusted Payee 0,HE_B_040,Regular household spend
+2026-11-09T22:00:00+05:30,2078.70,debit,UPI,trusted_payee_1@okaxis,UPIHE_B_041,Trusted Payee 1,HE_B_041,Regular household spend
+2026-11-10T03:00:00+05:30,1209.90,debit,UPI,trusted_payee_2@okaxis,UPIHE_B_042,Trusted Payee 2,HE_B_042,Regular household spend
+2026-11-10T08:00:00+05:30,2686.63,debit,UPI,trusted_payee_3@okaxis,UPIHE_B_043,Trusted Payee 3,HE_B_043,Regular household spend
+2026-11-10T13:00:00+05:30,3128.94,debit,UPI,trusted_payee_4@okaxis,UPIHE_B_044,Trusted Payee 4,HE_B_044,Regular household spend
+2026-11-10T18:00:00+05:30,75000.00,credit,NEFT,employer_payroll_corp,,,HE_B_045,Salary credit
+2026-11-10T23:00:00+05:30,24000.00,debit,NEFT,landlord_housing_01,,,HE_B_046,Monthly rent
+2026-11-11T04:00:00+05:30,15000.00,debit,NEFT,mutual_fund_sip,,,HE_B_047,SIP investment
+2026-11-11T09:00:00+05:30,2708.03,debit,UPI,trusted_payee_0@okaxis,UPIHE_B_048,Trusted Payee 0,HE_B_048,Regular household spend
+2026-11-11T14:00:00+05:30,1119.55,debit,UPI,trusted_payee_1@okaxis,UPIHE_B_049,Trusted Payee 1,HE_B_049,Regular household spend
+2026-11-11T19:00:00+05:30,1390.12,debit,UPI,trusted_payee_2@okaxis,UPIHE_B_050,Trusted Payee 2,HE_B_050,Regular household spend
+2026-11-12T00:00:00+05:30,2948.22,debit,UPI,trusted_payee_3@okaxis,UPIHE_B_051,Trusted Payee 3,HE_B_051,Regular household spend
+2026-11-12T05:00:00+05:30,1528.86,debit,UPI,trusted_payee_4@okaxis,UPIHE_B_052,Trusted Payee 4,HE_B_052,Regular household spend
+2026-11-12T10:00:00+05:30,1726.84,debit,UPI,trusted_payee_5@okaxis,UPIHE_B_053,Trusted Payee 5,HE_B_053,Regular household spend
+2026-11-12T15:00:00+05:30,1997.56,debit,UPI,trusted_payee_6@okaxis,UPIHE_B_054,Trusted Payee 6,HE_B_054,Regular household spend
+2026-11-12T20:00:00+05:30,2118.23,debit,UPI,trusted_payee_7@okaxis,UPIHE_B_055,Trusted Payee 7,HE_B_055,Regular household spend
+2026-11-13T01:00:00+05:30,1956.97,debit,UPI,trusted_payee_0@okaxis,UPIHE_B_056,Trusted Payee 0,HE_B_056,Regular household spend
+2026-11-13T06:00:00+05:30,1369.47,debit,UPI,trusted_payee_1@okaxis,UPIHE_B_057,Trusted Payee 1,HE_B_057,Regular household spend
+2026-11-13T11:00:00+05:30,1833.45,debit,UPI,trusted_payee_2@okaxis,UPIHE_B_058,Trusted Payee 2,HE_B_058,Regular household spend
+2026-11-13T16:00:00+05:30,2585.07,debit,UPI,trusted_payee_3@okaxis,UPIHE_B_059,Trusted Payee 3,HE_B_059,Regular household spend
+2026-11-13T21:00:00+05:30,75000.00,credit,NEFT,employer_payroll_corp,,,HE_B_060,Salary credit
+2026-11-14T02:00:00+05:30,24000.00,debit,NEFT,landlord_housing_01,,,HE_B_061,Monthly rent
+2026-11-14T07:00:00+05:30,15000.00,debit,NEFT,mutual_fund_sip,,,HE_B_062,SIP investment
+2026-11-14T12:00:00+05:30,1175.66,debit,UPI,trusted_payee_7@okaxis,UPIHE_B_063,Trusted Payee 7,HE_B_063,Regular household spend
+2026-11-14T17:00:00+05:30,3124.80,debit,UPI,trusted_payee_0@okaxis,UPIHE_B_064,Trusted Payee 0,HE_B_064,Regular household spend

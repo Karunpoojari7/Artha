@@ -1,0 +1,51 @@
+date,amount,direction,channel,counterparty,upi_ref,merchant,transaction_id,description
+2026-11-01T09:00:00+05:30,1792.46,debit,UPI,daily_vendor_0@okaxis,UPITC_B_000,Daily Vendor 0,TC_B_000,Daytime vendor payment
+2026-11-01T16:00:00+05:30,1459.01,debit,UPI,daily_vendor_1@okaxis,UPITC_B_001,Daily Vendor 1,TC_B_001,Daytime vendor payment
+2026-11-01T23:00:00+05:30,986.43,debit,UPI,daily_vendor_2@okaxis,UPITC_B_002,Daily Vendor 2,TC_B_002,Daytime vendor payment
+2026-11-02T06:00:00+05:30,816.47,debit,UPI,daily_vendor_3@okaxis,UPITC_B_003,Daily Vendor 3,TC_B_003,Daytime vendor payment
+2026-11-02T13:00:00+05:30,1765.08,debit,UPI,daily_vendor_4@okaxis,UPITC_B_004,Daily Vendor 4,TC_B_004,Daytime vendor payment
+2026-11-02T20:00:00+05:30,914.66,debit,UPI,daily_vendor_5@okaxis,UPITC_B_005,Daily Vendor 5,TC_B_005,Daytime vendor payment
+2026-11-03T03:00:00+05:30,1268.25,debit,UPI,daily_vendor_0@okaxis,UPITC_B_006,Daily Vendor 0,TC_B_006,Daytime vendor payment
+2026-11-03T10:00:00+05:30,1760.83,debit,UPI,daily_vendor_1@okaxis,UPITC_B_007,Daily Vendor 1,TC_B_007,Daytime vendor payment
+2026-11-03T17:00:00+05:30,887.88,debit,UPI,daily_vendor_2@okaxis,UPITC_B_008,Daily Vendor 2,TC_B_008,Daytime vendor payment
+2026-11-04T00:00:00+05:30,1130.98,debit,UPI,daily_vendor_3@okaxis,UPITC_B_009,Daily Vendor 3,TC_B_009,Daytime vendor payment
+2026-11-04T07:00:00+05:30,1223.36,debit,UPI,daily_vendor_4@okaxis,UPITC_B_010,Daily Vendor 4,TC_B_010,Daytime vendor payment
+2026-11-04T14:00:00+05:30,1402.18,debit,UPI,daily_vendor_5@okaxis,UPITC_B_011,Daily Vendor 5,TC_B_011,Daytime vendor payment
+2026-11-04T21:00:00+05:30,640.51,debit,UPI,daily_vendor_0@okaxis,UPITC_B_012,Daily Vendor 0,TC_B_012,Daytime vendor payment
+2026-11-05T04:00:00+05:30,561.25,debit,UPI,daily_vendor_1@okaxis,UPITC_B_013,Daily Vendor 1,TC_B_013,Daytime vendor payment
+2026-11-05T11:00:00+05:30,1740.34,debit,UPI,daily_vendor_2@okaxis,UPITC_B_014,Daily Vendor 2,TC_B_014,Daytime vendor payment
+2026-11-05T18:00:00+05:30,595.85,debit,UPI,daily_vendor_3@okaxis,UPITC_B_015,Daily Vendor 3,TC_B_015,Daytime vendor payment
+2026-11-06T01:00:00+05:30,1207.24,debit,UPI,daily_vendor_4@okaxis,UPITC_B_016,Daily Vendor 4,TC_B_016,Daytime vendor payment
+2026-11-06T08:00:00+05:30,798.79,debit,UPI,daily_vendor_5@okaxis,UPITC_B_017,Daily Vendor 5,TC_B_017,Daytime vendor payment
+2026-11-06T15:00:00+05:30,991.88,debit,UPI,daily_vendor_0@okaxis,UPITC_B_018,Daily Vendor 0,TC_B_018,Daytime vendor payment
+2026-11-06T22:00:00+05:30,862.89,debit,UPI,daily_vendor_1@okaxis,UPITC_B_019,Daily Vendor 1,TC_B_019,Daytime vendor payment
+2026-11-07T05:00:00+05:30,1249.70,debit,UPI,daily_vendor_2@okaxis,UPITC_B_020,Daily Vendor 2,TC_B_020,Daytime vendor payment
+2026-11-07T12:00:00+05:30,830.20,debit,UPI,daily_vendor_3@okaxis,UPITC_B_021,Daily Vendor 3,TC_B_021,Daytime vendor payment
+2026-11-07T19:00:00+05:30,539.98,debit,UPI,daily_vendor_4@okaxis,UPITC_B_022,Daily Vendor 4,TC_B_022,Daytime vendor payment
+2026-11-08T02:00:00+05:30,1748.02,debit,UPI,daily_vendor_5@okaxis,UPITC_B_023,Daily Vendor 5,TC_B_023,Daytime vendor payment
+2026-11-08T09:00:00+05:30,507.52,debit,UPI,daily_vendor_0@okaxis,UPITC_B_024,Daily Vendor 0,TC_B_024,Daytime vendor payment
+2026-11-15T03:00:00+05:30,24487.80,debit,UPI,ato_drain_target@okhdfcbank,UPITC_S_000,,TC_S_000,Post-ATO rapid drain
+2026-11-15T03:02:00+05:30,29940.22,debit,UPI,ato_drain_target@okhdfcbank,UPITC_S_001,,TC_S_001,Post-ATO rapid drain
+2026-11-15T03:04:00+05:30,33018.94,debit,UPI,ato_drain_target@okhdfcbank,UPITC_S_002,,TC_S_002,Post-ATO rapid drain
+2026-11-15T03:06:00+05:30,25454.10,debit,UPI,ato_drain_target@okhdfcbank,UPITC_S_003,,TC_S_003,Post-ATO rapid drain
+2026-11-15T03:08:00+05:30,27302.85,debit,UPI,ato_drain_target@okhdfcbank,UPITC_S_004,,TC_S_004,Post-ATO rapid drain
+2026-11-15T03:10:00+05:30,29470.18,debit,UPI,ato_drain_target@okhdfcbank,UPITC_S_005,,TC_S_005,Post-ATO rapid drain
+2026-11-15T03:12:00+05:30,24312.95,debit,UPI,ato_drain_target@okhdfcbank,UPITC_S_006,,TC_S_006,Post-ATO rapid drain
+2026-11-15T03:14:00+05:30,36144.19,debit,UPI,ato_drain_target@okhdfcbank,UPITC_S_007,,TC_S_007,Post-ATO rapid drain
+2026-11-15T03:16:00+05:30,43611.82,debit,UPI,ato_drain_target@okhdfcbank,UPITC_S_008,,TC_S_008,Post-ATO rapid drain
+2026-11-15T03:18:00+05:30,28290.75,debit,UPI,ato_drain_target@okhdfcbank,UPITC_S_009,,TC_S_009,Post-ATO rapid drain
+2026-11-15T03:20:00+05:30,32169.41,debit,UPI,ato_drain_target@okhdfcbank,UPITC_S_010,,TC_S_010,Post-ATO rapid drain
+2026-11-15T03:22:00+05:30,47873.59,debit,UPI,ato_drain_target@okhdfcbank,UPITC_S_011,,TC_S_011,Post-ATO rapid drain
+2026-11-15T03:24:00+05:30,27192.35,debit,UPI,ato_drain_target@okhdfcbank,UPITC_S_012,,TC_S_012,Post-ATO rapid drain
+2026-11-15T03:26:00+05:30,40268.57,debit,UPI,ato_drain_target@okhdfcbank,UPITC_S_013,,TC_S_013,Post-ATO rapid drain
+2026-11-15T03:28:00+05:30,38591.24,debit,UPI,ato_drain_target@okhdfcbank,UPITC_S_014,,TC_S_014,Post-ATO rapid drain
+2026-11-15T03:30:00+05:30,28464.94,debit,UPI,ato_drain_target@okhdfcbank,UPITC_S_015,,TC_S_015,Post-ATO rapid drain
+2026-11-15T03:32:00+05:30,45195.69,debit,UPI,ato_drain_target@okhdfcbank,UPITC_S_016,,TC_S_016,Post-ATO rapid drain
+2026-11-15T03:34:00+05:30,27442.37,debit,UPI,ato_drain_target@okhdfcbank,UPITC_S_017,,TC_S_017,Post-ATO rapid drain
+2026-11-15T03:36:00+05:30,46731.44,debit,UPI,ato_drain_target@okhdfcbank,UPITC_S_018,,TC_S_018,Post-ATO rapid drain
+2026-11-15T03:38:00+05:30,22933.98,debit,UPI,ato_drain_target@okhdfcbank,UPITC_S_019,,TC_S_019,Post-ATO rapid drain
+2026-11-15T03:40:00+05:30,40168.70,debit,UPI,ato_drain_target@okhdfcbank,UPITC_S_020,,TC_S_020,Post-ATO rapid drain
+2026-11-15T03:42:00+05:30,42550.32,debit,UPI,ato_drain_target@okhdfcbank,UPITC_S_021,,TC_S_021,Post-ATO rapid drain
+2026-11-15T03:44:00+05:30,22658.80,debit,UPI,ato_drain_target@okhdfcbank,UPITC_S_022,,TC_S_022,Post-ATO rapid drain
+2026-11-15T03:46:00+05:30,30853.51,debit,UPI,ato_drain_target@okhdfcbank,UPITC_S_023,,TC_S_023,Post-ATO rapid drain
+2026-11-15T03:48:00+05:30,41645.65,debit,UPI,ato_drain_target@okhdfcbank,UPITC_S_024,,TC_S_024,Post-ATO rapid drain

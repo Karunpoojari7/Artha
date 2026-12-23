@@ -1,0 +1,56 @@
+date,amount,direction,channel,counterparty,upi_ref,merchant,transaction_id,description
+2026-11-01T09:00:00+05:30,936.48,debit,POS,metro_store_0@ybl,,Metro Store 0,HB_B_000,Regular POS spend
+2026-11-01T17:00:00+05:30,987.13,debit,POS,metro_store_1@ybl,,Metro Store 1,HB_B_001,Regular POS spend
+2026-11-02T01:00:00+05:30,2342.92,debit,POS,metro_store_2@ybl,,Metro Store 2,HB_B_002,Regular POS spend
+2026-11-02T09:00:00+05:30,1934.62,debit,POS,metro_store_3@ybl,,Metro Store 3,HB_B_003,Regular POS spend
+2026-11-02T17:00:00+05:30,2981.66,debit,POS,metro_store_0@ybl,,Metro Store 0,HB_B_004,Regular POS spend
+2026-11-03T01:00:00+05:30,2786.73,debit,POS,metro_store_1@ybl,,Metro Store 1,HB_B_005,Regular POS spend
+2026-11-03T09:00:00+05:30,2282.25,debit,POS,metro_store_2@ybl,,Metro Store 2,HB_B_006,Regular POS spend
+2026-11-03T17:00:00+05:30,3269.53,debit,POS,metro_store_3@ybl,,Metro Store 3,HB_B_007,Regular POS spend
+2026-11-04T01:00:00+05:30,2246.98,debit,POS,metro_store_0@ybl,,Metro Store 0,HB_B_008,Regular POS spend
+2026-11-04T09:00:00+05:30,886.86,debit,POS,metro_store_1@ybl,,Metro Store 1,HB_B_009,Regular POS spend
+2026-11-04T17:00:00+05:30,822.83,debit,POS,metro_store_2@ybl,,Metro Store 2,HB_B_010,Regular POS spend
+2026-11-05T01:00:00+05:30,3168.48,debit,POS,metro_store_3@ybl,,Metro Store 3,HB_B_011,Regular POS spend
+2026-11-05T09:00:00+05:30,1352.14,debit,POS,metro_store_0@ybl,,Metro Store 0,HB_B_012,Regular POS spend
+2026-11-05T17:00:00+05:30,3301.78,debit,POS,metro_store_1@ybl,,Metro Store 1,HB_B_013,Regular POS spend
+2026-11-06T01:00:00+05:30,2226.90,debit,POS,metro_store_2@ybl,,Metro Store 2,HB_B_014,Regular POS spend
+2026-11-06T09:00:00+05:30,2325.60,debit,POS,metro_store_3@ybl,,Metro Store 3,HB_B_015,Regular POS spend
+2026-11-06T17:00:00+05:30,3192.59,debit,POS,metro_store_0@ybl,,Metro Store 0,HB_B_016,Regular POS spend
+2026-11-07T01:00:00+05:30,1343.24,debit,POS,metro_store_1@ybl,,Metro Store 1,HB_B_017,Regular POS spend
+2026-11-07T09:00:00+05:30,1085.44,debit,POS,metro_store_2@ybl,,Metro Store 2,HB_B_018,Regular POS spend
+2026-11-07T17:00:00+05:30,2743.09,debit,POS,metro_store_3@ybl,,Metro Store 3,HB_B_019,Regular POS spend
+2026-11-13T02:00:00+05:30,94258.43,credit,UPI,layer_hop_0@okaxis,UPIHB_S_000,,HB_S_000,Layered multi-hop transfer
+2026-11-13T02:04:00+05:30,94476.71,debit,UPI,layer_hop_1@okaxis,UPIHB_S_001,,HB_S_001,Layered multi-hop transfer
+2026-11-13T02:08:00+05:30,90517.42,debit,UPI,layer_hop_2@okaxis,UPIHB_S_002,,HB_S_002,Layered multi-hop transfer
+2026-11-13T02:12:00+05:30,45330.70,debit,UPI,layer_hop_0@okaxis,UPIHB_S_003,,HB_S_003,Layered multi-hop transfer
+2026-11-13T02:16:00+05:30,79684.41,debit,UPI,layer_hop_1@okaxis,UPIHB_S_004,,HB_S_004,Layered multi-hop transfer
+2026-11-13T02:20:00+05:30,42537.80,credit,UPI,layer_hop_0@okaxis,UPIHB_S_005,,HB_S_005,Layered multi-hop transfer
+2026-11-13T02:24:00+05:30,48881.30,debit,UPI,layer_hop_0@okaxis,UPIHB_S_006,,HB_S_006,Layered multi-hop transfer
+2026-11-13T02:28:00+05:30,89832.41,debit,UPI,layer_hop_1@okaxis,UPIHB_S_007,,HB_S_007,Layered multi-hop transfer
+2026-11-13T02:32:00+05:30,46999.84,debit,UPI,layer_hop_2@okaxis,UPIHB_S_008,,HB_S_008,Layered multi-hop transfer
+2026-11-13T02:36:00+05:30,46730.57,debit,UPI,layer_hop_0@okaxis,UPIHB_S_009,,HB_S_009,Layered multi-hop transfer
+2026-11-13T02:40:00+05:30,66905.65,credit,UPI,layer_hop_0@okaxis,UPIHB_S_010,,HB_S_010,Layered multi-hop transfer
+2026-11-13T02:44:00+05:30,44765.40,debit,UPI,layer_hop_2@okaxis,UPIHB_S_011,,HB_S_011,Layered multi-hop transfer
+2026-11-13T02:48:00+05:30,69331.16,debit,UPI,layer_hop_0@okaxis,UPIHB_S_012,,HB_S_012,Layered multi-hop transfer
+2026-11-13T02:52:00+05:30,69270.41,debit,UPI,layer_hop_1@okaxis,UPIHB_S_013,,HB_S_013,Layered multi-hop transfer
+2026-11-13T02:56:00+05:30,48699.11,debit,UPI,layer_hop_2@okaxis,UPIHB_S_014,,HB_S_014,Layered multi-hop transfer
+2026-11-13T03:00:00+05:30,78163.56,credit,UPI,layer_hop_0@okaxis,UPIHB_S_015,,HB_S_015,Layered multi-hop transfer
+2026-11-13T03:04:00+05:30,77772.25,debit,UPI,layer_hop_1@okaxis,UPIHB_S_016,,HB_S_016,Layered multi-hop transfer
+2026-11-13T03:08:00+05:30,59058.78,debit,UPI,layer_hop_2@okaxis,UPIHB_S_017,,HB_S_017,Layered multi-hop transfer
+2026-11-13T03:12:00+05:30,72132.66,debit,UPI,layer_hop_0@okaxis,UPIHB_S_018,,HB_S_018,Layered multi-hop transfer
+2026-11-13T03:16:00+05:30,92693.24,debit,UPI,layer_hop_1@okaxis,UPIHB_S_019,,HB_S_019,Layered multi-hop transfer
+2026-11-13T03:20:00+05:30,93226.15,credit,UPI,layer_hop_0@okaxis,UPIHB_S_020,,HB_S_020,Layered multi-hop transfer
+2026-11-13T03:24:00+05:30,78319.07,debit,UPI,layer_hop_0@okaxis,UPIHB_S_021,,HB_S_021,Layered multi-hop transfer
+2026-11-13T03:28:00+05:30,74665.99,debit,UPI,layer_hop_1@okaxis,UPIHB_S_022,,HB_S_022,Layered multi-hop transfer
+2026-11-13T03:32:00+05:30,59960.13,debit,UPI,layer_hop_2@okaxis,UPIHB_S_023,,HB_S_023,Layered multi-hop transfer
+2026-11-13T03:36:00+05:30,79739.07,debit,UPI,layer_hop_0@okaxis,UPIHB_S_024,,HB_S_024,Layered multi-hop transfer
+2026-11-13T03:40:00+05:30,93294.68,credit,UPI,layer_hop_0@okaxis,UPIHB_S_025,,HB_S_025,Layered multi-hop transfer
+2026-11-13T03:44:00+05:30,82416.20,debit,UPI,layer_hop_2@okaxis,UPIHB_S_026,,HB_S_026,Layered multi-hop transfer
+2026-11-13T03:48:00+05:30,72061.19,debit,UPI,layer_hop_0@okaxis,UPIHB_S_027,,HB_S_027,Layered multi-hop transfer
+2026-11-13T03:52:00+05:30,54144.49,debit,UPI,layer_hop_1@okaxis,UPIHB_S_028,,HB_S_028,Layered multi-hop transfer
+2026-11-13T03:56:00+05:30,88869.49,debit,UPI,layer_hop_2@okaxis,UPIHB_S_029,,HB_S_029,Layered multi-hop transfer
+2026-11-13T04:00:00+05:30,43059.35,credit,UPI,layer_hop_0@okaxis,UPIHB_S_030,,HB_S_030,Layered multi-hop transfer
+2026-11-13T04:04:00+05:30,42191.75,debit,UPI,layer_hop_1@okaxis,UPIHB_S_031,,HB_S_031,Layered multi-hop transfer
+2026-11-13T04:08:00+05:30,44099.06,debit,UPI,layer_hop_2@okaxis,UPIHB_S_032,,HB_S_032,Layered multi-hop transfer
+2026-11-13T04:12:00+05:30,48995.04,debit,UPI,layer_hop_0@okaxis,UPIHB_S_033,,HB_S_033,Layered multi-hop transfer
+2026-11-13T04:16:00+05:30,64087.77,debit,UPI,layer_hop_1@okaxis,UPIHB_S_034,,HB_S_034,Layered multi-hop transfer

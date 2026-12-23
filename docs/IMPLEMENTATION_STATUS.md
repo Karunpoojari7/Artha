@@ -1,7 +1,7 @@
 # ARTHA Platform — Implementation Status
 
 **Last Updated:** 2026-12-23  
-**Current Phase:** Milestone 13 — Institutional Pilot Simulation & Financial Crime Validation
+**Current Phase:** Milestone 13.1 — Detection Evaluation Hardening & Infrastructure Verification
 
 | Component / Module | Status | Notes |
 |---|---|---|

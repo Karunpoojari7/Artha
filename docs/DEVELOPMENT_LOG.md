@@ -134,3 +134,9 @@
 - **Synthetic Pilot Datasets (`datasets/pilot/`):** Created 5 deterministic Indian financial-crime scenarios (45 total transactions across Mule Activity, Layered Money Trail, Account Takeover, Merchant Anomalies, and Benign Activity) with ground-truth labels.
 - **SENTINEL & TRACE Validation (`tests/test_pilot_simulation.py`):** Evaluated SENTINEL against all 45 synthetic transactions (`TP=16, FP=0, TN=22, FN=7, Precision=1.00, Recall=0.70, F1=0.82`) with 0 false positives on benign activity, verified TRACE forward/backward paths and source provenance, and validated negative/security paths.
 - **Readiness Classification:** Internal Synthetic Demonstration **APPROVED**; Controlled Institutional Pilot **CONDITIONAL** (pending PostgreSQL 16 + Android SDK verification); Production **NOT APPROVED**.
+
+## 2026-12-23 — Milestone 13.1: Detection Evaluation Hardening & Infrastructure Verification
+
+- **Expanded Synthetic Datasets (`datasets/pilot_expanded/`):** Generated 550 deterministic synthetic transactions (`275` tuning + `275` holdout, `seed=20261223`) across Scenarios A–E with isolated `ground_truth.json` labels.
+- **Threshold Sensitivity & FN Analysis (`tests/test_sentinel_hardening_eval.py`):** Evaluated thresholds `25/30/35/45/55` on tuning and verified `threshold=35` on independent holdout (`TP=118, FP=0, TN=155, FN=2, P=1.000, R=0.983, F1=0.992`). Documented the 2 onset FNs (`HA_S_000`, `HB_S_000`) caused by causal non-leaking sliding windows.
+- **Deployment Classification & Host Blockers:** Classified requirements across Models A–D (`ARTHA_DEPLOYMENT_MODEL_REQUIREMENTS.md`); re-confirmed PostgreSQL 16 (Docker elevation) and Android SDK (not installed) remain blocked on host.
