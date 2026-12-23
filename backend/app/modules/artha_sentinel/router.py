@@ -23,6 +23,7 @@ from app.modules.artha_sentinel.schemas import (
 )
 from app.modules.artha_sentinel.service import (
     ENGINE_VERSION,
+    activate_model_version,
     assess_transaction,
     get_active_ml_model,
     get_assessment_for_user,
@@ -139,4 +140,17 @@ def train_baseline_model(
     db: Session = Depends(get_db),
 ) -> MLModelVersionResponse:
     record = train_and_register_baseline_model(db, actor=current_user, payload=payload)
+    return MLModelVersionResponse.model_validate(record)
+
+
+@risk_router.post(
+    "/models/{model_version}/activate",
+    response_model=MLModelVersionResponse,
+)
+def activate_baseline_model(
+    model_version: str,
+    current_user: User = Depends(require_roles("analyst", "admin")),
+    db: Session = Depends(get_db),
+) -> MLModelVersionResponse:
+    record = activate_model_version(db, actor=current_user, model_version=model_version)
     return MLModelVersionResponse.model_validate(record)

@@ -12,3 +12,7 @@
 | `FM-001` | `1.0` | `fund_movement` | Debit `>= 70%` of inflow received within prior 30 minutes | `high` |
 | `FM-002` | `1.0` | `fund_movement` | `tx_count_24h >= 3` and 24h outflow `>= 90%` of 24h inflow | `medium` |
 | `TIME-001` | `1.0` | `behavioral_time` | `00:00–04:59 IST` and `amount_minor >= 500,000` paise (₹5,000) | `low` |
+
+## Limitations & False-Positive Considerations
+- Thresholds are configurable via `thresholds_override` without modifying rule logic, but static rupee thresholds (`VAL-001`, `CP-001`, `TIME-001`) may flag legitimate high-value or late-night activity for affluent or shift-working users.
+- Correlated rules within the same category (`VEL-001` + `VEL-002`, `FM-001` + `FM-002`) are dampened (`max + 0.5 * sum(rest)`) during score aggregation so they do not inflate scores at 100% independent weight.

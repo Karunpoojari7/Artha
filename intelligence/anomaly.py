@@ -108,8 +108,10 @@ def train_baseline_isolation_forest(
         ).to_model_array()
     )
     arr = np.asarray(training_vectors, dtype=np.float64)
-    if arr.ndim != 2 or arr.shape[1] != expected_dim:
-        raise ValueError(f"Expected feature matrix of shape (N, {expected_dim}), got {arr.shape}.")
+    if arr.ndim != 2 or arr.shape[1] != expected_dim or not np.isfinite(arr).all():
+        raise ValueError(
+            f"Expected finite feature matrix of shape (N, {expected_dim}), got {arr.shape}."
+        )
 
     scaler = StandardScaler()
     scaled = scaler.fit_transform(arr)
@@ -166,6 +168,8 @@ def score_with_isolation_forest(
     model: IsolationForest = payload["model"]
 
     vec = np.asarray([features.to_model_array()], dtype=np.float64)
+    if not np.isfinite(vec).all():
+        raise ValueError("Feature vector contains non-finite values.")
     scaled = scaler.transform(vec)
     # decision_function > 0 for inliers, < 0 for outliers (typically around [-0.5, 0.5]).
     raw_decision = float(model.decision_function(scaled)[0])

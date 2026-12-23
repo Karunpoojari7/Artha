@@ -141,11 +141,29 @@ RULE_CATALOG: list[RuleDefinition] = [
 def evaluate_deterministic_rules(
     target: TxnRecord,
     features: FeatureVector,
+    thresholds_override: dict[str, dict[str, object]] | None = None,
 ) -> list[RuleFinding]:
-    """Evaluate all active deterministic rules against the target transaction and features."""
+    """Evaluate all active deterministic rules with configurable thresholds."""
     findings: list[RuleFinding] = []
+    cfg: dict[str, dict[str, object]] = {r.rule_id: dict(r.thresholds) for r in RULE_CATALOG}
+    if thresholds_override:
+        for rule_id, overrides in thresholds_override.items():
+            if rule_id in cfg:
+                cfg[rule_id].update(overrides)
 
-    if features.tx_count_15m >= 3:
+    vel1_min = int(cfg["VEL-001"]["min_tx_count_15m"])
+    vel2_min = int(cfg["VEL-002"]["min_tx_count_1h"])
+    val1_min = int(cfg["VAL-001"]["min_amount_minor"])
+    val2_ratio = Decimal(str(cfg["VAL-002"]["min_ratio"]))
+    cp1_min = int(cfg["CP-001"]["min_amount_minor"])
+    cp2_min = int(cfg["CP-002"]["min_repeat_24h"])
+    cp3_share = Decimal(str(cfg["CP-003"]["min_share_7d"]))
+    cp3_distinct = int(cfg["CP-003"]["min_distinct_7d"])
+    fm2_ratio = Decimal(str(cfg["FM-002"]["min_drain_ratio"]))
+    fm2_min_tx = int(cfg["FM-002"]["min_tx_24h"])
+    time1_min = int(cfg["TIME-001"]["min_amount_minor"])
+
+    if features.tx_count_15m >= vel1_min:
         refs = [(target.id, "target_transaction")] + [
             (pid, "velocity_peer") for pid in features.peer_ids_15m
         ]
@@ -158,12 +176,12 @@ def evaluate_deterministic_rules(
                 score_contribution=Decimal("22.00"),
                 title="Rapid transaction burst within 15 minutes",
                 rationale=f"{features.tx_count_15m} transactions occurred within a 15-minute window.",
-                details={"tx_count_15m": features.tx_count_15m},
+                details={"tx_count_15m": features.tx_count_15m, "threshold": vel1_min},
                 evidence_refs=refs,
             )
         )
 
-    if features.tx_count_1h >= 5:
+    if features.tx_count_1h >= vel2_min:
         refs = [(target.id, "target_transaction")] + [
             (pid, "velocity_peer") for pid in features.peer_ids_1h
         ]
@@ -176,12 +194,12 @@ def evaluate_deterministic_rules(
                 score_contribution=Decimal("12.00"),
                 title="Elevated hourly transaction frequency",
                 rationale=f"{features.tx_count_1h} transactions occurred within the past hour.",
-                details={"tx_count_1h": features.tx_count_1h},
+                details={"tx_count_1h": features.tx_count_1h, "threshold": vel2_min},
                 evidence_refs=refs,
             )
         )
 
-    if target.direction == "debit" and target.amount_minor >= 5_000_000:
+    if target.direction == "debit" and target.amount_minor >= val1_min:
         findings.append(
             RuleFinding(
                 rule_id="VAL-001",
@@ -190,13 +208,13 @@ def evaluate_deterministic_rules(
                 severity="medium",
                 score_contribution=Decimal("15.00"),
                 title="High-value debit transfer",
-                rationale="Debit amount meets or exceeds ₹50,000 (5,000,000 paise).",
-                details={"amount_minor": target.amount_minor},
+                rationale=f"Debit amount meets or exceeds {val1_min} paise.",
+                details={"amount_minor": target.amount_minor, "threshold": val1_min},
                 evidence_refs=[(target.id, "target_transaction")],
             )
         )
 
-    if features.has_sufficient_history and features.amount_to_median_ratio >= Decimal("3.0"):
+    if features.has_sufficient_history and features.amount_to_median_ratio >= val2_ratio:
         findings.append(
             RuleFinding(
                 rule_id="VAL-002",
@@ -212,12 +230,13 @@ def evaluate_deterministic_rules(
                 details={
                     "amount_to_median_ratio": str(features.amount_to_median_ratio),
                     "median_amount_minor": features.median_amount_minor,
+                    "threshold": str(val2_ratio),
                 },
                 evidence_refs=[(target.id, "target_transaction")],
             )
         )
 
-    if features.new_counterparty_flag and target.direction == "debit" and target.amount_minor >= 1_000_000:
+    if features.new_counterparty_flag and target.direction == "debit" and target.amount_minor >= cp1_min:
         findings.append(
             RuleFinding(
                 rule_id="CP-001",
@@ -232,7 +251,7 @@ def evaluate_deterministic_rules(
             )
         )
 
-    if features.new_counterparty_24h_count >= 2:
+    if features.new_counterparty_24h_count >= cp2_min:
         refs = [(target.id, "target_transaction")] + [
             (pid, "counterparty_repeat_peer") for pid in features.same_counterparty_24h_ids
         ]
@@ -248,15 +267,15 @@ def evaluate_deterministic_rules(
                     f"{features.new_counterparty_24h_count} transfers within 24h to a newly "
                     "introduced counterparty."
                 ),
-                details={"repeat_count_24h": features.new_counterparty_24h_count},
+                details={"repeat_count_24h": features.new_counterparty_24h_count, "threshold": cp2_min},
                 evidence_refs=refs,
             )
         )
 
     if (
         features.has_sufficient_history
-        and features.distinct_counterparties_7d >= 2
-        and features.top_counterparty_share_7d >= Decimal("0.70")
+        and features.distinct_counterparties_7d >= cp3_distinct
+        and features.top_counterparty_share_7d >= cp3_share
     ):
         findings.append(
             RuleFinding(
@@ -294,10 +313,10 @@ def evaluate_deterministic_rules(
         )
 
     if (
-        features.tx_count_24h >= 3
+        features.tx_count_24h >= fm2_min_tx
         and features.total_inflow_24h_minor > 0
         and Decimal(features.total_outflow_24h_minor)
-        >= Decimal(features.total_inflow_24h_minor) * Decimal("0.90")
+        >= Decimal(features.total_inflow_24h_minor) * fm2_ratio
     ):
         findings.append(
             RuleFinding(
@@ -316,7 +335,7 @@ def evaluate_deterministic_rules(
             )
         )
 
-    if features.unusual_hour_flag and target.amount_minor >= 500_000:
+    if features.unusual_hour_flag and target.amount_minor >= time1_min:
         findings.append(
             RuleFinding(
                 rule_id="TIME-001",
@@ -326,7 +345,7 @@ def evaluate_deterministic_rules(
                 score_contribution=Decimal("10.00"),
                 title="Significant transaction during late-night IST hours",
                 rationale=f"Transaction occurred at {features.hour_of_day_ist:02d}:xx IST.",
-                details={"hour_of_day_ist": features.hour_of_day_ist},
+                details={"hour_of_day_ist": features.hour_of_day_ist, "threshold": time1_min},
                 evidence_refs=[(target.id, "target_transaction")],
             )
         )

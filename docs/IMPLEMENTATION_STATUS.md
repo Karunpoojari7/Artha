@@ -11,7 +11,7 @@
 | Health & Readiness Endpoints (`/v1/health`, `/v1/health/ready`) | Tested | Liveness + DB readiness without credential leakage |
 | ARTHA GUARD (Auth, RBAC, Ownership, Audit) | Tested | Argon2id, JWT access + rotating refresh tokens with reuse detection, RBAC, BOLA/IDOR guards, `audit_events` |
 | ARTHA CONNECT (Synthetic Data, CSV Import, Consent) | Tested | Security & data-integrity reviewed (`MILESTONE_2_SECURITY_REVIEW.md`); live PostgreSQL verification pending Docker |
-| ARTHA SENTINEL (Rules, Features, Anomaly Engine) | Tested | `feat-0.1.0` leakage-free features, 10 versioned rules (`rules-0.1.0`), Isolation Forest baseline (`iforest-0.1.0`), `/v1/risk/*` |
+| ARTHA SENTINEL (Rules, Features, Anomaly Engine) | Tested | Security & ML validated (`MILESTONE_3_SECURITY_AND_MODEL_REVIEW.md`); live PostgreSQL verification pending Docker |
 | ARTHA ALERT & ARTHA INTEL | Planned | Next milestone (Milestone 4) |
 | ARTHA SENTINEL (Rules, Features, Anomaly Engine) | Planned | Milestone 3 |
 | ARTHA ALERT & ARTHA INTEL | Planned | Milestone 4 |

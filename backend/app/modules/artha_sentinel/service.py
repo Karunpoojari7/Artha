@@ -151,6 +151,55 @@ def train_and_register_baseline_model(
     return record
 
 
+def _aggregate_rule_score(findings: list) -> Decimal:
+    """Aggregate rule contributions with per-category correlation dampening (capped at 100.00)."""
+    by_category: dict[str, list[Decimal]] = {}
+    for f in findings:
+        by_category.setdefault(f.category, []).append(f.score_contribution)
+
+    total = Decimal("0.00")
+    for contribs in by_category.values():
+        ordered = sorted(contribs, reverse=True)
+        total += ordered[0] + sum((c * Decimal("0.50") for c in ordered[1:]), Decimal("0.00"))
+    return min(Decimal("100.00"), total.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
+
+
+def activate_model_version(
+    db: Session,
+    *,
+    actor: User,
+    model_version: str,
+) -> MLModelVersion:
+    """Explicitly activate (or roll back to) a registered ML model version."""
+    target = db.scalar(
+        select(MLModelVersion).where(MLModelVersion.model_version == model_version)
+    )
+    if target is None:
+        raise ArthaError(
+            code="MODEL_VERSION_NOT_FOUND",
+            message=f"Model version '{model_version}' was not found.",
+            status_code=status.HTTP_404_NOT_FOUND,
+        )
+
+    db.execute(
+        update(MLModelVersion)
+        .where(MLModelVersion.status == "active")
+        .values(status="superseded")
+    )
+    target.status = "active"
+    record_audit_event(
+        db,
+        actor_id=actor.id,
+        action="sentinel.model_activated",
+        resource_type="ml_model_version",
+        resource_id=target.model_version,
+        metadata={"sha256": target.artifact_sha256},
+    )
+    db.commit()
+    db.refresh(target)
+    return target
+
+
 def _risk_level_from_score(score: Decimal) -> str:
     if score >= Decimal("70.00"):
         return "high"
@@ -240,15 +289,14 @@ def assess_transaction(
     features = compute_transaction_features(target_rec, history_recs)
     findings = evaluate_deterministic_rules(target_rec, features)
 
-    rule_score = min(
-        Decimal("100.00"),
-        sum((f.score_contribution for f in findings), Decimal("0.00")),
-    )
+    rule_score = _aggregate_rule_score(findings)
 
     limitations = list(features.data_quality_notes)
     limitations.append(
         "Risk score is an uncalibrated heuristic index (0-100), not a fraud probability."
     )
+    if conn.status != "active":
+        limitations.append(f"Source connection status is '{conn.status}'.")
     if conn.freshness_status != "current":
         limitations.append(f"Source connection freshness is '{conn.freshness_status}'.")
 
@@ -258,8 +306,11 @@ def assess_transaction(
     detection_method = "deterministic_rules"
 
     if active_model is not None and active_model.artifact_path:
-        artifact_path = Path(active_model.artifact_path)
-        if artifact_path.is_file():
+        artifact_path = Path(active_model.artifact_path).resolve()
+        trusted_root = _ARTIFACTS_DIR.resolve()
+        if not artifact_path.is_relative_to(trusted_root):
+            limitations.append("Registered ML artifact path is outside trusted storage; skipped.")
+        elif artifact_path.is_file():
             try:
                 ml_score, model_version_used = score_with_isolation_forest(
                     artifact_path.read_bytes(),
