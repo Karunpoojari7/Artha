@@ -40,7 +40,7 @@ def _conn_and_consent(
             "provider_id": provider_id,
             "connection_id": conn["id"] if link_connection else None,
             "purpose": "Security review test",
-            "scope": scope if scope is not None else {"transactions": "read"},
+            "scope": scope if scope is not None else {"transactions": "ingest"},
             "expires_in_days": 30,
         },
     ).json()
@@ -93,6 +93,91 @@ def test_consent_scope_and_provider_mismatch_enforcement(client: TestClient) -> 
     )
     assert resp_scope.status_code == 403
     assert resp_scope.json()["error"]["code"] == "CONSENT_SCOPE_DENIED"
+
+    # Read-only scope ("transactions": "read") must NOT permit any ingestion path
+    read_consent = client.post(
+        "/v1/consents",
+        headers=headers,
+        json={
+            "provider_id": "demo_synthetic",
+            "connection_id": conn_id,
+            "purpose": "Read-only view",
+            "scope": {"transactions": "read"},
+            "expires_in_days": 30,
+        },
+    ).json()["id"]
+    assert (
+        client.post(
+            "/v1/transactions/synthetic",
+            headers=headers,
+            json={"connection_id": conn_id, "consent_id": read_consent, "count": 5},
+        ).status_code
+        == 403
+    )
+
+    csv_conn, csv_read_consent = _conn_and_consent(
+        client, headers, "csv_statement", scope={"transactions": "read"}
+    )
+    sample_csv = (
+        b"date,amount,direction,counterparty\n"
+        b"2026-12-22T10:00:00+05:30,100.00,debit,shop@okaxis\n"
+    )
+    assert (
+        client.post(
+            "/v1/transactions/import",
+            headers=headers,
+            data={"connection_id": csv_conn, "consent_id": csv_read_consent, "commit": "true"},
+            files={"file": ("ro.csv", sample_csv, "text/csv")},
+        ).status_code
+        == 403
+    )
+
+    # Manual transaction creation under read-only consent must also be rejected
+    # (fetch account_id from DB via connection)
+    from sqlalchemy import select as sa_select
+
+    from app.core import database as db_mod
+
+    with Session(db_mod.engine) as s:
+        acct = s.scalar(sa_select(BankAccount).where(BankAccount.connection_id == uuid.UUID(csv_conn)))
+        assert acct is not None
+        acct_id = str(acct.id)
+
+    manual_ro = client.post(
+        "/v1/transactions",
+        headers=headers,
+        json={
+            "account_id": acct_id,
+            "consent_id": csv_read_consent,
+            "amount_minor": 10000,
+            "direction": "debit",
+            "occurred_at": datetime.now(UTC).isoformat(),
+        },
+    )
+    assert manual_ro.status_code == 403
+    assert manual_ro.json()["error"]["code"] == "CONSENT_SCOPE_DENIED"
+
+    # Explicit "write" scope permits ingestion
+    write_consent = client.post(
+        "/v1/consents",
+        headers=headers,
+        json={
+            "provider_id": "csv_statement",
+            "connection_id": csv_conn,
+            "purpose": "Explicit write ingestion",
+            "scope": {"transactions": "write"},
+            "expires_in_days": 30,
+        },
+    ).json()["id"]
+    assert (
+        client.post(
+            "/v1/transactions/import",
+            headers=headers,
+            data={"connection_id": csv_conn, "consent_id": write_consent, "commit": "true"},
+            files={"file": ("wr.csv", sample_csv, "text/csv")},
+        ).status_code
+        == 200
+    )
 
     # Provider mismatch (consent for csv_statement used on demo_synthetic connection)
     _, csv_consent = _conn_and_consent(
@@ -191,16 +276,22 @@ def test_concurrent_duplicate_import_handled_gracefully(
         == 200
     )
 
-    # Simulate a race condition where pre-check returns False, forcing DB IntegrityError
+    # Simulate a race condition where pre-check returns False, forcing DB IntegrityError on row 1
+    # while row 2 in the same batch must still commit cleanly via nested savepoint isolation.
+    csv_mixed = (
+        b"date,amount,direction,channel,counterparty,transaction_id\n"
+        b"2026-12-22T14:00:00+05:30,999.00,debit,UPI,vendor@ybl,TXN_CONC_001\n"
+        b"2026-12-22T14:05:00+05:30,450.00,debit,UPI,vendor2@ybl,TXN_CONC_002\n"
+    )
     monkeypatch.setattr(connect_service, "_is_duplicate_transaction", lambda *a, **kw: False)
     race_resp = client.post(
         "/v1/transactions/import",
         headers=headers,
         data={"connection_id": conn_id, "consent_id": consent_id, "commit": "true"},
-        files={"file": ("c2.csv", csv_data, "text/csv")},
+        files={"file": ("c2.csv", csv_mixed, "text/csv")},
     )
     assert race_resp.status_code == 200
-    assert race_resp.json()["batch"]["imported_count"] == 0
+    assert race_resp.json()["batch"]["imported_count"] == 1
     assert race_resp.json()["batch"]["duplicate_count"] == 1
 
 

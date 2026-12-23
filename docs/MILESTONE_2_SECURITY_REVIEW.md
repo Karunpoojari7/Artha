@@ -21,7 +21,22 @@
   - Re-uploading the *same* CSV (including with reordered rows) reproduces `occurrence_index = 0, 1` and deduplicates all rows.
 - **Known Limitation:** Without a `provider_transaction_id` or `upi_reference`, two separate CSV uploads each containing a single identical `(timestamp, amount, direction, counterparty, description)` row cannot be distinguished by a stateless parser and the second upload will be treated as a duplicate.
 
-## 3. PostgreSQL Verification Status
+## 3. Final Consent-Scope Semantics
 
-- **Status:** **Pending live PostgreSQL execution** (Docker Desktop daemon is not running on the local host).
-- **Verified locally:** Alembic `0001`–`0003` upgrade/downgrade and all ORM constraints pass on isolated SQLite; column types (`Uuid`, `BigInteger`, `JSON().with_variant(JSONB(), "postgresql")`, explicit string lengths) were reviewed for PostgreSQL compatibility.
+- `verify_active_consent(..., required_operation="ingest")` enforces:
+  1. Ownership of the consent (`enforce_ownership`).
+  2. Active, unrevoked, unexpired consent status.
+  3. Connection & provider match (`consent.connection_id` when set, and `consent.provider_id == connection.provider_id`).
+  4. Exact operation scope: for `"ingest"`, `consent.scope.get("transactions")` must be `"ingest"` or `"write"`. `"read"` alone, booleans, missing keys, or `"none"` are rejected with `403 CONSENT_SCOPE_DENIED`.
+
+## 4. SQLAlchemy Transaction Boundaries & Rollback Behavior
+
+- **Outer Transaction Owner:** The FastAPI request-scoped `Session` (`get_db`) owns the outer transaction for `import_csv_statement`.
+- **Nested Savepoints:** Each row insert (`RawTransactionRecord` + `Transaction`) runs inside `with db.begin_nested():`. A concurrent `IntegrityError` rolls back only that row's savepoint and increments `duplicate_count`, leaving the outer transaction intact so valid rows in the same batch still commit.
+- **Full Rollback on DB Failure:** Any `SQLAlchemyError` outside the savepoint triggers `db.rollback()`, rolling back `ImportBatch`, `RawTransactionRecord`, `Transaction`, and `FinancialConnection` coverage updates atomically so zero partial records are committed.
+
+## 5. Verification & PostgreSQL Status
+
+- **Ruff (`ruff check app ../tests`):** Passed (`0` errors).
+- **Pytest (`pytest -v`):** **27 passed** (verified on isolated SQLite, including read-only consent rejection across CSV import, synthetic ingestion, and manual creation, plus nested savepoint isolation and outer transaction rollback).
+- **PostgreSQL Status:** **Pending live PostgreSQL execution** (Docker Desktop daemon is not running on the local host). Column types (`Uuid`, `BigInteger`, `JSON().with_variant(JSONB(), "postgresql")`, explicit string lengths) and Alembic `0001`–`0003` upgrade/downgrade paths were verified for PostgreSQL compatibility.

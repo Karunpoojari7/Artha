@@ -272,8 +272,9 @@ def verify_active_consent(
     user: User,
     consent_id: uuid.UUID,
     connection: FinancialConnection | None = None,
+    required_operation: str = "ingest",
 ) -> Consent:
-    """Verify consent is active, unrevoked, unexpired, and valid for the target connection."""
+    """Verify consent is active, unrevoked, unexpired, and permits the requested operation."""
     consent = get_consent_for_user(db, user, consent_id)
     now = datetime.now(UTC)
 
@@ -327,10 +328,16 @@ def verify_active_consent(
                 status_code=status.HTTP_403_FORBIDDEN,
             )
     txn_scope = consent.scope.get("transactions")
-    if txn_scope not in {"read", "ingest", "write", True}:
+    allowed_scopes = (
+        {"ingest", "write"} if required_operation == "ingest" else {"read", "ingest", "write"}
+    )
+    if isinstance(txn_scope, bool) or txn_scope not in allowed_scopes:
         raise ArthaError(
             code="CONSENT_SCOPE_DENIED",
-            message="Consent scope does not authorize transaction ingestion.",
+            message=(
+                f"Consent scope does not authorize '{required_operation}' "
+                "on financial transactions."
+            ),
             status_code=status.HTTP_403_FORBIDDEN,
         )
     return consent

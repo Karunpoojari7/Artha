@@ -39,6 +39,7 @@ def _create_conn_and_consent(
             "provider_id": provider_id,
             "connection_id": conn["id"],
             "purpose": "Personal security analysis",
+            "scope": {"transactions": "ingest"},
             "expires_in_days": 30,
         },
     ).json()
