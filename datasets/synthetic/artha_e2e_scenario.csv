@@ -1,0 +1,9 @@
+date,amount,direction,channel,counterparty,upi_ref,merchant,transaction_id,description
+2026-12-20T09:15:00+05:30,450.00,debit,UPI,kirana_fresh@okaxis,UPI100000001,FreshMart Kirana,E2E_TX_001,Daily groceries
+2026-12-20T18:30:00+05:30,1250.00,debit,POS,metro_fuel@okicici,,Highway Fuel Point,E2E_TX_002,Fuel refill
+2026-12-21T11:00:00+05:30,65000.00,credit,NEFT,payroll_corp_tok,,,E2E_TX_003,Monthly salary credit
+2026-12-21T14:20:00+05:30,1800.00,debit,UPI,pharmacy_care@ybl,UPI100000004,CityCare Pharmacy,E2E_TX_004,Medical bill
+2026-12-22T09:45:00+05:30,2200.00,debit,UPI,utility_power@okhdfcbank,UPI100000005,State Power Grid,E2E_TX_005,Electricity bill
+2026-12-23T02:10:00+05:30,85000.00,credit,IMPS,unknown_sender_01,,,E2E_TX_006,Unexpected late-night credit
+2026-12-23T02:18:00+05:30,75000.00,debit,UPI,suspect_mule_99@okaxis,UPI900000007,,E2E_TX_007,Rapid high-value transfer
+2026-12-23T02:22:00+05:30,9500.00,debit,UPI,suspect_mule_99@okaxis,UPI900000008,,E2E_TX_008,Follow-up transfer

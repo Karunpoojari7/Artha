@@ -14,6 +14,7 @@ Maps master requirements in `../ARTHA-Documentation` to `ARTHA-Platform` impleme
 | `PRD §6` ARTHA TRACE | Entity resolution, money-trail & network analysis | `intelligence/trace_graph.py`, `backend/app/modules/artha_trace/` | Implemented & Tested |
 | `PRD §6` ARTHA ALERT | Alert correlation, lifecycle, escalation & notifications | `backend/app/modules/artha_alert/` | Implemented & Tested |
 | `SRS FR-012`, `PRD §6` ARTHA RESPONSE | Case management, evidence SHA-256, custody, findings & 1930 report | `backend/app/modules/artha_response/`, `ARTHA_RESPONSE_SECURITY_REVIEW.md` | Implemented & Reviewed |
+| `PRD §7`, `TEST_STRATEGY §3` | End-to-end workflow & cross-module isolation | `tests/integration/test_artha_end_to_end.py`, `datasets/synthetic/artha_e2e_scenario.csv` | Tested (SQLite; PG Pending) |
 | `SRS §3` Security | No credentials/OTPs/PINs/CVVs/full account numbers in logs | `backend/app/core/logging.py` (`redact_sensitive_text`) | Implemented & Tested |
 | `SRS §4` Data Integrity | Store monetary values as `BIGINT` minor units (paise) | `backend/app/models/base.py` (`Transaction.amount_minor`) | Implemented & Tested |
 | `SRS §5` Error Handling | Stable error codes, safe messages, correlation IDs | `backend/app/core/errors.py`, `backend/app/main.py` | Implemented & Tested |
