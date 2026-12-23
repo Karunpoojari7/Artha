@@ -13,7 +13,7 @@ _IST_OFFSET = timedelta(hours=5, minutes=30)
 
 
 def _as_utc(dt: datetime) -> datetime:
-    return dt if dt.tzinfo is not None else dt.replace(tzinfo=UTC)
+    return dt.astimezone(UTC) if dt.tzinfo is not None else dt.replace(tzinfo=UTC)
 
 
 def _quantize_4(val: Decimal) -> Decimal:
@@ -138,7 +138,7 @@ def compute_transaction_features(
     prior = [
         h for h in account_history if h.id != target.id and _as_utc(h.occurred_at) <= target_ts
     ]
-    prior.sort(key=lambda h: _as_utc(h.occurred_at))
+    prior.sort(key=lambda h: (_as_utc(h.occurred_at), str(h.id)))
 
     notes: list[str] = []
     history_count = len(prior)
@@ -276,4 +276,103 @@ def compute_transaction_features(
         peer_ids_1h=tuple(h.id for h in peers_1h),
         pass_through_inflow_ids=tuple(h.id for h in recent_inflows),
         same_counterparty_24h_ids=tuple(h.id for h in same_cp_24h),
+    )
+
+
+def compute_temporal_stage_features(
+    target: TxnRecord,
+    account_history: list[TxnRecord],
+    *,
+    stage: str = "immediate",
+    evaluation_as_of: datetime | None = None,
+) -> FeatureVector:
+    """Compute stage-aware features: causal for immediate, forward-windowed for evolving/retrospective."""
+    if stage == "immediate":
+        return compute_transaction_features(target, account_history)
+
+    base = compute_transaction_features(target, account_history)
+    target_ts = _as_utc(target.occurred_at)
+    if evaluation_as_of is not None:
+        eval_ts = _as_utc(evaluation_as_of)
+    else:
+        all_ts = [_as_utc(h.occurred_at) for h in account_history]
+        eval_ts = max([target_ts, *all_ts])
+
+    if eval_ts <= target_ts:
+        return base
+
+    follow_on = [
+        h
+        for h in account_history
+        if h.id != target.id and target_ts < _as_utc(h.occurred_at) <= eval_ts
+    ]
+    follow_on.sort(key=lambda h: (_as_utc(h.occurred_at), str(h.id)))
+
+    fwd_15m = [h for h in follow_on if _as_utc(h.occurred_at) <= target_ts + timedelta(minutes=15)]
+    fwd_1h = [h for h in follow_on if _as_utc(h.occurred_at) <= target_ts + timedelta(hours=1)]
+    fwd_24h = [h for h in follow_on if _as_utc(h.occurred_at) <= target_ts + timedelta(hours=24)]
+
+    peer_ids_15m = tuple(dict.fromkeys([*base.peer_ids_15m, *(h.id for h in fwd_15m)]))
+    peer_ids_1h = tuple(dict.fromkeys([*base.peer_ids_1h, *(h.id for h in fwd_1h)]))
+
+    fwd_same_cp_24h = [
+        h for h in fwd_24h if target.counterparty and h.counterparty == target.counterparty
+    ]
+    same_cp_24h_ids = tuple(
+        dict.fromkeys([*base.same_counterparty_24h_ids, *(h.id for h in fwd_same_cp_24h)])
+    )
+    new_cp_24h_count = base.new_counterparty_24h_count
+    if new_cp_24h_count > 0:
+        new_cp_24h_count += len(fwd_same_cp_24h)
+    elif target.counterparty and base.new_counterparty_flag and fwd_same_cp_24h:
+        new_cp_24h_count = 1 + len(fwd_same_cp_24h)
+
+    total_inflow_24h = base.total_inflow_24h_minor + sum(
+        h.amount_minor for h in fwd_24h if h.direction == "credit"
+    )
+    total_outflow_24h = base.total_outflow_24h_minor + sum(
+        h.amount_minor for h in fwd_24h if h.direction == "debit"
+    )
+    if total_outflow_24h > 0:
+        inflow_outflow_ratio = _quantize_4(Decimal(total_inflow_24h) / Decimal(total_outflow_24h))
+    else:
+        inflow_outflow_ratio = _quantize_4(Decimal(0))
+
+    notes = list(base.data_quality_notes)
+    notes.append(
+        f"Temporal stage '{stage}' observed {len(follow_on)} subsequent transaction(s) up to "
+        f"{eval_ts.isoformat()} while preserving the causal baseline at {target_ts.isoformat()}."
+    )
+
+    return FeatureVector(
+        feature_version=base.feature_version,
+        target_transaction_id=base.target_transaction_id,
+        target_amount_minor=base.target_amount_minor,
+        target_direction=base.target_direction,
+        tx_count_15m=base.tx_count_15m + len(fwd_15m),
+        tx_count_1h=base.tx_count_1h + len(fwd_1h),
+        tx_count_24h=base.tx_count_24h + len(fwd_24h),
+        tx_count_7d=base.tx_count_7d + len(follow_on),
+        total_inflow_24h_minor=total_inflow_24h,
+        total_outflow_24h_minor=total_outflow_24h,
+        avg_amount_minor=base.avg_amount_minor,
+        median_amount_minor=base.median_amount_minor,
+        mad_amount_minor=base.mad_amount_minor,
+        amount_to_median_ratio=base.amount_to_median_ratio,
+        distinct_counterparties_7d=base.distinct_counterparties_7d,
+        new_counterparty_flag=base.new_counterparty_flag,
+        new_counterparty_24h_count=new_cp_24h_count,
+        new_counterparty_ratio_7d=base.new_counterparty_ratio_7d,
+        top_counterparty_share_7d=base.top_counterparty_share_7d,
+        inflow_to_outflow_ratio_24h=inflow_outflow_ratio,
+        rapid_pass_through_flag=base.rapid_pass_through_flag,
+        hour_of_day_ist=base.hour_of_day_ist,
+        unusual_hour_flag=base.unusual_hour_flag,
+        has_sufficient_history=base.has_sufficient_history,
+        history_sample_count=base.history_sample_count,
+        data_quality_notes=notes,
+        peer_ids_15m=peer_ids_15m,
+        peer_ids_1h=peer_ids_1h,
+        pass_through_inflow_ids=base.pass_through_inflow_ids,
+        same_counterparty_24h_ids=same_cp_24h_ids,
     )

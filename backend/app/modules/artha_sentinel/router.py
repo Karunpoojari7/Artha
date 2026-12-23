@@ -35,6 +35,33 @@ from app.modules.artha_sentinel.service import (
 risk_router = APIRouter(prefix="/risk", tags=["ARTHA SENTINEL - Risk Intelligence"])
 
 
+def _to_assessment_response(assessment: object) -> RiskAssessmentResponse:
+    base = RiskAssessmentResponse.model_validate(assessment).model_dump()
+    snap = getattr(assessment, "features_snapshot", None) or {}
+    tctx = snap.get("temporal_context") if isinstance(snap, dict) else None
+    if isinstance(tctx, dict):
+        base["assessment_stage"] = str(tctx.get("assessment_stage", "immediate"))
+        base["is_retrospective"] = bool(tctx.get("is_retrospective", False))
+    return RiskAssessmentResponse(**base)
+
+
+def _to_detail_response(
+    assessment: object,
+    findings: list[object],
+    evidence_refs: list[object],
+) -> RiskAssessmentDetailResponse:
+    base = _to_assessment_response(assessment).model_dump()
+    snap = getattr(assessment, "features_snapshot", None) or {}
+    exp_details = snap.get("explanation_details") if isinstance(snap, dict) else None
+    return RiskAssessmentDetailResponse(
+        **base,
+        findings=[FindingResponse.model_validate(f) for f in findings],
+        evidence_refs=[EvidenceRefResponse.model_validate(e) for e in evidence_refs],
+        features_snapshot=snap,
+        explanation_details=exp_details if isinstance(exp_details, dict) else None,
+    )
+
+
 @risk_router.post(
     "/assess",
     response_model=RiskAssessmentDetailResponse,
@@ -45,16 +72,63 @@ def run_risk_assessment(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> RiskAssessmentDetailResponse:
-    assessment = assess_transaction(db, user=current_user, transaction_id=payload.transaction_id)
+    assessment = assess_transaction(
+        db,
+        user=current_user,
+        transaction_id=payload.transaction_id,
+        stage=payload.stage,
+        evaluation_as_of=payload.evaluation_as_of,
+    )
     _, findings, evidence_refs = get_assessment_for_user(
         db, user=current_user, assessment_id=assessment.id
     )
-    return RiskAssessmentDetailResponse(
-        **RiskAssessmentResponse.model_validate(assessment).model_dump(),
-        findings=[FindingResponse.model_validate(f) for f in findings],
-        evidence_refs=[EvidenceRefResponse.model_validate(e) for e in evidence_refs],
-        features_snapshot=assessment.features_snapshot,
+    return _to_detail_response(assessment, findings, evidence_refs)
+
+
+@risk_router.post(
+    "/assess/evolving",
+    response_model=RiskAssessmentDetailResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def run_evolving_assessment(
+    payload: AssessTransactionRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> RiskAssessmentDetailResponse:
+    assessment = assess_transaction(
+        db,
+        user=current_user,
+        transaction_id=payload.transaction_id,
+        stage="evolving",
+        evaluation_as_of=payload.evaluation_as_of,
     )
+    _, findings, evidence_refs = get_assessment_for_user(
+        db, user=current_user, assessment_id=assessment.id
+    )
+    return _to_detail_response(assessment, findings, evidence_refs)
+
+
+@risk_router.post(
+    "/assess/retrospective",
+    response_model=RiskAssessmentDetailResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def run_retrospective_assessment(
+    payload: AssessTransactionRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> RiskAssessmentDetailResponse:
+    assessment = assess_transaction(
+        db,
+        user=current_user,
+        transaction_id=payload.transaction_id,
+        stage="retrospective",
+        evaluation_as_of=payload.evaluation_as_of,
+    )
+    _, findings, evidence_refs = get_assessment_for_user(
+        db, user=current_user, assessment_id=assessment.id
+    )
+    return _to_detail_response(assessment, findings, evidence_refs)
 
 
 @risk_router.get("/assessments", response_model=list[RiskAssessmentResponse])
@@ -65,7 +139,7 @@ def list_risk_assessments(
     db: Session = Depends(get_db),
 ) -> list[RiskAssessmentResponse]:
     items = list_assessments_for_user(db, user=current_user, limit=limit, offset=offset)
-    return [RiskAssessmentResponse.model_validate(a) for a in items]
+    return [_to_assessment_response(a) for a in items]
 
 
 @risk_router.get("/assessments/{assessment_id}", response_model=RiskAssessmentDetailResponse)
@@ -77,12 +151,7 @@ def get_risk_assessment_detail(
     assessment, findings, evidence_refs = get_assessment_for_user(
         db, user=current_user, assessment_id=assessment_id
     )
-    return RiskAssessmentDetailResponse(
-        **RiskAssessmentResponse.model_validate(assessment).model_dump(),
-        findings=[FindingResponse.model_validate(f) for f in findings],
-        evidence_refs=[EvidenceRefResponse.model_validate(e) for e in evidence_refs],
-        features_snapshot=assessment.features_snapshot,
-    )
+    return _to_detail_response(assessment, findings, evidence_refs)
 
 
 @risk_router.get("/assessments/{assessment_id}/findings", response_model=list[FindingResponse])

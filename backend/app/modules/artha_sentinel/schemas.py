@@ -3,6 +3,7 @@
 import uuid
 from datetime import datetime
 from decimal import Decimal
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -11,6 +12,8 @@ class AssessTransactionRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     transaction_id: uuid.UUID
+    stage: Literal["immediate", "evolving", "retrospective"] = "immediate"
+    evaluation_as_of: datetime | None = None
 
 
 class FindingResponse(BaseModel):
@@ -56,12 +59,15 @@ class RiskAssessmentResponse(BaseModel):
     explanation: str | None
     limitations: list[str]
     assessed_at: datetime
+    assessment_stage: str = "immediate"
+    is_retrospective: bool = False
 
 
 class RiskAssessmentDetailResponse(RiskAssessmentResponse):
     findings: list[FindingResponse]
     evidence_refs: list[EvidenceRefResponse]
     features_snapshot: dict[str, object]
+    explanation_details: dict[str, object] | None = None
 
 
 class RuleDefinitionResponse(BaseModel):

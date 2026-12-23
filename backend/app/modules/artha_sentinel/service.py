@@ -1,6 +1,7 @@
 """Service layer for ARTHA SENTINEL: feature extraction, rule evaluation, ML scoring, and persistence."""
 
 import uuid
+from datetime import UTC, datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 
@@ -10,7 +11,11 @@ from intelligence.anomaly import (
     score_with_isolation_forest,
     train_baseline_isolation_forest,
 )
-from intelligence.features import FEATURE_SCHEMA_VERSION, TxnRecord, compute_transaction_features
+from intelligence.features import (
+    FEATURE_SCHEMA_VERSION,
+    TxnRecord,
+    compute_temporal_stage_features,
+)
 from intelligence.rules import RULE_CATALOG, RULE_SET_VERSION, evaluate_deterministic_rules
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
@@ -215,19 +220,87 @@ def _build_explanation(
     risk_level: str,
     findings_count: int,
     ml_used: bool,
+    stage: str = "immediate",
 ) -> str:
+    stage_prefix = "[RETROSPECTIVE] " if stage == "retrospective" else ("[EVOLVING] " if stage == "evolving" else "")
     if findings_count == 0 and risk_level == "minimal":
         return (
-            f"No deterministic risk rules triggered for this transaction "
+            f"{stage_prefix}No deterministic risk rules triggered for this transaction "
             f"(heuristic index {score}/100). This advisory assessment is based on available "
             "data only and does not guarantee transaction safety."
         )
     method_desc = "deterministic rules and baseline anomaly signals" if ml_used else "deterministic rules"
     return (
-        f"This transaction is rated '{risk_level}' (heuristic index {score}/100) based on "
+        f"{stage_prefix}This transaction is rated '{risk_level}' (heuristic index {score}/100) based on "
         f"{findings_count} finding(s) from {method_desc}. This assessment is advisory only, "
         "is not a fraud probability, and is not a confirmed fraud finding."
     )
+
+
+def _build_explanation_details(
+    *,
+    txn: Transaction,
+    stage: str,
+    evaluation_as_of: datetime | None,
+    score: Decimal,
+    risk_level: str,
+    findings: list[object],
+    parent_assessment_id: uuid.UUID | None,
+) -> dict[str, object]:
+    occurred_utc = txn.occurred_at.astimezone(UTC) if txn.occurred_at.tzinfo else txn.occurred_at.replace(tzinfo=UTC)
+    occurred_ist = occurred_utc + timedelta(hours=5, minutes=30)
+    contributing_ids = list(
+        dict.fromkeys(
+            [str(txn.id)]
+            + [str(ev_id) for f in findings for ev_id, _ in f.evidence_refs]
+        )
+    )
+    rules_triggered = [
+        {
+            "rule_id": f.rule_id,
+            "rule_version": f.rule_version,
+            "category": f.category,
+            "severity": f.severity,
+            "title": f.title,
+            "rationale": f.rationale,
+        }
+        for f in findings
+    ]
+    why_suspicious = (
+        "; ".join(f.rationale for f in findings)
+        if findings
+        else "No deterministic risk rules triggered at this evaluation stage."
+    )
+    recommendations: list[str] = []
+    rule_ids = {f.rule_id for f in findings}
+    if "CP-001" in rule_ids or "CP-002" in rule_ids or "CP-003" in rule_ids:
+        recommendations.append("Verify beneficiary/counterparty identity and relationship with account holder.")
+    if "FM-001" in rule_ids or "FM-002" in rule_ids:
+        recommendations.append("Inspect 24h inflow provenance and downstream money trail in ARTHA TRACE.")
+    if "TIME-001" in rule_ids or "VEL-001" in rule_ids or "VEL-002" in rule_ids:
+        recommendations.append("Review authentication, device, and IP session logs in ARTHA GUARD.")
+    if not recommendations:
+        recommendations.append("Retain transaction in monitoring baseline; re-evaluate if subsequent burst activity arrives.")
+
+    return {
+        "what_happened": f"{txn.direction.upper()} of {txn.amount_minor} paise ({txn.transaction_type or 'UNKNOWN'}) involving counterparty '{txn.counterparty or 'unknown'}'",
+        "when_occurred_utc": occurred_utc.isoformat(),
+        "when_occurred_ist": occurred_ist.strftime("%Y-%m-%dT%H:%M:%S+05:30"),
+        "assessment_stage": stage,
+        "is_retrospective": stage == "retrospective",
+        "evaluation_as_of": (
+            (evaluation_as_of.astimezone(UTC) if evaluation_as_of.tzinfo else evaluation_as_of.replace(tzinfo=UTC)).isoformat()
+            if evaluation_as_of is not None
+            else None
+        ),
+        "parent_immediate_assessment_id": str(parent_assessment_id) if parent_assessment_id else None,
+        "heuristic_index": str(score),
+        "risk_level": risk_level,
+        "rules_triggered": rules_triggered,
+        "contributing_transaction_ids": contributing_ids,
+        "why_suspicious": why_suspicious,
+        "recommended_additional_evidence": recommendations,
+    }
 
 
 def assess_transaction(
@@ -235,8 +308,16 @@ def assess_transaction(
     *,
     user: User,
     transaction_id: uuid.UUID,
+    stage: str = "immediate",
+    evaluation_as_of: datetime | None = None,
 ) -> RiskAssessment:
     """Run explainable hybrid risk assessment on an authorized transaction."""
+    if stage not in {"immediate", "evolving", "retrospective"}:
+        raise ArthaError(
+            code="INVALID_ASSESSMENT_STAGE",
+            message=f"Unsupported temporal assessment stage '{stage}'.",
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+        )
     row = db.execute(
         select(Transaction, BankAccount, FinancialConnection)
         .join(BankAccount, Transaction.account_id == BankAccount.id)
@@ -254,15 +335,25 @@ def assess_transaction(
     txn, account, conn = row
     enforce_ownership(conn.user_id, user, allow_roles=("analyst", "admin"))
 
-    # Fetch account history up to target timestamp
+    parent_assessment_id: uuid.UUID | None = None
+    if stage in {"evolving", "retrospective"}:
+        prior_immediate = db.scalar(
+            select(RiskAssessment)
+            .where(RiskAssessment.transaction_id == txn.id)
+            .order_by(RiskAssessment.assessed_at.asc())
+        )
+        if prior_immediate is not None:
+            parent_assessment_id = prior_immediate.id
+
+    stmt = select(Transaction).where(Transaction.account_id == account.id)
+    if stage == "immediate":
+        stmt = stmt.where(Transaction.occurred_at <= txn.occurred_at)
+    elif evaluation_as_of is not None:
+        stmt = stmt.where(Transaction.occurred_at <= evaluation_as_of)
+
     history_rows = list(
         db.scalars(
-            select(Transaction)
-            .where(
-                Transaction.account_id == account.id,
-                Transaction.occurred_at <= txn.occurred_at,
-            )
-            .order_by(Transaction.occurred_at.asc())
+            stmt.order_by(Transaction.occurred_at.asc(), Transaction.id.asc())
         ).all()
     )
 
@@ -286,7 +377,12 @@ def assess_transaction(
         for h in history_rows
     ]
 
-    features = compute_transaction_features(target_rec, history_recs)
+    features = compute_temporal_stage_features(
+        target_rec,
+        history_recs,
+        stage=stage,
+        evaluation_as_of=evaluation_as_of,
+    )
     findings = evaluate_deterministic_rules(target_rec, features)
 
     rule_score = _aggregate_rule_score(findings)
@@ -337,7 +433,24 @@ def assess_transaction(
         combined = rule_score
 
     risk_level = _risk_level_from_score(combined)
-    explanation = _build_explanation(combined, risk_level, len(findings), ml_score is not None)
+    explanation = _build_explanation(combined, risk_level, len(findings), ml_score is not None, stage=stage)
+    explanation_details = _build_explanation_details(
+        txn=txn,
+        stage=stage,
+        evaluation_as_of=evaluation_as_of,
+        score=combined,
+        risk_level=risk_level,
+        findings=findings,
+        parent_assessment_id=parent_assessment_id,
+    )
+    snapshot_dict = features.to_dict()
+    snapshot_dict["temporal_context"] = {
+        "assessment_stage": stage,
+        "is_retrospective": stage == "retrospective",
+        "parent_assessment_id": str(parent_assessment_id) if parent_assessment_id else None,
+        "evaluation_as_of": explanation_details["evaluation_as_of"],
+    }
+    snapshot_dict["explanation_details"] = explanation_details
 
     reasons_payload: list[dict[str, object]] = [
         {
@@ -377,7 +490,7 @@ def assess_transaction(
         reasons=reasons_payload,
         explanation=explanation,
         limitations=limitations,
-        features_snapshot=features.to_dict(),
+        features_snapshot=snapshot_dict,
     )
     db.add(assessment)
     db.flush()
@@ -422,16 +535,22 @@ def assess_transaction(
             )
         )
 
+    audit_action = (
+        "sentinel.retrospective_assessed"
+        if stage == "retrospective"
+        else ("sentinel.evolving_assessed" if stage == "evolving" else "sentinel.risk_assessed")
+    )
     record_audit_event(
         db,
         actor_id=user.id,
-        action="sentinel.risk_assessed",
+        action=audit_action,
         resource_type="risk_assessment",
         resource_id=str(assessment.id),
         metadata={
             "transaction_id": str(txn.id),
             "risk_level": risk_level,
             "score": str(combined),
+            "assessment_stage": stage,
             "engine_version": ENGINE_VERSION,
         },
     )

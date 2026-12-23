@@ -1,0 +1,422 @@
+{
+  "TC-TX-00001": {
+    "account_key": "TC-ACC-01",
+    "is_suspicious": false,
+    "pattern": "baseline_history",
+    "is_burst_onset": false
+  },
+  "TC-TX-00002": {
+    "account_key": "TC-ACC-01",
+    "is_suspicious": false,
+    "pattern": "baseline_history",
+    "is_burst_onset": false
+  },
+  "TC-TX-00003": {
+    "account_key": "TC-ACC-01",
+    "is_suspicious": false,
+    "pattern": "baseline_history",
+    "is_burst_onset": false
+  },
+  "TC-TX-00004": {
+    "account_key": "TC-ACC-01",
+    "is_suspicious": false,
+    "pattern": "baseline_history",
+    "is_burst_onset": false
+  },
+  "TC-TX-00005": {
+    "account_key": "TC-ACC-01",
+    "is_suspicious": false,
+    "pattern": "baseline_history",
+    "is_burst_onset": false
+  },
+  "TC-TX-00006": {
+    "account_key": "TC-ACC-01",
+    "is_suspicious": false,
+    "pattern": "baseline_history",
+    "is_burst_onset": false
+  },
+  "TC-TX-00007": {
+    "account_key": "TC-ACC-01",
+    "is_suspicious": false,
+    "pattern": "baseline_history",
+    "is_burst_onset": false
+  },
+  "TC-TX-00008": {
+    "account_key": "TC-ACC-01",
+    "is_suspicious": false,
+    "pattern": "baseline_history",
+    "is_burst_onset": false
+  },
+  "TC-TX-00009": {
+    "account_key": "TC-ACC-01",
+    "is_suspicious": false,
+    "pattern": "baseline_history",
+    "is_burst_onset": false
+  },
+  "TC-TX-00010": {
+    "account_key": "TC-ACC-01",
+    "is_suspicious": false,
+    "pattern": "baseline_history",
+    "is_burst_onset": false
+  },
+  "TC-TX-00011": {
+    "account_key": "TC-ACC-01",
+    "is_suspicious": false,
+    "pattern": "mixed_benign",
+    "is_burst_onset": false
+  },
+  "TC-TX-00012": {
+    "account_key": "TC-ACC-01",
+    "is_suspicious": true,
+    "pattern": "burst_onset",
+    "is_burst_onset": true
+  },
+  "TC-TX-00013": {
+    "account_key": "TC-ACC-01",
+    "is_suspicious": true,
+    "pattern": "burst_followup",
+    "is_burst_onset": false
+  },
+  "TC-TX-00014": {
+    "account_key": "TC-ACC-01",
+    "is_suspicious": true,
+    "pattern": "burst_followup",
+    "is_burst_onset": false
+  },
+  "TC-TX-00015": {
+    "account_key": "TC-ACC-01",
+    "is_suspicious": true,
+    "pattern": "burst_followup",
+    "is_burst_onset": false
+  },
+  "TC-TX-00016": {
+    "account_key": "TC-ACC-01",
+    "is_suspicious": true,
+    "pattern": "burst_followup",
+    "is_burst_onset": false
+  },
+  "TC-TX-00017": {
+    "account_key": "TC-ACC-02",
+    "is_suspicious": false,
+    "pattern": "baseline_history",
+    "is_burst_onset": false
+  },
+  "TC-TX-00018": {
+    "account_key": "TC-ACC-02",
+    "is_suspicious": false,
+    "pattern": "baseline_history",
+    "is_burst_onset": false
+  },
+  "TC-TX-00019": {
+    "account_key": "TC-ACC-02",
+    "is_suspicious": false,
+    "pattern": "baseline_history",
+    "is_burst_onset": false
+  },
+  "TC-TX-00020": {
+    "account_key": "TC-ACC-02",
+    "is_suspicious": false,
+    "pattern": "baseline_history",
+    "is_burst_onset": false
+  },
+  "TC-TX-00021": {
+    "account_key": "TC-ACC-02",
+    "is_suspicious": false,
+    "pattern": "baseline_history",
+    "is_burst_onset": false
+  },
+  "TC-TX-00022": {
+    "account_key": "TC-ACC-02",
+    "is_suspicious": false,
+    "pattern": "baseline_history",
+    "is_burst_onset": false
+  },
+  "TC-TX-00023": {
+    "account_key": "TC-ACC-02",
+    "is_suspicious": false,
+    "pattern": "baseline_history",
+    "is_burst_onset": false
+  },
+  "TC-TX-00024": {
+    "account_key": "TC-ACC-02",
+    "is_suspicious": false,
+    "pattern": "baseline_history",
+    "is_burst_onset": false
+  },
+  "TC-TX-00025": {
+    "account_key": "TC-ACC-02",
+    "is_suspicious": false,
+    "pattern": "baseline_history",
+    "is_burst_onset": false
+  },
+  "TC-TX-00026": {
+    "account_key": "TC-ACC-02",
+    "is_suspicious": false,
+    "pattern": "baseline_history",
+    "is_burst_onset": false
+  },
+  "TC-TX-00027": {
+    "account_key": "TC-ACC-02",
+    "is_suspicious": false,
+    "pattern": "inflow_context",
+    "is_burst_onset": false
+  },
+  "TC-TX-00028": {
+    "account_key": "TC-ACC-02",
+    "is_suspicious": true,
+    "pattern": "rapid_pass_through",
+    "is_burst_onset": false
+  },
+  "TC-TX-00029": {
+    "account_key": "TC-ACC-02",
+    "is_suspicious": true,
+    "pattern": "delayed_pass_through",
+    "is_burst_onset": false
+  },
+  "TC-TX-00030": {
+    "account_key": "TC-ACC-03",
+    "is_suspicious": false,
+    "pattern": "baseline_history",
+    "is_burst_onset": false
+  },
+  "TC-TX-00031": {
+    "account_key": "TC-ACC-03",
+    "is_suspicious": false,
+    "pattern": "baseline_history",
+    "is_burst_onset": false
+  },
+  "TC-TX-00032": {
+    "account_key": "TC-ACC-03",
+    "is_suspicious": false,
+    "pattern": "baseline_history",
+    "is_burst_onset": false
+  },
+  "TC-TX-00033": {
+    "account_key": "TC-ACC-03",
+    "is_suspicious": false,
+    "pattern": "baseline_history",
+    "is_burst_onset": false
+  },
+  "TC-TX-00034": {
+    "account_key": "TC-ACC-03",
+    "is_suspicious": false,
+    "pattern": "baseline_history",
+    "is_burst_onset": false
+  },
+  "TC-TX-00035": {
+    "account_key": "TC-ACC-03",
+    "is_suspicious": false,
+    "pattern": "baseline_history",
+    "is_burst_onset": false
+  },
+  "TC-TX-00036": {
+    "account_key": "TC-ACC-03",
+    "is_suspicious": false,
+    "pattern": "baseline_history",
+    "is_burst_onset": false
+  },
+  "TC-TX-00037": {
+    "account_key": "TC-ACC-03",
+    "is_suspicious": false,
+    "pattern": "baseline_history",
+    "is_burst_onset": false
+  },
+  "TC-TX-00038": {
+    "account_key": "TC-ACC-03",
+    "is_suspicious": false,
+    "pattern": "baseline_history",
+    "is_burst_onset": false
+  },
+  "TC-TX-00039": {
+    "account_key": "TC-ACC-03",
+    "is_suspicious": false,
+    "pattern": "baseline_history",
+    "is_burst_onset": false
+  },
+  "TC-TX-00040": {
+    "account_key": "TC-ACC-03",
+    "is_suspicious": false,
+    "pattern": "legit_frequent",
+    "is_burst_onset": false
+  },
+  "TC-TX-00041": {
+    "account_key": "TC-ACC-03",
+    "is_suspicious": false,
+    "pattern": "legit_frequent",
+    "is_burst_onset": false
+  },
+  "TC-TX-00042": {
+    "account_key": "TC-ACC-03",
+    "is_suspicious": false,
+    "pattern": "legit_shared_beneficiary",
+    "is_burst_onset": false
+  },
+  "TC-TX-00043": {
+    "account_key": "TC-ACC-03",
+    "is_suspicious": false,
+    "pattern": "legit_shared_beneficiary",
+    "is_burst_onset": false
+  },
+  "TC-TX-00044": {
+    "account_key": "TC-ACC-04",
+    "is_suspicious": false,
+    "pattern": "baseline_history",
+    "is_burst_onset": false
+  },
+  "TC-TX-00045": {
+    "account_key": "TC-ACC-04",
+    "is_suspicious": false,
+    "pattern": "baseline_history",
+    "is_burst_onset": false
+  },
+  "TC-TX-00046": {
+    "account_key": "TC-ACC-04",
+    "is_suspicious": false,
+    "pattern": "baseline_history",
+    "is_burst_onset": false
+  },
+  "TC-TX-00047": {
+    "account_key": "TC-ACC-04",
+    "is_suspicious": false,
+    "pattern": "baseline_history",
+    "is_burst_onset": false
+  },
+  "TC-TX-00048": {
+    "account_key": "TC-ACC-04",
+    "is_suspicious": false,
+    "pattern": "baseline_history",
+    "is_burst_onset": false
+  },
+  "TC-TX-00049": {
+    "account_key": "TC-ACC-04",
+    "is_suspicious": false,
+    "pattern": "baseline_history",
+    "is_burst_onset": false
+  },
+  "TC-TX-00050": {
+    "account_key": "TC-ACC-04",
+    "is_suspicious": false,
+    "pattern": "baseline_history",
+    "is_burst_onset": false
+  },
+  "TC-TX-00051": {
+    "account_key": "TC-ACC-04",
+    "is_suspicious": false,
+    "pattern": "baseline_history",
+    "is_burst_onset": false
+  },
+  "TC-TX-00052": {
+    "account_key": "TC-ACC-04",
+    "is_suspicious": false,
+    "pattern": "baseline_history",
+    "is_burst_onset": false
+  },
+  "TC-TX-00053": {
+    "account_key": "TC-ACC-04",
+    "is_suspicious": false,
+    "pattern": "baseline_history",
+    "is_burst_onset": false
+  },
+  "TC-TX-00054": {
+    "account_key": "TC-ACC-04",
+    "is_suspicious": true,
+    "pattern": "ato_burst_onset",
+    "is_burst_onset": true
+  },
+  "TC-TX-00055": {
+    "account_key": "TC-ACC-04",
+    "is_suspicious": true,
+    "pattern": "ato_burst_followup",
+    "is_burst_onset": false
+  },
+  "TC-TX-00056": {
+    "account_key": "TC-ACC-04",
+    "is_suspicious": true,
+    "pattern": "ato_burst_followup",
+    "is_burst_onset": false
+  },
+  "TC-TX-00057": {
+    "account_key": "TC-ACC-04",
+    "is_suspicious": false,
+    "pattern": "mixed_benign",
+    "is_burst_onset": false
+  },
+  "TC-TX-00058": {
+    "account_key": "TC-ACC-05",
+    "is_suspicious": false,
+    "pattern": "baseline_history",
+    "is_burst_onset": false
+  },
+  "TC-TX-00059": {
+    "account_key": "TC-ACC-05",
+    "is_suspicious": false,
+    "pattern": "baseline_history",
+    "is_burst_onset": false
+  },
+  "TC-TX-00060": {
+    "account_key": "TC-ACC-05",
+    "is_suspicious": false,
+    "pattern": "baseline_history",
+    "is_burst_onset": false
+  },
+  "TC-TX-00061": {
+    "account_key": "TC-ACC-05",
+    "is_suspicious": false,
+    "pattern": "baseline_history",
+    "is_burst_onset": false
+  },
+  "TC-TX-00062": {
+    "account_key": "TC-ACC-05",
+    "is_suspicious": false,
+    "pattern": "baseline_history",
+    "is_burst_onset": false
+  },
+  "TC-TX-00063": {
+    "account_key": "TC-ACC-05",
+    "is_suspicious": false,
+    "pattern": "baseline_history",
+    "is_burst_onset": false
+  },
+  "TC-TX-00064": {
+    "account_key": "TC-ACC-05",
+    "is_suspicious": false,
+    "pattern": "baseline_history",
+    "is_burst_onset": false
+  },
+  "TC-TX-00065": {
+    "account_key": "TC-ACC-05",
+    "is_suspicious": false,
+    "pattern": "baseline_history",
+    "is_burst_onset": false
+  },
+  "TC-TX-00066": {
+    "account_key": "TC-ACC-05",
+    "is_suspicious": false,
+    "pattern": "baseline_history",
+    "is_burst_onset": false
+  },
+  "TC-TX-00067": {
+    "account_key": "TC-ACC-05",
+    "is_suspicious": false,
+    "pattern": "baseline_history",
+    "is_burst_onset": false
+  },
+  "TC-TX-00068": {
+    "account_key": "TC-ACC-05",
+    "is_suspicious": true,
+    "pattern": "distributed_burst_onset",
+    "is_burst_onset": true
+  },
+  "TC-TX-00069": {
+    "account_key": "TC-ACC-05",
+    "is_suspicious": true,
+    "pattern": "distributed_structuring",
+    "is_burst_onset": false
+  },
+  "TC-TX-00070": {
+    "account_key": "TC-ACC-05",
+    "is_suspicious": true,
+    "pattern": "distributed_structuring",
+    "is_burst_onset": false
+  }
+}

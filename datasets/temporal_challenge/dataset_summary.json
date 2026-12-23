@@ -1,0 +1,13 @@
+{
+  "total_transactions": 70,
+  "suspicious_transactions": 13,
+  "benign_transactions": 57,
+  "burst_onset_transactions": 3,
+  "accounts": [
+    "TC-ACC-01",
+    "TC-ACC-02",
+    "TC-ACC-03",
+    "TC-ACC-04",
+    "TC-ACC-05"
+  ]
+}
