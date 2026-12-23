@@ -13,7 +13,7 @@
 | ARTHA CONNECT (Synthetic Data, CSV Import, Consent) | Tested | Security & data-integrity reviewed (`MILESTONE_2_SECURITY_REVIEW.md`); live PostgreSQL verification pending Docker |
 | ARTHA SENTINEL (Rules, Features, Anomaly Engine) | Tested | Security & ML validated (`MILESTONE_3_SECURITY_AND_MODEL_REVIEW.md`); live PostgreSQL verification pending Docker |
 | ARTHA TRACE (Relationship Graph & Money Trail) | Tested | Graph integrity & security reviewed (`MILESTONE_4_SECURITY_REVIEW.md`); live PostgreSQL verification pending Docker |
-| ARTHA ALERT (Alerts, Lifecycle, Notifications, Dashboard) | Tested | Correlation, dedup, state machine, assignment, escalation, in-app notifications, SQL dashboard (`/v1/alerts/*`, `/v1/notifications/*`) |
+| ARTHA ALERT (Alerts, Lifecycle, Notifications, Dashboard) | Tested | Security, correlation & concurrency reviewed (`ARTHA_ALERT_SECURITY_REVIEW.md`); live PostgreSQL verification pending Docker |
 | ARTHA INTEL & ARTHA RESPONSE | Planned | Next milestones |
 | ARTHA SENTINEL (Rules, Features, Anomaly Engine) | Planned | Milestone 3 |
 | ARTHA ALERT & ARTHA INTEL | Planned | Milestone 4 |

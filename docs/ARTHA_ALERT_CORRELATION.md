@@ -4,7 +4,9 @@
 - Enforced via `UNIQUE(source_module, source_type, source_ref_id)` on `alert_source_references`, ensuring a single finding cannot generate duplicate alerts.
 
 ## 2. Correlation
-- Open alerts (`NEW`, `ACKNOWLEDGED`, `IN_REVIEW`, `ESCALATED`) for the same `user_id` and `account_id` sharing at least one `transaction_id` in `alert_source_references` correlate into a single alert, updating severity (`max_severity`) and priority while appending an immutable lifecycle event.
+- Open alerts (`NEW`, `ACKNOWLEDGED`, `IN_REVIEW`, `ESCALATED`) created within the configurable correlation window (`POL-CORR-WINDOW`, default `24` hours) for the same `user_id` and `account_id` sharing at least one `transaction_id` in `alert_source_references` correlate into a single alert.
+- Closed alerts (`RESOLVED`, `DISMISSED`) and alerts outside the correlation window never absorb new findings.
+- `financial_exposure_minor` uses `max(existing, incoming)` when correlating findings on the same transaction to prevent double-counting.
 
 ## 3. Severity vs. Operational Priority
 - **Severity:** `CRITICAL`, `HIGH`, `MEDIUM`, `LOW`, `INFORMATIONAL`.

@@ -4,7 +4,7 @@ import uuid
 from datetime import UTC, datetime, timedelta
 
 from fastapi import status
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
 
@@ -47,6 +47,16 @@ def _as_utc(dt: datetime) -> datetime:
     return dt if dt.tzinfo is not None else dt.replace(tzinfo=UTC)
 
 
+DEFAULT_CORRELATION_WINDOW_HOURS = 24
+
+
+def _get_correlation_window_hours(db: Session) -> int:
+    policy = db.scalar(select(AlertPolicy).where(AlertPolicy.policy_key == "POL-CORR-WINDOW"))
+    if policy and isinstance(policy.config_json.get("window_hours"), int):
+        return max(1, int(policy.config_json["window_hours"]))
+    return DEFAULT_CORRELATION_WINDOW_HOURS
+
+
 def _find_correlatable_open_alert(
     db: Session,
     *,
@@ -54,15 +64,17 @@ def _find_correlatable_open_alert(
     account_id: uuid.UUID | None,
     transaction_ids: list[uuid.UUID],
 ) -> Alert | None:
-    """Find an open alert for the same user/account sharing at least one supporting transaction."""
+    """Find an open alert within the correlation window sharing at least one transaction."""
     if not transaction_ids:
         return None
+    window_cutoff = datetime.now(UTC) - timedelta(hours=_get_correlation_window_hours(db))
     stmt = (
         select(Alert)
         .join(AlertSourceReference, Alert.id == AlertSourceReference.alert_id)
         .where(
             Alert.user_id == user_id,
             Alert.status.in_(OPEN_ALERT_STATUSES),
+            Alert.created_at >= window_cutoff,
             AlertSourceReference.transaction_id.in_(transaction_ids),
         )
         .order_by(Alert.created_at.desc())
@@ -429,6 +441,20 @@ def ingest_trace_alert(
         db.commit()
         db.refresh(alert)
         return alert, created
+    except IntegrityError:
+        db.rollback()
+        existing_ref = db.scalar(
+            select(AlertSourceReference).where(
+                AlertSourceReference.source_module == "ARTHA_TRACE",
+                AlertSourceReference.source_type == "trace_relationship",
+                AlertSourceReference.source_ref_id == str(rel.id),
+            )
+        )
+        if existing_ref is not None:
+            existing_alert = db.get(Alert, existing_ref.alert_id)
+            assert existing_alert is not None
+            return existing_alert, False
+        raise
     except SQLAlchemyError as exc:
         db.rollback()
         raise ArthaError(
@@ -552,14 +578,32 @@ def transition_alert_status(
 
     now = datetime.now(UTC)
     prev_status = alert.status
-    alert.status = to_status
-    alert.updated_at = now
-    if to_status == "ACKNOWLEDGED" and alert.acknowledged_at is None:
-        alert.acknowledged_at = now
+    new_ack = now if (to_status == "ACKNOWLEDGED" and alert.acknowledged_at is None) else alert.acknowledged_at
     if to_status in {"RESOLVED", "DISMISSED"}:
-        alert.resolved_at = now
+        new_resolved = now
     elif to_status == "IN_REVIEW" and prev_status in {"RESOLVED", "DISMISSED"}:
-        alert.resolved_at = None
+        new_resolved = None
+    else:
+        new_resolved = alert.resolved_at
+
+    # Atomic compare-and-swap prevents concurrent transitions from bypassing the state machine
+    res = db.execute(
+        update(Alert)
+        .where(Alert.id == alert.id, Alert.status == prev_status)
+        .values(
+            status=to_status,
+            updated_at=now,
+            acknowledged_at=new_ack,
+            resolved_at=new_resolved,
+        )
+    )
+    if res.rowcount != 1:
+        db.rollback()
+        raise ArthaError(
+            code="CONCURRENT_STATUS_CONFLICT",
+            message="Alert status was modified concurrently; please retry.",
+            status_code=status.HTTP_409_CONFLICT,
+        )
 
     db.add(
         AlertLifecycleEvent(
@@ -597,6 +641,8 @@ def assign_alert(
 ) -> Alert:
     alert = get_alert_for_actor(db, actor=actor, alert_id=alert_id)
     prev_assignee = alert.assigned_analyst_id
+    if prev_assignee == payload.analyst_id:
+        return alert
 
     if payload.analyst_id is not None:
         target_user = db.get(User, payload.analyst_id)
@@ -702,15 +748,32 @@ def escalate_alert(
     db: Session, *, actor: User, alert_id: uuid.UUID, payload: AlertEscalateRequest
 ) -> AlertEscalation:
     alert = get_alert_for_actor(db, actor=actor, alert_id=alert_id)
-    if not is_valid_transition(alert.status, "ESCALATED") and alert.status != "ESCALATED":
+    if alert.status == "ESCALATED":
+        raise ArthaError(
+            code="ALREADY_ESCALATED",
+            message="Alert is already in ESCALATED state.",
+            status_code=status.HTTP_409_CONFLICT,
+        )
+    if not is_valid_transition(alert.status, "ESCALATED"):
         raise ArthaError(
             code="INVALID_STATUS_TRANSITION",
             message=f"Cannot escalate alert from status '{alert.status}'.",
             status_code=status.HTTP_409_CONFLICT,
         )
+    now = datetime.now(UTC)
     prev = alert.status
-    alert.status = "ESCALATED"
-    alert.updated_at = datetime.now(UTC)
+    res = db.execute(
+        update(Alert)
+        .where(Alert.id == alert.id, Alert.status == prev)
+        .values(status="ESCALATED", updated_at=now)
+    )
+    if res.rowcount != 1:
+        db.rollback()
+        raise ArthaError(
+            code="CONCURRENT_STATUS_CONFLICT",
+            message="Alert status was modified concurrently; please retry.",
+            status_code=status.HTTP_409_CONFLICT,
+        )
 
     esc = AlertEscalation(
         alert_id=alert.id,

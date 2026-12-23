@@ -55,6 +55,12 @@
 - **Engine & Service (`artha_alert/`):** Implemented SENTINEL/TRACE alert ingestion, transaction-level correlation, unique source-reference deduplication, `NEW -> ACKNOWLEDGED -> IN_REVIEW -> ESCALATED -> RESOLVED/DISMISSED` state machine, analyst assignment, internal/public comments, escalation, in-app notifications, and SQL dashboard metrics/trends.
 - **Verification:** Documented in `docs/ARTHA_ALERT_*.md` and tested in `tests/test_artha_alert.py`.
 
+## 2026-12-23 — Milestone 5 Security, Correlation & Lifecycle Review
+
+- **Hardening:** Added atomic compare-and-swap status updates (`409 CONCURRENT_STATUS_CONFLICT`), 24h configurable correlation window (`POL-CORR-WINDOW`), `IntegrityError` recovery on TRACE alert ingestion, `409 ALREADY_ESCALATED` guard, and idempotent same-analyst assignment.
+- **Verification:** Documented in `docs/ARTHA_ALERT_SECURITY_REVIEW.md` and tested in `tests/test_artha_alert_security.py`.
+
+
 
 
 
