@@ -1,12 +1,13 @@
-# ARTHA INTEL — Security & Governance Review
+# ARTHA INTEL Security & Privacy Review (Milestone 14)
 
-**Date:** 2026-12-23  
-**Reviewed Module:** `backend/app/modules/artha_intel/`, `0008_artha_intel.py`, `apps/web/src/app/intel/page.tsx`
+**Test Suite:** `tests/test_artha_intel_context.py`
 
-## Verified Controls
-1. **Cross-User Isolation**: `list_intel_findings`, `get_finding_detail`, `get_entity_intel`, `get_transaction_intel`, and `run_intel_analysis` enforce `owner_user_id == actor.id` for non-analyst users; cross-user access returns `403 FORBIDDEN`.
-2. **RBAC on Lead Review**: `POST /v1/intel/findings/{id}/review` requires `analyst` or `admin` (`require_roles`).
-3. **Link Target Ownership**: Linking an `Alert` or `InvestigationCase` validates that the target belongs to the finding's `owner_user_id` (`422 INVALID_LINK_TARGET` otherwise).
-4. **Bounded Execution**: `window_days` (1–365) and `max_transactions` (1–5000) prevent unbounded query exhaustion.
-5. **Idempotency & No Exposure Double-Counting**: `uq_intel_finding_owner_fingerprint` prevents duplicate findings; exposure sums over deduplicated `transaction_id` sets.
-6. **Append-Only Review Audit**: `intel_review_events` + `audit_events` record all analyst triage actions without mutating historical events.
+---
+
+## 1. Verified Controls
+
+1. **Ownership & RBAC:** Cross-user indicator access (`GET /v1/intel/indicators/{id}`) and cross-user case indicator access (`GET /v1/intel/cases/{id}/indicators`) return `403 FORBIDDEN`. Customer attempts to `VERIFIED`/`REJECTED`/`EXPIRED` indicators return `403 FORBIDDEN`.
+2. **Sensitive Identifier Masking:** `bank_account` and `phone` indicators store masked `protected_value` (`****3322`, `987****10`) for search and UI display.
+3. **SSRF & URL Validation:** `http(s)://`, `file://`, `localhost.local`, `127.0.0.1`, `192.168.1.10`, and `169.254.169.254` are blocked with `422`.
+4. **Duplicate & Stale Handling:** Duplicate indicator fingerprints return `409 DUPLICATE_INDICATOR`; `EXPIRED` lifecycle state and `expires_at` support retention/staleness tracking.
+5. **Audit Completeness:** Creation, lifecycle transitions, provider lookups, alert context acknowledgements, and case linkages all emit `intel.*` `AuditEvent` records.

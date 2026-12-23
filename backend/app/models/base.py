@@ -1099,3 +1099,124 @@ class IntelReviewEvent(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=utc_now
     )
+
+
+class IntelIndicator(Base):
+    __tablename__ = "intel_indicators"
+    __table_args__ = (
+        UniqueConstraint(
+            "owner_user_id",
+            "fingerprint",
+            name="uq_intel_indicator_owner_fingerprint",
+        ),
+        Index("idx_intel_indicators_owner_type_status", "owner_user_id", "indicator_type", "verification_status"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    owner_user_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("users.id"), nullable=False, index=True
+    )
+    created_by: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("users.id"), nullable=False
+    )
+    indicator_type: Mapped[str] = mapped_column(String(32), nullable=False)
+    indicator_value: Mapped[str] = mapped_column(String(256), nullable=False)
+    protected_value: Mapped[str] = mapped_column(String(256), nullable=False)
+    fingerprint: Mapped[str] = mapped_column(String(64), nullable=False)
+    source_type: Mapped[str] = mapped_column(String(32), nullable=False)
+    source_name: Mapped[str] = mapped_column(String(128), nullable=False)
+    provenance_json: Mapped[dict[str, object]] = mapped_column(JSONType, nullable=False, default=dict)
+    epistemic_class: Mapped[str] = mapped_column(
+        String(32), nullable=False, default="unverified_intel"
+    )
+    confidence_level: Mapped[str] = mapped_column(String(16), nullable=False, default="low")
+    verification_status: Mapped[str] = mapped_column(String(32), nullable=False, default="NEW")
+    collected_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utc_now
+    )
+    first_observed_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utc_now
+    )
+    last_observed_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utc_now
+    )
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    analyst_notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    linked_alert_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("alerts.id"), nullable=True, index=True
+    )
+    linked_case_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("investigation_cases.id"), nullable=True, index=True
+    )
+    linked_evidence_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("case_evidence.id"), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utc_now
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utc_now, onupdate=utc_now
+    )
+
+
+class IntelContextRelationship(Base):
+    __tablename__ = "intel_context_relationships"
+    __table_args__ = (
+        UniqueConstraint(
+            "owner_user_id",
+            "source_indicator_id",
+            "target_indicator_id",
+            "relationship_type",
+            name="uq_intel_ctx_rel_unique",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    owner_user_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("users.id"), nullable=False, index=True
+    )
+    source_indicator_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("intel_indicators.id"), nullable=False, index=True
+    )
+    target_indicator_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("intel_indicators.id"), nullable=False, index=True
+    )
+    relationship_type: Mapped[str] = mapped_column(String(48), nullable=False)
+    classification: Mapped[str] = mapped_column(String(24), nullable=False, default="observed")
+    source_name: Mapped[str] = mapped_column(String(128), nullable=False)
+    provenance_ref: Mapped[str] = mapped_column(String(256), nullable=False)
+    verification_status: Mapped[str] = mapped_column(String(32), nullable=False, default="NEW")
+    linked_transaction_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("transactions.id"), nullable=True
+    )
+    linked_alert_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("alerts.id"), nullable=True
+    )
+    linked_case_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("investigation_cases.id"), nullable=True
+    )
+    observed_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utc_now
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utc_now
+    )
+
+
+class IntelIndicatorEvent(Base):
+    __tablename__ = "intel_indicator_events"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    indicator_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("intel_indicators.id"), nullable=False, index=True
+    )
+    actor_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("users.id"), nullable=False
+    )
+    action: Mapped[str] = mapped_column(String(64), nullable=False)
+    previous_status: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    new_status: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utc_now
+    )

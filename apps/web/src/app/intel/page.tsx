@@ -71,12 +71,44 @@ interface NetworkIntel {
   analytical_hypotheses: Array<{ tier: string; statement: string }>;
 }
 
+interface IntelIndicator {
+  id: string;
+  indicator_type: string;
+  protected_value: string;
+  source_type: string;
+  source_name: string;
+  epistemic_class: string;
+  confidence_level: string;
+  verification_status: string;
+  analyst_notes: string | null;
+  linked_alert_id: string | null;
+  linked_case_id: string | null;
+  collected_at: string;
+}
+
+interface TraceContextRel {
+  id: string;
+  source_indicator_id: string;
+  target_indicator_id: string;
+  relationship_type: string;
+  classification: string;
+  source_name: string;
+  verification_status: string;
+}
+
 export default function IntelPage() {
   const { accessToken, user } = useAuth();
   const [overview, setOverview] = useState<IntelOverview | null>(null);
   const [findings, setFindings] = useState<IntelFinding[]>([]);
   const [selected, setSelected] = useState<IntelFindingDetail | null>(null);
   const [network, setNetwork] = useState<NetworkIntel | null>(null);
+  const [indicators, setIndicators] = useState<IntelIndicator[]>([]);
+  const [traceContext, setTraceContext] = useState<TraceContextRel[]>([]);
+  const [indicatorQuery, setIndicatorQuery] = useState("");
+  const [newIndType, setNewIndType] = useState("domain");
+  const [newIndValue, setNewIndValue] = useState("");
+  const [newIndSource, setNewIndSource] = useState("analyst_investigation");
+  const [lookupResult, setLookupResult] = useState<string | null>(null);
   const [windowDays, setWindowDays] = useState(30);
   const [reviewFilter, setReviewFilter] = useState("");
   const [observation, setObservation] = useState("");
@@ -94,16 +126,25 @@ export default function IntelPage() {
     setError(null);
     try {
       const qs = reviewFilter ? `?review_status=${reviewFilter}` : "";
-      const [ov, fRes, net] = await Promise.all([
+      const indQs = indicatorQuery ? `?q=${encodeURIComponent(indicatorQuery)}` : "";
+      const [ov, fRes, net, indRes, tcRes] = await Promise.all([
         apiRequest<IntelOverview>("/intel/overview", { token: accessToken }),
         apiRequest<{ items?: IntelFinding[] }>(`/intel/findings${qs}`, {
           token: accessToken,
         }),
         apiRequest<NetworkIntel>("/intel/network", { token: accessToken }),
+        apiRequest<{ items?: IntelIndicator[] }>(`/intel/indicators${indQs}`, {
+          token: accessToken,
+        }).catch(() => ({ items: [] })),
+        apiRequest<{ items?: TraceContextRel[] }>("/intel/trace/context", {
+          token: accessToken,
+        }).catch(() => ({ items: [] })),
       ]);
       setOverview(ov);
       setFindings(fRes.items ?? []);
       setNetwork(net);
+      setIndicators(indRes.items ?? []);
+      setTraceContext(tcRes.items ?? []);
     } catch (err) {
       setError(
         err instanceof ApiError
@@ -113,7 +154,7 @@ export default function IntelPage() {
     } finally {
       setLoading(false);
     }
-  }, [accessToken, reviewFilter]);
+  }, [accessToken, reviewFilter, indicatorQuery]);
 
   useEffect(() => {
     queueMicrotask(() => {
@@ -151,6 +192,69 @@ export default function IntelPage() {
       setSelected(detail);
     } catch (err) {
       setMsg(err instanceof ApiError ? err.message : "Could not load detail.");
+    }
+  };
+
+  const createIndicator = async () => {
+    if (!accessToken || !newIndValue.trim()) return;
+    setMsg(null);
+    try {
+      await apiRequest("/intel/indicators", {
+        method: "POST",
+        token: accessToken,
+        body: {
+          indicator_type: newIndType,
+          indicator_value: newIndValue.trim(),
+          source_name: newIndSource.trim() || "analyst_investigation",
+          source_type: "analyst_submitted",
+          epistemic_class: "unverified_intel",
+        },
+      });
+      setNewIndValue("");
+      await loadIntel();
+      setMsg("Intelligence indicator recorded as NEW (unverified).");
+    } catch (err) {
+      setMsg(err instanceof ApiError ? err.message : "Failed to create indicator.");
+    }
+  };
+
+  const lookupInfra = async () => {
+    if (!accessToken || !newIndValue.trim()) return;
+    setLookupResult(null);
+    try {
+      const res = await apiRequest<{ summary: string; caveat: string }>(
+        "/intel/providers/lookup",
+        {
+          method: "POST",
+          token: accessToken,
+          body: {
+            indicator_type: newIndType === "ip_address" ? "ip_address" : "domain",
+            indicator_value: newIndValue.trim(),
+          },
+        }
+      );
+      setLookupResult(`${res.summary} (${res.caveat})`);
+    } catch (err) {
+      setLookupResult(err instanceof ApiError ? err.message : "Lookup failed.");
+    }
+  };
+
+  const transitionIndicator = async (
+    id: string,
+    newStatus: "UNDER_REVIEW" | "VERIFIED" | "REJECTED" | "EXPIRED"
+  ) => {
+    if (!accessToken) return;
+    setMsg(null);
+    try {
+      await apiRequest(`/intel/indicators/${id}/lifecycle`, {
+        method: "POST",
+        token: accessToken,
+        body: { new_status: newStatus },
+      });
+      await loadIntel();
+      setMsg(`Indicator transitioned to ${newStatus}.`);
+    } catch (err) {
+      setMsg(err instanceof ApiError ? err.message : "Lifecycle update failed.");
     }
   };
 
@@ -418,6 +522,142 @@ export default function IntelPage() {
                 </div>
               )}
             </div>
+          </div>
+
+          <div className="rounded-lg border border-slate-200 bg-white p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="text-sm font-semibold text-slate-900">
+                  Intelligence Indicators &amp; Infrastructure Context ({indicators.length})
+                </h2>
+                <p className="text-xs text-slate-500">
+                  Unverified indicators do not establish criminal activity or common ownership.
+                </p>
+              </div>
+              <input
+                type="search"
+                value={indicatorQuery}
+                onChange={(e) => setIndicatorQuery(e.target.value)}
+                placeholder="Search indicators or source..."
+                className="rounded-md border border-slate-300 px-3 py-1.5 text-xs"
+              />
+            </div>
+
+            <div className="mt-3 flex flex-wrap items-center gap-2 border-b border-slate-100 pb-3">
+              <select
+                value={newIndType}
+                onChange={(e) => setNewIndType(e.target.value)}
+                className="rounded border border-slate-300 px-2.5 py-1.5 text-xs"
+              >
+                <option value="domain">Domain</option>
+                <option value="ip_address">IP Address</option>
+                <option value="counterparty">Counterparty</option>
+                <option value="merchant">Merchant</option>
+                <option value="bank_account">Bank Account</option>
+                <option value="device">Device</option>
+              </select>
+              <input
+                type="text"
+                value={newIndValue}
+                onChange={(e) => setNewIndValue(e.target.value)}
+                placeholder="e.g. pay-verify-synth.example or 198.51.100.42"
+                className="min-w-[240px] flex-1 rounded border border-slate-300 px-2.5 py-1.5 text-xs"
+              />
+              <input
+                type="text"
+                value={newIndSource}
+                onChange={(e) => setNewIndSource(e.target.value)}
+                placeholder="Source name"
+                className="rounded border border-slate-300 px-2.5 py-1.5 text-xs"
+              />
+              <button
+                type="button"
+                onClick={() => void createIndicator()}
+                className="rounded bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-800"
+              >
+                Add Indicator
+              </button>
+              <button
+                type="button"
+                onClick={() => void lookupInfra()}
+                className="rounded border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+              >
+                Infra Lookup
+              </button>
+            </div>
+
+            {lookupResult ? (
+              <div className="mt-2 rounded border border-blue-200 bg-blue-50 px-3 py-2 text-xs text-blue-900">
+                {lookupResult}
+              </div>
+            ) : null}
+
+            {indicators.length === 0 ? (
+              <div className="mt-3">
+                <EmptyState
+                  title="No intelligence indicators recorded"
+                  description="Add an indicator or run an infrastructure lookup to enrich investigations."
+                />
+              </div>
+            ) : (
+              <div className="mt-3 space-y-2">
+                {indicators.map((ind) => (
+                  <div
+                    key={ind.id}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded border border-slate-100 bg-slate-50 px-3 py-2 text-xs"
+                  >
+                    <div>
+                      <span className="font-semibold text-slate-900">
+                        {ind.protected_value}
+                      </span>{" "}
+                      <span className="text-slate-500">
+                        ({ind.indicator_type} · {ind.source_name} · {ind.epistemic_class})
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <StatusBadge value={ind.verification_status} />
+                      {isAnalystOrAdmin ? (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => void transitionIndicator(ind.id, "VERIFIED")}
+                            className="rounded border border-emerald-300 bg-white px-2 py-0.5 text-[11px] font-medium text-emerald-700 hover:bg-emerald-50"
+                          >
+                            Verify
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void transitionIndicator(ind.id, "REJECTED")}
+                            className="rounded border border-rose-300 bg-white px-2 py-0.5 text-[11px] font-medium text-rose-700 hover:bg-rose-50"
+                          >
+                            Reject
+                          </button>
+                        </>
+                      ) : null}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {traceContext.length > 0 ? (
+              <div className="mt-4 border-t border-slate-100 pt-3">
+                <h3 className="text-xs font-semibold text-slate-800">
+                  TRACE Contextual Intelligence Relationships ({traceContext.length})
+                </h3>
+                <div className="mt-1 space-y-1">
+                  {traceContext.map((r) => (
+                    <div
+                      key={r.id}
+                      className="rounded border border-slate-100 bg-slate-50 px-2.5 py-1.5 text-[11px] text-slate-700"
+                    >
+                      <strong>{r.relationship_type}</strong> ({r.classification}) ·{" "}
+                      {r.source_name} · {r.verification_status}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ) : null}
           </div>
         </div>
       )}

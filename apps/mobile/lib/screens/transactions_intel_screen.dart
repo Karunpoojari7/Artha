@@ -18,6 +18,7 @@ class _TransactionsIntelScreenState extends State<TransactionsIntelScreen> {
   List<dynamic> _transactions = const [];
   List<dynamic> _assessments = const [];
   List<dynamic> _intelFindings = const [];
+  List<dynamic> _intelIndicators = const [];
   String _search = '';
 
   @override
@@ -38,17 +39,20 @@ class _TransactionsIntelScreenState extends State<TransactionsIntelScreen> {
         widget.auth.api.request('/transactions?limit=50&offset=0', token: token),
         widget.auth.api.request('/risk/assessments', token: token),
         widget.auth.api.request('/intel/findings', token: token).catchError((_) => {'items': []}),
+        widget.auth.api.request('/intel/indicators', token: token).catchError((_) => {'items': []}),
       ]);
       if (!mounted) return;
       final txRaw = results[0] as Map<String, dynamic>;
       final riskRaw = results[1];
       final intelRaw = results[2] as Map<String, dynamic>;
+      final indRaw = results[3] as Map<String, dynamic>;
       setState(() {
         _transactions = (txRaw['items'] as List<dynamic>?) ?? const [];
         _assessments = riskRaw is Map<String, dynamic>
             ? (riskRaw['items'] as List<dynamic>? ?? const [])
             : (riskRaw as List<dynamic>? ?? const []);
         _intelFindings = (intelRaw['items'] as List<dynamic>?) ?? const [];
+        _intelIndicators = (indRaw['items'] as List<dynamic>?) ?? const [];
         _loading = false;
       });
     } catch (e) {
@@ -166,24 +170,41 @@ class _TransactionsIntelScreenState extends State<TransactionsIntelScreen> {
       );
     }
 
-    if (_intelFindings.isEmpty) return const EmptyPanel(title: 'No ARTHA INTEL findings');
-    return ListView.builder(
+    if (_intelFindings.isEmpty && _intelIndicators.isEmpty) {
+      return const EmptyPanel(title: 'No ARTHA INTEL findings or indicators');
+    }
+    return ListView(
       padding: const EdgeInsets.all(16),
-      itemCount: _intelFindings.length,
-      itemBuilder: (_, i) {
-        final f = _intelFindings[i] as Map<String, dynamic>;
-        return Card(
-          margin: const EdgeInsets.only(bottom: 8),
-          child: ListTile(
-            title: Text('${f['pattern_code']} · ${f['title']}', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-            subtitle: Text(
-              'Priority ${f['intel_score']} · ${(f['explanation'] ?? '').toString()}',
-              style: const TextStyle(fontSize: 11),
+      children: [
+        ..._intelFindings.map((item) {
+          final f = item as Map<String, dynamic>;
+          return Card(
+            margin: const EdgeInsets.only(bottom: 8),
+            child: ListTile(
+              title: Text('${f['pattern_code']} · ${f['title']}', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+              subtitle: Text(
+                'Priority ${f['intel_score']} · ${(f['explanation'] ?? '').toString()}',
+                style: const TextStyle(fontSize: 11),
+              ),
+              trailing: StatusBadge(value: (f['review_status'] ?? 'UNREVIEWED').toString()),
             ),
-            trailing: StatusBadge(value: (f['review_status'] ?? 'UNREVIEWED').toString()),
-          ),
-        );
-      },
+          );
+        }),
+        ..._intelIndicators.map((item) {
+          final ind = item as Map<String, dynamic>;
+          return Card(
+            margin: const EdgeInsets.only(bottom: 8),
+            child: ListTile(
+              title: Text('${ind['protected_value']} (${ind['indicator_type']})', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+              subtitle: Text(
+                '${ind['source_name']} · ${ind['epistemic_class']}',
+                style: const TextStyle(fontSize: 11),
+              ),
+              trailing: StatusBadge(value: (ind['verification_status'] ?? 'NEW').toString()),
+            ),
+          );
+        }),
+      ],
     );
   }
 }

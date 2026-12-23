@@ -112,3 +112,133 @@ class IntelAnalysisResponse(BaseModel):
     deduplicated_exposure_minor: int
     summary_json: dict[str, object]
     created_at: datetime
+
+
+class IntelIndicatorCreateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    indicator_type: Literal[
+        "bank_account",
+        "counterparty",
+        "merchant",
+        "ip_address",
+        "domain",
+        "hosting_asn",
+        "device",
+        "phone",
+        "other",
+    ]
+    indicator_value: str = Field(min_length=1, max_length=256)
+    source_type: Literal[
+        "system_generated",
+        "analyst_submitted",
+        "synthetic_imported",
+        "external_feed",
+    ] = "analyst_submitted"
+    source_name: str = Field(min_length=1, max_length=128)
+    provenance_json: dict[str, object] = Field(default_factory=dict)
+    epistemic_class: Literal[
+        "observed_fact",
+        "derived_indicator",
+        "analyst_hypothesis",
+        "analyst_confirmed",
+        "unverified_intel",
+    ] = "unverified_intel"
+    confidence_level: Literal["low", "medium", "high"] = "low"
+    first_observed_at: datetime | None = None
+    last_observed_at: datetime | None = None
+    expires_at: datetime | None = None
+    analyst_notes: str | None = Field(default=None, max_length=2000)
+    linked_alert_id: uuid.UUID | None = None
+    linked_case_id: uuid.UUID | None = None
+    linked_evidence_id: uuid.UUID | None = None
+
+
+class IntelIndicatorLifecycleRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    new_status: Literal["NEW", "UNDER_REVIEW", "VERIFIED", "REJECTED", "EXPIRED"]
+    notes: str | None = Field(default=None, max_length=2000)
+
+
+class IntelIndicatorEventResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    actor_id: uuid.UUID
+    action: str
+    previous_status: str | None
+    new_status: str | None
+    notes: str | None
+    created_at: datetime
+
+
+class IntelIndicatorResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    owner_user_id: uuid.UUID
+    created_by: uuid.UUID
+    indicator_type: str
+    protected_value: str
+    source_type: str
+    source_name: str
+    provenance_json: dict[str, object]
+    epistemic_class: str
+    confidence_level: str
+    verification_status: str
+    collected_at: datetime
+    first_observed_at: datetime
+    last_observed_at: datetime
+    expires_at: datetime | None
+    analyst_notes: str | None
+    linked_alert_id: uuid.UUID | None
+    linked_case_id: uuid.UUID | None
+    linked_evidence_id: uuid.UUID | None
+    created_at: datetime
+    updated_at: datetime
+
+
+class IntelIndicatorDetailResponse(IntelIndicatorResponse):
+    events: list[IntelIndicatorEventResponse]
+
+
+class IntelInfraLookupRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    indicator_type: Literal["domain", "ip_address"]
+    indicator_value: str = Field(min_length=1, max_length=256)
+
+
+class IntelContextRelationshipCreateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    source_indicator_id: uuid.UUID
+    target_indicator_id: uuid.UUID
+    relationship_type: Literal[
+        "ACCOUNT_TO_COUNTERPARTY",
+        "COUNTERPARTY_TO_DOMAIN",
+        "DOMAIN_TO_IP",
+        "IP_TO_HOSTING_ASN",
+        "CROSS_CASE_ASSOCIATION",
+        "SHARED_INFRASTRUCTURE",
+    ]
+    classification: Literal["observed", "inferred"] = "observed"
+    source_name: str = Field(min_length=1, max_length=128)
+    provenance_ref: str = Field(min_length=1, max_length=256)
+    linked_transaction_id: uuid.UUID | None = None
+    linked_alert_id: uuid.UUID | None = None
+    linked_case_id: uuid.UUID | None = None
+
+
+class IntelCaseLinkRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    case_id: uuid.UUID
+    notes: str | None = Field(default=None, max_length=2000)
+
+
+class IntelAlertAckRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    notes: str | None = Field(default=None, max_length=2000)

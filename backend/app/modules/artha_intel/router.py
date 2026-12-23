@@ -11,12 +11,35 @@ from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.models.base import IntelAnalysis, IntelCorrelation, IntelRecommendation, User
 from app.modules.artha_guard.dependencies import get_current_user, require_roles
+from app.modules.artha_intel.context_service import (
+    acknowledge_alert_intel_context,
+    create_context_relationship,
+    create_indicator,
+    get_alert_intel_context,
+    get_indicator_detail,
+    get_sentinel_assessment_context,
+    get_trace_context_relationships,
+    link_indicator_to_case,
+    list_case_indicators,
+    list_indicators,
+    lookup_infrastructure_context,
+    transition_indicator_lifecycle,
+)
 from app.modules.artha_intel.schemas import (
+    IntelAlertAckRequest,
     IntelAnalysisResponse,
     IntelAnalyzeRequest,
+    IntelCaseLinkRequest,
+    IntelContextRelationshipCreateRequest,
     IntelCorrelationResponse,
     IntelFindingDetailResponse,
     IntelFindingResponse,
+    IntelIndicatorCreateRequest,
+    IntelIndicatorDetailResponse,
+    IntelIndicatorEventResponse,
+    IntelIndicatorLifecycleRequest,
+    IntelIndicatorResponse,
+    IntelInfraLookupRequest,
     IntelRecommendationResponse,
     IntelReviewEventResponse,
     IntelReviewRequest,
@@ -188,4 +211,162 @@ def list_history(
     items = db.scalars(stmt.order_by(desc(IntelAnalysis.created_at)).limit(limit)).all()
     return {
         "items": [IntelAnalysisResponse.model_validate(a).model_dump(mode="json") for a in items]
+    }
+
+
+@intel_router.post(
+    "/indicators",
+    response_model=IntelIndicatorResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def create_intel_indicator(
+    payload: IntelIndicatorCreateRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> IntelIndicatorResponse:
+    ind = create_indicator(db, actor=current_user, payload=payload)
+    return IntelIndicatorResponse.model_validate(ind)
+
+
+@intel_router.get("/indicators")
+def list_intel_indicators(
+    q: str | None = Query(default=None, max_length=128),
+    indicator_type: str | None = Query(default=None, max_length=32),
+    verification_status: str | None = Query(default=None, max_length=32),
+    limit: int = Query(default=50, ge=1, le=200),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict[str, object]:
+    items = list_indicators(
+        db,
+        actor=current_user,
+        q=q,
+        indicator_type=indicator_type,
+        verification_status=verification_status,
+        limit=limit,
+    )
+    return {
+        "items": [IntelIndicatorResponse.model_validate(i).model_dump(mode="json") for i in items],
+        "total": len(items),
+    }
+
+
+@intel_router.get("/indicators/{indicator_id}", response_model=IntelIndicatorDetailResponse)
+def get_intel_indicator(
+    indicator_id: uuid.UUID,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> IntelIndicatorDetailResponse:
+    ind, events = get_indicator_detail(db, actor=current_user, indicator_id=indicator_id)
+    base = IntelIndicatorResponse.model_validate(ind).model_dump()
+    return IntelIndicatorDetailResponse(
+        **base,
+        events=[IntelIndicatorEventResponse.model_validate(e) for e in events],
+    )
+
+
+@intel_router.post("/indicators/{indicator_id}/lifecycle", response_model=IntelIndicatorResponse)
+def transition_intel_indicator(
+    indicator_id: uuid.UUID,
+    payload: IntelIndicatorLifecycleRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> IntelIndicatorResponse:
+    ind = transition_indicator_lifecycle(
+        db, actor=current_user, indicator_id=indicator_id, payload=payload
+    )
+    return IntelIndicatorResponse.model_validate(ind)
+
+
+@intel_router.post("/indicators/{indicator_id}/link-case", response_model=IntelIndicatorResponse)
+def link_intel_indicator_to_case(
+    indicator_id: uuid.UUID,
+    payload: IntelCaseLinkRequest,
+    current_user: User = Depends(require_roles("analyst", "admin")),
+    db: Session = Depends(get_db),
+) -> IntelIndicatorResponse:
+    ind = link_indicator_to_case(
+        db, actor=current_user, indicator_id=indicator_id, case_id=payload.case_id, notes=payload.notes
+    )
+    return IntelIndicatorResponse.model_validate(ind)
+
+
+@intel_router.post("/providers/lookup")
+def lookup_intel_provider(
+    payload: IntelInfraLookupRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict[str, object]:
+    return lookup_infrastructure_context(
+        db,
+        actor=current_user,
+        indicator_type=payload.indicator_type,
+        indicator_value=payload.indicator_value,
+    )
+
+
+@intel_router.post("/relationships", status_code=status.HTTP_201_CREATED)
+def create_intel_relationship(
+    payload: IntelContextRelationshipCreateRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict[str, object]:
+    rel = create_context_relationship(db, actor=current_user, payload=payload)
+    return {
+        "id": str(rel.id),
+        "relationship_type": rel.relationship_type,
+        "classification": rel.classification,
+        "verification_status": rel.verification_status,
+    }
+
+
+@intel_router.get("/trace/context")
+def get_intel_trace_context(
+    limit: int = Query(default=50, ge=1, le=200),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict[str, object]:
+    return get_trace_context_relationships(db, actor=current_user, limit=limit)
+
+
+@intel_router.get("/sentinel/{assessment_id}/context")
+def get_intel_sentinel_context(
+    assessment_id: uuid.UUID,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict[str, object]:
+    return get_sentinel_assessment_context(db, actor=current_user, assessment_id=assessment_id)
+
+
+@intel_router.get("/alerts/{alert_id}/context")
+def get_intel_alert_context_endpoint(
+    alert_id: uuid.UUID,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict[str, object]:
+    return get_alert_intel_context(db, actor=current_user, alert_id=alert_id)
+
+
+@intel_router.post("/alerts/{alert_id}/acknowledge-context")
+def acknowledge_intel_alert_context_endpoint(
+    alert_id: uuid.UUID,
+    payload: IntelAlertAckRequest,
+    current_user: User = Depends(require_roles("analyst", "admin")),
+    db: Session = Depends(get_db),
+) -> dict[str, object]:
+    return acknowledge_alert_intel_context(
+        db, actor=current_user, alert_id=alert_id, notes=payload.notes
+    )
+
+
+@intel_router.get("/cases/{case_id}/indicators")
+def get_case_intel_indicators(
+    case_id: uuid.UUID,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict[str, object]:
+    items = list_case_indicators(db, actor=current_user, case_id=case_id)
+    return {
+        "items": [IntelIndicatorResponse.model_validate(i).model_dump(mode="json") for i in items],
+        "total": len(items),
     }
