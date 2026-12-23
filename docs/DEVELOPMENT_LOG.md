@@ -182,3 +182,8 @@
 ## Milestone 17 — Enterprise Web Analyst Console: Investigation Workflow & E2E Validation
 - **Web Workspace Enhancements (`apps/web/src/app/`):** Added `NEW` INTEL indicator summary on Dashboard (`/`), inferred INTEL transaction context panel on `/transactions`, and cluster/cycle signals + separate contextual intelligence edges on `/trace`.
 - **Playwright Live E2E (`apps/web/e2e/artha_live.spec.ts`):** Extended full analyst workflow to include `/alerts` and `/intel` multi-source `Compare Sources` conflict detection (`CONFLICT DETECTED`) alongside CONNECT, Transactions, SENTINEL, TRACE, Cases, and session lifecycle.
+
+## Milestone 18 — Enterprise Security Assurance, Privacy & Compliance Readiness
+- **Remediation (`M18-01`):** Added `auth_rate_limiter.check(...)` to `/v1/auth/register` and `/v1/auth/refresh` in `artha_guard/router.py` keyed on `request.client.host` (resistant to `X-Forwarded-For` spoofing).
+- **Security Assurance Tests (`tests/test_security_assurance_m18.py`):** Verified JWT `alg=none` rejection, disabled-account denial, mass-assignment prevention, security headers, SQLi parameterization, IDOR denial, and refresh rate-limit enforcement.
+- **Compliance & Supply Chain:** Verified `npm audit --omit=dev` (`0` vulnerabilities) and documented DPDP Act 2023, RBI, and CERT-In 2022 technical readiness vs. legal/operational gaps.

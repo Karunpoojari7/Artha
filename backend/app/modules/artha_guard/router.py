@@ -35,7 +35,11 @@ users_router = APIRouter(prefix="/users", tags=["ARTHA GUARD - Users"])
     response_model=UserProfileResponse,
     status_code=status.HTTP_201_CREATED,
 )
-def register(payload: RegisterRequest, db: Session = Depends(get_db)) -> UserProfileResponse:
+def register(
+    payload: RegisterRequest, request: Request, db: Session = Depends(get_db)
+) -> UserProfileResponse:
+    client_host = request.client.host if request.client else "unknown"
+    auth_rate_limiter.check(f"register:{client_host}:{payload.email.lower()}")
     user = register_user(db, payload)
     return UserProfileResponse.model_validate(user)
 
@@ -50,7 +54,11 @@ def login(
 
 
 @auth_router.post("/refresh", response_model=TokenResponse)
-def refresh(payload: RefreshRequest, db: Session = Depends(get_db)) -> TokenResponse:
+def refresh(
+    payload: RefreshRequest, request: Request, db: Session = Depends(get_db)
+) -> TokenResponse:
+    client_host = request.client.host if request.client else "unknown"
+    auth_rate_limiter.check(f"refresh:{client_host}")
     return rotate_refresh_token(db, payload.refresh_token)
 
 
