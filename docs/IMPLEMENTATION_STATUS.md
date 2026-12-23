@@ -12,7 +12,7 @@
 | ARTHA GUARD (Auth, RBAC, Ownership, Audit) | Tested | Argon2id, JWT access + rotating refresh tokens with reuse detection, RBAC, BOLA/IDOR guards, `audit_events` |
 | ARTHA CONNECT (Synthetic Data, CSV Import, Consent) | Tested | Security & data-integrity reviewed (`MILESTONE_2_SECURITY_REVIEW.md`); live PostgreSQL verification pending Docker |
 | ARTHA SENTINEL (Rules, Features, Anomaly Engine) | Tested | Security & ML validated (`MILESTONE_3_SECURITY_AND_MODEL_REVIEW.md`); live PostgreSQL verification pending Docker |
-| ARTHA TRACE (Relationship Graph & Money Trail) | Tested | Entity resolution, NetworkX graph, bounded forward/backward tracing, cycles, components, SENTINEL correlation (`/v1/trace/*`) |
+| ARTHA TRACE (Relationship Graph & Money Trail) | Tested | Graph integrity & security reviewed (`MILESTONE_4_SECURITY_REVIEW.md`); live PostgreSQL verification pending Docker |
 | ARTHA ALERT, ARTHA INTEL & ARTHA RESPONSE | Planned | Next milestones |
 | ARTHA SENTINEL (Rules, Features, Anomaly Engine) | Planned | Milestone 3 |
 | ARTHA ALERT & ARTHA INTEL | Planned | Milestone 4 |

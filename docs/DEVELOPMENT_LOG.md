@@ -44,6 +44,12 @@
 - **Graph & Entity Resolution (`intelligence/trace_graph.py`):** Implemented identifier normalization without fuzzy merging, generic identifier confidence down-weighting, NetworkX `MultiDiGraph` construction, bounded forward/backward multi-hop tracing, shared counterparties, high-connectivity, pass-through leads, bounded cycles, and connected components.
 - **API & SENTINEL Correlation (`artha_trace/`):** Implemented `/v1/trace/*` endpoints with strict user ownership, bounded traversal, read-only SENTINEL assessment correlation, and audit logging.
 
+## 2026-12-23 — Milestone 4 Graph Integrity & Security Review
+
+- **Hardening:** Purged stale `TraceEntity` / `TraceEntityEvidence` on rebuild after disconnection, added `SQLAlchemyError` rollback protection, enforced `Literal` enum validation on node/edge queries, and added date/amount range validation on `MoneyTraceRequest`.
+- **Verification:** Documented in `docs/MILESTONE_4_SECURITY_REVIEW.md` and tested in `tests/test_artha_trace_security.py`.
+
+
 
 
 

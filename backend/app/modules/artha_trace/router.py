@@ -1,6 +1,7 @@
 """FastAPI router for ARTHA TRACE (/v1/trace/*)."""
 
 import uuid
+from typing import Literal
 
 from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.orm import Session
@@ -56,7 +57,10 @@ def get_graph_summary(
 
 @trace_router.get("/graph/nodes", response_model=list[TraceEntityResponse])
 def get_graph_nodes(
-    entity_type: str | None = None,
+    entity_type: Literal[
+        "account", "counterparty", "beneficiary", "merchant", "transaction", "connection"
+    ]
+    | None = None,
     limit: int = Query(default=50, ge=1, le=200),
     offset: int = Query(default=0, ge=0),
     current_user: User = Depends(get_current_user),
@@ -70,7 +74,14 @@ def get_graph_nodes(
 
 @trace_router.get("/graph/edges", response_model=list[TraceRelationshipResponse])
 def get_graph_edges(
-    relationship_type: str | None = None,
+    relationship_type: Literal[
+        "TRANSFERRED_TO",
+        "RECEIVED_FROM",
+        "SHARES_COUNTERPARTY",
+        "ASSOCIATED_WITH",
+        "LINKED_TO_TRANSACTION",
+    ]
+    | None = None,
     limit: int = Query(default=50, ge=1, le=200),
     offset: int = Query(default=0, ge=0),
     current_user: User = Depends(get_current_user),

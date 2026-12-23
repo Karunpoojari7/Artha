@@ -12,5 +12,5 @@ ARTHA TRACE reconstructs authorized financial relationships and bounded money-tr
 
 ## 3. Security & Isolation
 - Graphs are built per `user_id` from `FinancialConnection.status == "active"` records only.
-- Disconnected connections are excluded on graph rebuild.
+- Disconnected connections and their orphaned `TraceEntity` / `TraceEntityEvidence` records are purged on graph rebuild, and failed rebuilds roll back atomically to preserve the prior graph state.
 - All endpoints enforce ARTHA GUARD authentication, `enforce_ownership`, bounded traversal (`max_hops <= 5`, `max_paths <= 50`), and audit logging.

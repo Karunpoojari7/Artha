@@ -5,7 +5,7 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 class GraphBuildResponse(BaseModel):
@@ -67,6 +67,18 @@ class MoneyTraceRequest(BaseModel):
     max_amount_minor: int | None = Field(default=None, ge=0)
     exclude_types: list[str] = Field(default_factory=list, max_length=10)
     max_paths: int = Field(default=25, ge=1, le=50)
+
+    @model_validator(mode="after")
+    def validate_ranges(self) -> "MoneyTraceRequest":
+        if self.from_ts and self.to_ts and self.from_ts > self.to_ts:
+            raise ValueError("from_ts must not be later than to_ts.")
+        if (
+            self.min_amount_minor is not None
+            and self.max_amount_minor is not None
+            and self.min_amount_minor > self.max_amount_minor
+        ):
+            raise ValueError("min_amount_minor must not exceed max_amount_minor.")
+        return self
 
 
 class MoneyTraceResponse(BaseModel):

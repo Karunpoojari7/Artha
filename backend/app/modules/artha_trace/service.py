@@ -19,6 +19,7 @@ from intelligence.trace_graph import (
     trace_money_paths,
 )
 from sqlalchemy import delete, select
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.core.errors import ArthaError
@@ -172,155 +173,187 @@ def _load_sentinel_refs_by_txn(
 
 def build_user_graph(db: Session, *, user: User) -> TraceGraphBuild:
     """Incrementally build or refresh the user-scoped financial relationship graph."""
-    rows = _load_authorized_transactions(db, user_id=user.id)
-    txn_ids = [t.id for t, _, _ in rows]
-    sentinel_by_txn = _load_sentinel_refs_by_txn(db, user_id=user.id, txn_ids=txn_ids)
+    try:
+        rows = _load_authorized_transactions(db, user_id=user.id)
+        txn_ids = [t.id for t, _, _ in rows]
+        sentinel_by_txn = _load_sentinel_refs_by_txn(db, user_id=user.id, txn_ids=txn_ids)
 
-    entity_cache: dict[tuple[str, str], TraceEntity] = {}
-    evidence_seen: set[tuple[uuid.UUID, uuid.UUID, str]] = set()
-    rel_agg: dict[tuple[uuid.UUID, uuid.UUID, str], dict[str, object]] = {}
+        entity_cache: dict[tuple[str, str], TraceEntity] = {}
+        evidence_seen: set[tuple[uuid.UUID, uuid.UUID, str]] = set()
+        rel_agg: dict[tuple[uuid.UUID, uuid.UUID, str], dict[str, object]] = {}
 
-    for txn, account, conn in rows:
-        acct_entity = _upsert_entity(
-            db,
-            user_id=user.id,
-            entity_type="account",
-            canonical_key=f"acct:{account.id}",
-            display_label=account.account_token,
-            resolution_kind="confirmed",
-            confidence=Decimal("1.00"),
-            rationale="Confirmed bank account token from authorized connection.",
-            source_ref=f"connection:{conn.id}",
-            account_id=account.id,
-            connection_id=conn.id,
-            cache=entity_cache,
-        )
-        _upsert_entity_evidence(
-            db,
-            entity_id=acct_entity.id,
-            transaction_id=txn.id,
-            evidence_role="account_participant",
-            seen=evidence_seen,
-        )
+        for txn, account, conn in rows:
+            if txn.direction not in {"debit", "credit"}:
+                continue
 
-        # Resolve counterparty / merchant entity
-        cp_entity: TraceEntity | None = None
-        if txn.merchant_name:
-            canon_key, res_kind, conf, rat = classify_counterparty_resolution(txn.merchant_name)
-            cp_entity = _upsert_entity(
+            acct_entity = _upsert_entity(
                 db,
                 user_id=user.id,
-                entity_type="merchant",
-                canonical_key=f"merchant:{canon_key}",
-                display_label=txn.merchant_name,
-                resolution_kind=res_kind,
-                confidence=conf,
-                rationale=rat,
-                source_ref=txn.source,
+                entity_type="account",
+                canonical_key=f"acct:{account.id}",
+                display_label=account.account_token,
+                resolution_kind="confirmed",
+                confidence=Decimal("1.00"),
+                rationale="Confirmed bank account token from authorized connection.",
+                source_ref=f"connection:{conn.id}",
+                account_id=account.id,
+                connection_id=conn.id,
                 cache=entity_cache,
             )
-        elif txn.counterparty:
-            canon_key, res_kind, conf, rat = classify_counterparty_resolution(txn.counterparty)
-            cp_entity = _upsert_entity(
-                db,
-                user_id=user.id,
-                entity_type="counterparty",
-                canonical_key=f"cp:{canon_key}",
-                display_label=txn.counterparty,
-                resolution_kind=res_kind,
-                confidence=conf,
-                rationale=rat,
-                source_ref=txn.source,
-                cache=entity_cache,
-            )
-
-        if cp_entity is not None:
             _upsert_entity_evidence(
                 db,
-                entity_id=cp_entity.id,
+                entity_id=acct_entity.id,
                 transaction_id=txn.id,
-                evidence_role="counterparty_participant",
+                evidence_role="account_participant",
                 seen=evidence_seen,
             )
 
-            if txn.direction == "debit":
-                src_id, tgt_id, rel_type = acct_entity.id, cp_entity.id, "TRANSFERRED_TO"
-            else:
-                src_id, tgt_id, rel_type = cp_entity.id, acct_entity.id, "RECEIVED_FROM"
+            # Resolve counterparty / merchant entity
+            cp_entity: TraceEntity | None = None
+            if txn.merchant_name:
+                canon_key, res_kind, conf, rat = classify_counterparty_resolution(txn.merchant_name)
+                cp_entity = _upsert_entity(
+                    db,
+                    user_id=user.id,
+                    entity_type="merchant",
+                    canonical_key=f"merchant:{canon_key}",
+                    display_label=txn.merchant_name,
+                    resolution_kind=res_kind,
+                    confidence=conf,
+                    rationale=rat,
+                    source_ref=txn.source,
+                    cache=entity_cache,
+                )
+            elif txn.counterparty:
+                canon_key, res_kind, conf, rat = classify_counterparty_resolution(txn.counterparty)
+                cp_entity = _upsert_entity(
+                    db,
+                    user_id=user.id,
+                    entity_type="counterparty",
+                    canonical_key=f"cp:{canon_key}",
+                    display_label=txn.counterparty,
+                    resolution_kind=res_kind,
+                    confidence=conf,
+                    rationale=rat,
+                    source_ref=txn.source,
+                    cache=entity_cache,
+                )
 
-            rkey = (src_id, tgt_id, rel_type)
-            ts = _as_utc(txn.occurred_at)
-            if rkey not in rel_agg:
-                rel_agg[rkey] = {
-                    "count": 0,
-                    "amount_minor": 0,
-                    "first_ts": ts,
-                    "last_ts": ts,
-                    "provenance": txn.source,
-                    "confidence": cp_entity.confidence,
-                    "txn_ids": [],
-                    "assessments": [],
-                }
-            agg = rel_agg[rkey]
-            agg["count"] = int(agg["count"]) + 1
-            agg["amount_minor"] = int(agg["amount_minor"]) + txn.amount_minor
-            agg["first_ts"] = min(agg["first_ts"], ts)
-            agg["last_ts"] = max(agg["last_ts"], ts)
-            txn_list: list[str] = agg["txn_ids"]  # type: ignore[assignment]
-            if str(txn.id) not in txn_list:
-                txn_list.append(str(txn.id))
-            if txn.id in sentinel_by_txn:
-                ass_list: list[dict[str, object]] = agg["assessments"]  # type: ignore[assignment]
-                ass_list.extend(sentinel_by_txn[txn.id])
+            if cp_entity is not None:
+                _upsert_entity_evidence(
+                    db,
+                    entity_id=cp_entity.id,
+                    transaction_id=txn.id,
+                    evidence_role="counterparty_participant",
+                    seen=evidence_seen,
+                )
 
-    # Refresh relationships cleanly for active authorized connections
-    db.execute(delete(TraceRelationship).where(TraceRelationship.user_id == user.id))
-    db.flush()
+                if txn.direction == "debit":
+                    src_id, tgt_id, rel_type = acct_entity.id, cp_entity.id, "TRANSFERRED_TO"
+                else:
+                    src_id, tgt_id, rel_type = cp_entity.id, acct_entity.id, "RECEIVED_FROM"
 
-    for (src_id, tgt_id, rel_type), agg in rel_agg.items():
-        db.add(
-            TraceRelationship(
-                user_id=user.id,
-                source_entity_id=src_id,
-                target_entity_id=tgt_id,
-                relationship_type=rel_type,
-                transaction_count=int(agg["count"]),
-                total_amount_minor=int(agg["amount_minor"]),
-                first_observed_at=agg["first_ts"],  # type: ignore[arg-type]
-                last_observed_at=agg["last_ts"],  # type: ignore[arg-type]
-                source_provenance=str(agg["provenance"]),
-                confidence=agg["confidence"],  # type: ignore[arg-type]
-                supporting_transaction_ids=agg["txn_ids"],  # type: ignore[arg-type]
-                assessment_refs=agg["assessments"],  # type: ignore[arg-type]
-            )
+                rkey = (src_id, tgt_id, rel_type)
+                ts = _as_utc(txn.occurred_at)
+                if rkey not in rel_agg:
+                    rel_agg[rkey] = {
+                        "count": 0,
+                        "amount_minor": 0,
+                        "first_ts": ts,
+                        "last_ts": ts,
+                        "provenance": txn.source,
+                        "confidence": cp_entity.confidence,
+                        "txn_ids": [],
+                        "assessments": [],
+                    }
+                agg = rel_agg[rkey]
+                agg["count"] = int(agg["count"]) + 1
+                agg["amount_minor"] = int(agg["amount_minor"]) + txn.amount_minor
+                agg["first_ts"] = min(agg["first_ts"], ts)
+                agg["last_ts"] = max(agg["last_ts"], ts)
+                txn_list: list[str] = agg["txn_ids"]  # type: ignore[assignment]
+                if str(txn.id) not in txn_list:
+                    txn_list.append(str(txn.id))
+                if txn.id in sentinel_by_txn:
+                    ass_list: list[dict[str, object]] = agg["assessments"]  # type: ignore[assignment]
+                    ass_list.extend(sentinel_by_txn[txn.id])
+
+        # Refresh relationships cleanly for active authorized connections
+        db.execute(delete(TraceRelationship).where(TraceRelationship.user_id == user.id))
+        db.flush()
+
+        # Remove stale entities & entity evidence from disconnected/deleted connections
+        active_entity_ids = [e.id for e in entity_cache.values()]
+        stale_entity_ids = list(
+            db.scalars(
+                select(TraceEntity.id).where(
+                    TraceEntity.user_id == user.id,
+                    TraceEntity.id.notin_(active_entity_ids)
+                    if active_entity_ids
+                    else True,
+                )
+            ).all()
         )
+        if stale_entity_ids:
+            db.execute(
+                delete(TraceEntityEvidence).where(
+                    TraceEntityEvidence.entity_id.in_(stale_entity_ids)
+                )
+            )
+            db.execute(delete(TraceEntity).where(TraceEntity.id.in_(stale_entity_ids)))
+            db.flush()
 
-    node_count = len(entity_cache)
-    edge_count = len(rel_agg)
-    last_txn_at = max((_as_utc(t.occurred_at) for t, _, _ in rows), default=None)
+        for (src_id, tgt_id, rel_type), agg in rel_agg.items():
+            db.add(
+                TraceRelationship(
+                    user_id=user.id,
+                    source_entity_id=src_id,
+                    target_entity_id=tgt_id,
+                    relationship_type=rel_type,
+                    transaction_count=int(agg["count"]),
+                    total_amount_minor=int(agg["amount_minor"]),
+                    first_observed_at=agg["first_ts"],  # type: ignore[arg-type]
+                    last_observed_at=agg["last_ts"],  # type: ignore[arg-type]
+                    source_provenance=str(agg["provenance"]),
+                    confidence=agg["confidence"],  # type: ignore[arg-type]
+                    supporting_transaction_ids=agg["txn_ids"],  # type: ignore[arg-type]
+                    assessment_refs=agg["assessments"],  # type: ignore[arg-type]
+                )
+            )
 
-    build = TraceGraphBuild(
-        user_id=user.id,
-        graph_version=GRAPH_VERSION,
-        status="completed",
-        node_count=node_count,
-        edge_count=edge_count,
-        transaction_count=len(rows),
-        last_transaction_at=last_txn_at,
-        metadata_json={"incremental": True, "active_connections_only": True},
-    )
-    db.add(build)
-    record_audit_event(
-        db,
-        actor_id=user.id,
-        action="trace.graph_built",
-        resource_type="trace_graph_build",
-        resource_id=str(build.id),
-        metadata={"nodes": node_count, "edges": edge_count, "transactions": len(rows)},
-    )
-    db.commit()
-    db.refresh(build)
-    return build
+        node_count = len(entity_cache)
+        edge_count = len(rel_agg)
+        last_txn_at = max((_as_utc(t.occurred_at) for t, _, _ in rows), default=None)
+
+        build = TraceGraphBuild(
+            user_id=user.id,
+            graph_version=GRAPH_VERSION,
+            status="completed",
+            node_count=node_count,
+            edge_count=edge_count,
+            transaction_count=len(rows),
+            last_transaction_at=last_txn_at,
+            metadata_json={"incremental": True, "active_connections_only": True},
+        )
+        db.add(build)
+        record_audit_event(
+            db,
+            actor_id=user.id,
+            action="trace.graph_built",
+            resource_type="trace_graph_build",
+            resource_id=str(build.id),
+            metadata={"nodes": node_count, "edges": edge_count, "transactions": len(rows)},
+        )
+        db.commit()
+        db.refresh(build)
+        return build
+    except SQLAlchemyError as exc:
+        db.rollback()
+        raise ArthaError(
+            code="GRAPH_BUILD_FAILED",
+            message="Graph build failed due to a database error; previous graph state preserved.",
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+        ) from exc
 
 
 def _build_runtime_graph(db: Session, *, user_id: uuid.UUID):
@@ -357,8 +390,10 @@ def _build_runtime_graph(db: Session, *, user_id: uuid.UUID):
 
         if txn.direction == "debit":
             src_id, tgt_id, rel_type = acct_eid, cp_eid, "TRANSFERRED_TO"
-        else:
+        elif txn.direction == "credit":
             src_id, tgt_id, rel_type = cp_eid, acct_eid, "RECEIVED_FROM"
+        else:
+            continue
 
         edges.append(
             GraphTxnEdge(
