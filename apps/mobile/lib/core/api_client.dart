@@ -1,0 +1,139 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:math';
+
+import 'package:http/http.dart' as http;
+
+class ApiException implements Exception {
+  final String message;
+  final String code;
+  final int statusCode;
+
+  ApiException(this.message, {this.code = 'API_ERROR', this.statusCode = 500});
+
+  @override
+  String toString() => message;
+}
+
+typedef RefreshTokenCallback = Future<String?> Function();
+
+class ArthaApiClient {
+  static const String defaultBaseUrl = String.fromEnvironment(
+    'ARTHA_API_BASE_URL',
+    defaultValue: 'http://10.0.2.2:8000/v1',
+  );
+
+  final String baseUrl;
+  final http.Client _http;
+  final Random _rand = Random();
+  RefreshTokenCallback? onRefreshToken;
+  void Function()? onUnauthorized;
+
+  ArthaApiClient({
+    String? baseUrl,
+    http.Client? httpClient,
+  })  : baseUrl = (baseUrl ?? defaultBaseUrl).replaceAll(RegExp(r'/$'), ''),
+        _http = httpClient ?? http.Client();
+
+  String _correlationId() {
+    final ts = DateTime.now().millisecondsSinceEpoch.toRadixString(16);
+    final r = _rand.nextInt(0xFFFFFF).toRadixString(16).padLeft(6, '0');
+    return 'mob-$ts-$r';
+  }
+
+  Future<dynamic> request(
+    String path, {
+    String method = 'GET',
+    String? token,
+    Map<String, dynamic>? body,
+    bool retried = false,
+  }) async {
+    final uri = Uri.parse('$baseUrl$path');
+    final headers = <String, String>{
+      'X-Correlation-ID': _correlationId(),
+      'Accept': 'application/json',
+    };
+    if (token != null && token.isNotEmpty) {
+      headers['Authorization'] = 'Bearer $token';
+    }
+    String? encodedBody;
+    if (body != null) {
+      headers['Content-Type'] = 'application/json';
+      encodedBody = jsonEncode(body);
+    }
+
+    late http.Response res;
+    switch (method.toUpperCase()) {
+      case 'POST':
+        res = await _http.post(uri, headers: headers, body: encodedBody);
+      case 'PATCH':
+        res = await _http.patch(uri, headers: headers, body: encodedBody);
+      case 'DELETE':
+        res = await _http.delete(uri, headers: headers, body: encodedBody);
+      default:
+        res = await _http.get(uri, headers: headers);
+    }
+
+    if (res.statusCode == 401 &&
+        token != null &&
+        !retried &&
+        !path.startsWith('/auth/') &&
+        onRefreshToken != null) {
+      final newToken = await onRefreshToken!();
+      if (newToken != null && newToken.isNotEmpty) {
+        return request(
+          path,
+          method: method,
+          token: newToken,
+          body: body,
+          retried: true,
+        );
+      }
+    }
+
+    if (res.statusCode == 401 && !path.startsWith('/auth/')) {
+      onUnauthorized?.call();
+    }
+
+    if (res.statusCode == 204 || res.body.isEmpty) {
+      return null;
+    }
+
+    final decoded = jsonDecode(res.body);
+    if (res.statusCode >= 400) {
+      String message = 'Request failed (${res.statusCode})';
+      String code = 'API_ERROR';
+      if (decoded is Map<String, dynamic>) {
+        final err = decoded['error'];
+        if (err is Map<String, dynamic>) {
+          message = (err['message'] ?? message).toString();
+          code = (err['code'] ?? code).toString();
+        } else if (decoded['detail'] is String) {
+          message = decoded['detail'] as String;
+        }
+      }
+      throw ApiException(message, code: code, statusCode: res.statusCode);
+    }
+
+    return decoded;
+  }
+
+  Future<List<int>> downloadBytes(String path, {required String token}) async {
+    final uri = Uri.parse('$baseUrl$path');
+    final res = await _http.get(
+      uri,
+      headers: {
+        'Authorization': 'Bearer $token',
+        'X-Correlation-ID': _correlationId(),
+      },
+    );
+    if (res.statusCode == 401) {
+      onUnauthorized?.call();
+    }
+    if (res.statusCode >= 400) {
+      throw ApiException('Unable to download evidence (${res.statusCode})',
+          statusCode: res.statusCode);
+    }
+    return res.bodyBytes;
+  }
+}

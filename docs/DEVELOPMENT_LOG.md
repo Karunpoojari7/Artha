@@ -109,3 +109,9 @@
 - **Intelligence Engine (`artha_intel/`):** Implemented 12 deterministic pattern detectors (`INTEL-PAT-01`..`12`), cross-module correlation without exposure double-counting, TRACE network intelligence (`OBSERVED`/`INFERRED`/`HYPOTHESIS`), and transparent `intel-score-v1.0` lead prioritization.
 - **API & Web Console:** Mounted `/v1/intel/*` in `main.py` and integrated `apps/web/src/app/intel/page.tsx` into the Analyst Console.
 - **Verification:** Added `tests/test_artha_intel.py` and `apps/web/src/__tests__/intel.test.tsx`.
+
+## 2026-12-23 — Milestone 11: Mobile Analyst Application (`apps/mobile`)
+
+- **Flutter App (`apps/mobile`):** Scaffolded Android-targeted Flutter 3.50.1 / Dart 3.14.0 application with enterprise light theme, responsive `NavigationRail` (tablet) / `NavigationBar` (phone), `FlutterSecureStorageStore`, and single-flight `Completer` refresh-token rotation in `AuthController`.
+- **Workspaces Connected to `/v1`:** Implemented Login, Overview Dashboard, Alerts (filter + confirmation dialogs + role-gated escalation), Cases (timeline + evidence integrity check without caching), Transactions/SENTINEL/INTEL segmented view, TRACE relationship explorer, and In-App Notifications.
+- **Verification & Docs:** Added `test/auth_and_api_test.dart` and `test/widget_flows_test.dart`, authored `docs/ARTHA_MOBILE_*.md`, and documented Android SDK absence for APK compilation.
