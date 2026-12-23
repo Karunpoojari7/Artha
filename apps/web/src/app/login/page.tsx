@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Lock, Shield } from "lucide-react";
+import { Lock, Shield, ShieldCheck } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { ApiError } from "@/lib/api";
 
@@ -37,10 +37,10 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-slate-50 px-4">
+    <div className="flex min-h-screen flex-col items-center justify-center bg-[#F8FAFC] px-4 py-8">
       <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-8 shadow-sm">
         <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#0F172A] text-white">
+          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#0B1324] text-white shadow-xs">
             <Shield className="h-5 w-5" />
           </div>
           <div>
@@ -48,7 +48,7 @@ export default function LoginPage() {
               ARTHA Analyst Console
             </h1>
             <p className="text-xs text-slate-500">
-              Financial Crime Intelligence Platform
+              Financial Crime Intelligence & Investigation Platform
             </p>
           </div>
         </div>
@@ -114,17 +114,20 @@ export default function LoginPage() {
           <button
             type="submit"
             disabled={submitting}
-            className="flex w-full items-center justify-center gap-2 rounded-md bg-blue-700 px-4 py-2.5 text-sm font-medium text-white hover:bg-blue-800 disabled:opacity-60"
+            className="flex w-full items-center justify-center gap-2 rounded-md bg-[#1D4ED8] px-4 py-2.5 text-sm font-medium text-white shadow-xs hover:bg-blue-800 disabled:opacity-60"
           >
             <Lock className="h-4 w-4" />
-            {submitting ? "Signing in..." : "Sign in with ARTHA GUARD"}
+            <span>{submitting ? "Signing in..." : "Sign in"}</span>
           </button>
         </form>
 
-        <p className="mt-6 border-t border-slate-100 pt-4 text-[11px] leading-relaxed text-slate-500">
-          Sessions are held strictly in memory and never persisted to browser
-          storage. Authorized use only. All actions are audited.
-        </p>
+        <div className="mt-6 flex items-start gap-2 rounded-md border border-slate-200 bg-slate-50 px-3 py-2.5 text-[11px] text-slate-600">
+          <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-blue-700" />
+          <span>
+            Protected by ARTHA GUARD (Argon2id + HS256 JWT). Access tokens are
+            kept in memory only and never persisted to browser storage.
+          </span>
+        </div>
       </div>
     </div>
   );

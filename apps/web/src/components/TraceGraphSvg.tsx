@@ -1,6 +1,7 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
+import { RotateCcw, ZoomIn, ZoomOut } from "lucide-react";
 import { formatPaiseToINR } from "@/lib/format";
 
 export interface GraphNodeItem {
@@ -42,6 +43,10 @@ export function TraceGraphSvg({
   selectedNodeId?: string | null;
   onSelectNode?: (node: GraphNodeItem) => void;
 }) {
+  const [zoom, setZoom] = useState(1);
+  const [edgeMode, setEdgeMode] = useState<"ALL" | "CONFIRMED" | "INFERRED">("ALL");
+  const [nodeTypeFilter, setNodeTypeFilter] = useState<string>("ALL");
+
   if (nodes.length === 0) {
     return (
       <div className="flex h-72 items-center justify-center rounded-lg border border-dashed border-slate-300 bg-slate-50 text-xs text-slate-500">
@@ -50,7 +55,11 @@ export function TraceGraphSvg({
     );
   }
 
-  const displayNodes = nodes.slice(0, 24);
+  const filteredNodes =
+    nodeTypeFilter === "ALL"
+      ? nodes
+      : nodes.filter((n) => n.entity_type.toUpperCase() === nodeTypeFilter);
+  const displayNodes = filteredNodes.slice(0, 24);
   const nodeIndex = new Map<string, { x: number; y: number; node: GraphNodeItem }>();
   const width = 760;
   const height = 380;
@@ -66,13 +75,23 @@ export function TraceGraphSvg({
     nodeIndex.set(node.id, { x, y, node });
   });
 
-  const visibleEdges = edges.filter(
-    (e) => nodeIndex.has(e.source_entity_id) && nodeIndex.has(e.target_entity_id)
-  );
+  const visibleEdges = edges.filter((e) => {
+    if (!nodeIndex.has(e.source_entity_id) || !nodeIndex.has(e.target_entity_id)) {
+      return false;
+    }
+    if (edgeMode === "CONFIRMED") return !e.is_inferred;
+    if (edgeMode === "INFERRED") return Boolean(e.is_inferred);
+    return true;
+  });
+
+  const vbW = width / zoom;
+  const vbH = height / zoom;
+  const vbX = (width - vbW) / 2;
+  const vbY = (height - vbH) / 2;
 
   return (
     <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white p-3">
-      <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+      <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2 text-xs text-slate-600">
         <div className="flex flex-wrap items-center gap-3">
           <span className="inline-flex items-center gap-1.5">
             <span className="h-2.5 w-2.5 rounded-full border border-blue-700 bg-blue-50" />
@@ -88,20 +107,73 @@ export function TraceGraphSvg({
           </span>
           <span className="inline-flex items-center gap-1.5">
             <span className="inline-block w-4 border-t-2 border-slate-500" />
-            Confirmed
+            Observed
           </span>
           <span className="inline-flex items-center gap-1.5">
             <span className="inline-block w-4 border-t-2 border-dashed border-amber-600" />
             Inferred
           </span>
         </div>
-        <span>
-          Showing {displayNodes.length} of {nodes.length} nodes &middot; {visibleEdges.length} edges
-        </span>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <select
+            aria-label="Filter node type"
+            value={nodeTypeFilter}
+            onChange={(e) => setNodeTypeFilter(e.target.value)}
+            className="rounded border border-slate-300 bg-white px-2 py-1 text-xs text-slate-700"
+          >
+            <option value="ALL">All Nodes</option>
+            <option value="ACCOUNT">Accounts</option>
+            <option value="COUNTERPARTY">Counterparties</option>
+            <option value="BENEFICIARY">Beneficiaries</option>
+            <option value="MERCHANT">Merchants</option>
+          </select>
+
+          <select
+            aria-label="Filter relationship type"
+            value={edgeMode}
+            onChange={(e) => setEdgeMode(e.target.value as "ALL" | "CONFIRMED" | "INFERRED")}
+            className="rounded border border-slate-300 bg-white px-2 py-1 text-xs text-slate-700"
+          >
+            <option value="ALL">All Edges</option>
+            <option value="CONFIRMED">Observed Only</option>
+            <option value="INFERRED">Inferred Only</option>
+          </select>
+
+          <div className="inline-flex items-center rounded border border-slate-300 bg-white">
+            <button
+              type="button"
+              onClick={() => setZoom((z) => Math.max(0.75, Number((z - 0.25).toFixed(2))))}
+              aria-label="Zoom out graph"
+              className="px-1.5 py-1 text-slate-600 hover:bg-slate-50"
+            >
+              <ZoomOut className="h-3.5 w-3.5" />
+            </button>
+            <span className="border-x border-slate-200 px-2 py-0.5 text-[11px] font-medium tabular-nums">
+              {Math.round(zoom * 100)}%
+            </span>
+            <button
+              type="button"
+              onClick={() => setZoom((z) => Math.min(2, Number((z + 0.25).toFixed(2))))}
+              aria-label="Zoom in graph"
+              className="px-1.5 py-1 text-slate-600 hover:bg-slate-50"
+            >
+              <ZoomIn className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setZoom(1)}
+              aria-label="Reset graph zoom"
+              className="border-l border-slate-200 px-1.5 py-1 text-slate-600 hover:bg-slate-50"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </div>
       </div>
 
       <svg
-        viewBox={`0 0 ${width} ${height}`}
+        viewBox={`${vbX} ${vbY} ${vbW} ${vbH}`}
         className="h-80 w-full select-none rounded border border-slate-100 bg-slate-50/50"
         role="img"
         aria-label="ARTHA TRACE Financial Relationship Graph"
@@ -199,6 +271,15 @@ export function TraceGraphSvg({
           );
         })}
       </svg>
+
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
+        <span>
+          Showing {displayNodes.length} of {filteredNodes.length} nodes &middot; {visibleEdges.length} edges
+        </span>
+        <span>
+          Investigative relationship view only &mdash; graph connections are not proof of criminal activity.
+        </span>
+      </div>
     </div>
   );
 }

@@ -2,8 +2,10 @@
 
 :root {
   --artha-navy: #0f172a;
+  --artha-navy-deep: #0b1324;
   --artha-navy-soft: #1e293b;
   --artha-blue: #1d4ed8;
+  --artha-blue-soft: #eff6ff;
   --artha-bg: #f8fafc;
   --artha-surface: #ffffff;
   --artha-border: #e2e8f0;
@@ -14,4 +16,8 @@ body {
   color: var(--artha-navy);
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   -webkit-font-smoothing: antialiased;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
 }
