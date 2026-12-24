@@ -45,6 +45,32 @@ class Settings(BaseSettings):
     access_token_expire_minutes: int = 15
     refresh_token_expire_days: int = 7
 
+    # Phase 1: OTP Policy & Provider Configuration
+    otp_ttl_seconds: int = 300
+    otp_resend_cooldown_seconds: int = 45
+    otp_max_attempts: int = 5
+    otp_hmac_secret: SecretStr = Field(
+        default=SecretStr("CHANGE_ME_LOCAL_DEV_OTP_HMAC_SECRET_32"),
+        repr=False,
+    )
+    sms_provider: Literal["mock", "webhook"] = "mock"
+    sms_webhook_url: str = ""
+    sms_api_key: SecretStr = Field(default=SecretStr(""), repr=False)
+    email_provider: Literal["mock", "webhook"] = "mock"
+    email_webhook_url: str = ""
+    email_api_key: SecretStr = Field(default=SecretStr(""), repr=False)
+
+    # Phase 1: Google OIDC (Authorization Code + PKCE)
+    google_client_id: str = ""
+    google_client_secret: SecretStr = Field(default=SecretStr(""), repr=False)
+    google_redirect_uris: str = "http://localhost:3000/auth/google/callback,http://127.0.0.1:3000/auth/google/callback"
+    google_issuer: str = "https://accounts.google.com"
+    google_jwks_url: str = "https://www.googleapis.com/oauth2/v3/certs"
+
+    @property
+    def google_redirect_uri_list(self) -> list[str]:
+        return [u.strip() for u in self.google_redirect_uris.split(",") if u.strip()]
+
     @property
     def cors_origin_list(self) -> list[str]:
         return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]

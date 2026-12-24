@@ -1,23 +1,78 @@
 @import "tailwindcss";
 
 :root {
-  --artha-navy: #0f172a;
+  /* Ocean Breeze Design Tokens */
+  --ob-primary: #0b3d91;
+  --ob-secondary: #3ba7f2;
+  --ob-accent: #7fe7d6;
+  --ob-bg: #e8f6ff;
+  --ob-surface: #ffffff;
+  --ob-text-primary: #102344;
+  --ob-text-secondary: #63748b;
+  --ob-success: #16a879;
+  --ob-warning: #f59f0b;
+  --ob-critical: #dc4545;
+  --ob-border: #d9e8f5;
+
+  /* Existing ARTHA shell aliases */
+  --artha-navy: #102344;
   --artha-navy-deep: #0b1324;
   --artha-navy-soft: #1e293b;
-  --artha-blue: #1d4ed8;
-  --artha-blue-soft: #eff6ff;
+  --artha-blue: #0b3d91;
+  --artha-blue-soft: #e8f6ff;
   --artha-bg: #f8fafc;
   --artha-surface: #ffffff;
-  --artha-border: #e2e8f0;
+  --artha-border: #d9e8f5;
 }
 
 body {
   background-color: var(--artha-bg);
-  color: var(--artha-navy);
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  color: var(--ob-text-primary);
+  font-family: var(--font-inter), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   -webkit-font-smoothing: antialiased;
+}
+
+.font-display {
+  /* Temporary geometric display fallback until licensed Ancola font is placed in public/fonts/ */
+  font-family: var(--font-inter), "Segoe UI", system-ui, sans-serif;
+  letter-spacing: -0.02em;
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+@keyframes obWaveFloat {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(0, -10px, 0) scale(1.02);
+  }
+}
+
+@keyframes obLogoReveal {
+  0% {
+    opacity: 0;
+    transform: scale(0.88);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.animate-ob-wave {
+  animation: obWaveFloat 6s ease-in-out infinite;
+}
+
+.animate-ob-reveal {
+  animation: obLogoReveal 0.75s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-ob-wave,
+  .animate-ob-reveal {
+    animation: none !important;
+  }
 }

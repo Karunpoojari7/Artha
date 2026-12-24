@@ -10,6 +10,12 @@ export interface UserProfile {
   display_name: string | null;
   role: string;
   status: string;
+  email_verified?: boolean;
+  phone_verified?: boolean;
+  onboarding_completed_at?: string | null;
+  terms_accepted_version?: string | null;
+  terms_accepted_at?: string | null;
+  preferences?: Record<string, unknown>;
   created_at: string;
 }
 
@@ -19,6 +25,8 @@ interface AuthContextValue {
   isAuthenticated: boolean;
   sessionExpired: boolean;
   login: (identifier: string, password: string) => Promise<void>;
+  completeTokenLogin: (accessToken: string, refreshToken: string) => Promise<UserProfile>;
+  refreshProfile: () => Promise<UserProfile | null>;
   logout: () => Promise<void>;
   handleUnauthorized: () => void;
 }
@@ -84,24 +92,44 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return () => registerAuthHandlers(null, null);
   }, [refreshAccessToken, handleUnauthorized]);
 
-  const login = useCallback(async (identifier: string, password: string) => {
-    setSessionExpired(false);
-    const tokens = await apiRequest<{
-      access_token: string;
-      refresh_token: string;
-    }>("/auth/login", {
-      method: "POST",
-      body: { identifier, password },
-    });
+  const completeTokenLogin = useCallback(
+    async (newAccessToken: string, newRefreshToken: string): Promise<UserProfile> => {
+      setSessionExpired(false);
+      const profile = await apiRequest<UserProfile>("/users/me", {
+        token: newAccessToken,
+      });
+      setAccessToken(newAccessToken);
+      setRefreshToken(newRefreshToken);
+      setUser(profile);
+      return profile;
+    },
+    []
+  );
 
+  const refreshProfile = useCallback(async (): Promise<UserProfile | null> => {
+    if (!accessToken) return null;
     const profile = await apiRequest<UserProfile>("/users/me", {
-      token: tokens.access_token,
+      token: accessToken,
     });
-
-    setAccessToken(tokens.access_token);
-    setRefreshToken(tokens.refresh_token);
     setUser(profile);
-  }, []);
+    return profile;
+  }, [accessToken]);
+
+  const login = useCallback(
+    async (identifier: string, password: string) => {
+      setSessionExpired(false);
+      const tokens = await apiRequest<{
+        access_token: string;
+        refresh_token: string;
+      }>("/auth/login", {
+        method: "POST",
+        body: { identifier, password },
+      });
+
+      await completeTokenLogin(tokens.access_token, tokens.refresh_token);
+    },
+    [completeTokenLogin]
+  );
 
   const logout = useCallback(async () => {
     if (refreshToken) {
@@ -127,10 +155,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       isAuthenticated: Boolean(accessToken && user),
       sessionExpired,
       login,
+      completeTokenLogin,
+      refreshProfile,
       logout,
       handleUnauthorized,
     }),
-    [user, accessToken, sessionExpired, login, logout, handleUnauthorized]
+    [
+      user,
+      accessToken,
+      sessionExpired,
+      login,
+      completeTokenLogin,
+      refreshProfile,
+      logout,
+      handleUnauthorized,
+    ]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

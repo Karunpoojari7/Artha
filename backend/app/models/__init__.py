@@ -24,6 +24,7 @@ from app.models.base import (
     DetectionFinding,
     DetectionRuleRecord,
     EvidenceCustodyEvent,
+    ExternalIdentity,
     FinancialConnection,
     ImportBatch,
     Incident,
@@ -39,6 +40,8 @@ from app.models.base import (
     InvestigationCase,
     MLModelVersion,
     NotificationRecord,
+    OidcState,
+    OtpChallenge,
     RawTransactionRecord,
     RefreshToken,
     RiskAssessment,
@@ -49,6 +52,7 @@ from app.models.base import (
     TraceRelationship,
     Transaction,
     User,
+    UserAuthConsent,
 )
 
 __all__ = [
@@ -75,6 +79,7 @@ __all__ = [
     "DetectionFinding",
     "DetectionRuleRecord",
     "EvidenceCustodyEvent",
+    "ExternalIdentity",
     "FinancialConnection",
     "ImportBatch",
     "Incident",
@@ -90,6 +95,8 @@ __all__ = [
     "InvestigationCase",
     "MLModelVersion",
     "NotificationRecord",
+    "OidcState",
+    "OtpChallenge",
     "RawTransactionRecord",
     "RefreshToken",
     "RiskAssessment",
@@ -100,4 +107,5 @@ __all__ = [
     "TraceRelationship",
     "Transaction",
     "User",
+    "UserAuthConsent",
 ]

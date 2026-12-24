@@ -9,9 +9,10 @@ from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.core.errors import ArthaError
-from app.models import RefreshToken, User
+from app.models import RefreshToken, User, UserAuthConsent
 from app.modules.artha_guard.audit import record_audit_event
 from app.modules.artha_guard.schemas import (
+    AccountSetupRequest,
     LoginRequest,
     RegisterRequest,
     TokenResponse,
@@ -283,3 +284,114 @@ def request_account_deletion(db: Session, user: User) -> None:
         resource_id=str(user.id),
     )
     db.commit()
+
+
+def complete_onboarding(db: Session, user: User) -> User:
+    """Record onboarding completion timestamp for the authenticated user."""
+    if user.onboarding_completed_at is None:
+        user.onboarding_completed_at = datetime.now(UTC)
+    record_audit_event(
+        db,
+        actor_id=user.id,
+        action="auth.onboarding_completed",
+        resource_type="user",
+        resource_id=str(user.id),
+    )
+    db.commit()
+    db.refresh(user)
+    return user
+
+
+def complete_account_setup(
+    db: Session,
+    *,
+    user: User,
+    payload: AccountSetupRequest,
+    client_ip: str | None = None,
+) -> User:
+    """Save initial profile, terms consent version/timestamp, and security preferences."""
+    if not payload.accept_terms:
+        raise ArthaError(
+            code="TERMS_ACCEPTANCE_REQUIRED",
+            message="You must accept the ARTHA Privacy Policy and Terms to continue.",
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+        )
+
+    now = datetime.now(UTC)
+    user.display_name = payload.display_name.strip()
+    user.terms_accepted_version = payload.terms_version
+    user.terms_accepted_at = now
+    if user.onboarding_completed_at is None:
+        user.onboarding_completed_at = now
+    user.preferences = {
+        **user.preferences,
+        "security_alerts_enabled": payload.security_alerts_enabled,
+        "biometric_unlock_preferred": payload.biometric_unlock_preferred,
+    }
+
+    db.add(
+        UserAuthConsent(
+            user_id=user.id,
+            consent_type="privacy_and_terms",
+            version=payload.terms_version,
+            accepted_at=now,
+            ip_address=client_ip,
+        )
+    )
+    record_audit_event(
+        db,
+        actor_id=user.id,
+        action="auth.account_setup_completed",
+        resource_type="user",
+        resource_id=str(user.id),
+        metadata={"terms_version": payload.terms_version},
+    )
+    db.commit()
+    db.refresh(user)
+    return user
+
+
+def list_user_sessions(db: Session, user: User) -> list[RefreshToken]:
+    """List refresh token sessions for the authenticated user."""
+    return list(
+        db.scalars(
+            select(RefreshToken)
+            .where(RefreshToken.user_id == user.id)
+            .order_by(RefreshToken.created_at.desc())
+        ).all()
+    )
+
+
+def revoke_user_sessions(
+    db: Session,
+    *,
+    user: User,
+    token_family_id: uuid.UUID | None = None,
+    revoke_all: bool = False,
+) -> int:
+    """Revoke one session family or all active sessions owned by the user."""
+    now = datetime.now(UTC)
+    stmt = update(RefreshToken).where(
+        RefreshToken.user_id == user.id,
+        RefreshToken.revoked_at.is_(None),
+    )
+    if not revoke_all:
+        if token_family_id is None:
+            raise ArthaError(
+                code="SESSION_ID_REQUIRED",
+                message="Specify token_family_id or set revoke_all=true.",
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            )
+        stmt = stmt.where(RefreshToken.token_family_id == token_family_id)
+
+    res = db.execute(stmt.values(revoked_at=now))
+    record_audit_event(
+        db,
+        actor_id=user.id,
+        action="auth.sessions_revoked",
+        resource_type="session",
+        resource_id=str(token_family_id) if token_family_id else "all",
+        metadata={"revoke_all": revoke_all, "count": res.rowcount or 0},
+    )
+    db.commit()
+    return int(res.rowcount or 0)

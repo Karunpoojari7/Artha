@@ -80,6 +80,11 @@ class UserProfileResponse(BaseModel):
     display_name: str | None
     role: str
     status: str
+    email_verified: bool = False
+    phone_verified: bool = False
+    onboarding_completed_at: datetime | None = None
+    terms_accepted_version: str | None = None
+    terms_accepted_at: datetime | None = None
     preferences: dict[str, object]
     created_at: datetime
 
@@ -94,3 +99,78 @@ class UpdateProfileRequest(BaseModel):
 class DeletionRequestResponse(BaseModel):
     status: str
     message: str
+
+
+class EmailOtpRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    email: str = Field(min_length=3, max_length=320)
+
+
+class EmailOtpVerifyRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    email: str = Field(min_length=3, max_length=320)
+    code: str = Field(min_length=6, max_length=6, pattern=r"^\d{6}$")
+
+
+class PhoneOtpRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    phone: str = Field(min_length=6, max_length=32)
+    country_code: str = Field(default="+91", min_length=2, max_length=6)
+
+
+class PhoneOtpVerifyRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    phone: str = Field(min_length=6, max_length=32)
+    country_code: str = Field(default="+91", min_length=2, max_length=6)
+    code: str = Field(min_length=6, max_length=6, pattern=r"^\d{6}$")
+
+
+class OtpRequestResponse(BaseModel):
+    status: str
+    message: str
+    expires_in_seconds: int
+    cooldown_seconds: int
+
+
+class GoogleStartResponse(BaseModel):
+    authorization_url: str
+    state: str
+
+
+class GoogleCallbackRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    code: str = Field(min_length=4, max_length=2048)
+    state: str = Field(min_length=8, max_length=256)
+    redirect_uri: str = Field(min_length=8, max_length=512)
+
+
+class AccountSetupRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    display_name: str = Field(min_length=2, max_length=120)
+    accept_terms: bool
+    terms_version: str = Field(default="2026-v1", min_length=2, max_length=32)
+    security_alerts_enabled: bool = True
+    biometric_unlock_preferred: bool = False
+
+
+class SessionSummaryResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    token_family_id: uuid.UUID
+    expires_at: datetime
+    revoked_at: datetime | None
+    created_at: datetime
+
+
+class SessionRevokeRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    token_family_id: uuid.UUID | None = None
+    revoke_all: bool = False

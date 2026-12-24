@@ -1,11 +1,18 @@
 import type { Metadata } from "next";
+import { Inter } from "next/font/google";
 import { AuthProvider } from "@/lib/auth-context";
 import "./globals.css";
 
+const inter = Inter({
+  subsets: ["latin"],
+  variable: "--font-inter",
+  display: "swap",
+});
+
 export const metadata: Metadata = {
-  title: "ARTHA | Financial Crime Intelligence Console",
+  title: "ARTHA | Financial Crime Intelligence Platform",
   description:
-    "India-first financial crime intelligence, alert triage, money-trail tracing, and investigation case management console.",
+    "Your Money. Your Intelligence. AI-powered financial security and financial crime intelligence platform.",
 };
 
 export default function RootLayout({
@@ -14,8 +21,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
-      <body className="min-h-screen bg-slate-50 text-slate-900 antialiased">
+    <html lang="en" className={inter.variable}>
+      <body className="min-h-screen bg-[#F8FAFC] text-[#102344] antialiased">
         <AuthProvider>{children}</AuthProvider>
       </body>
     </html>
