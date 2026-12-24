@@ -6,6 +6,9 @@ from datetime import UTC, datetime, timedelta
 
 import jwt
 import pytest
+from cryptography.hazmat.primitives.asymmetric import rsa
+from fastapi.testclient import TestClient
+
 from app.core import database as db_module
 from app.core.config import get_settings
 from app.core.rate_limit import auth_rate_limiter
@@ -15,8 +18,6 @@ from app.modules.artha_guard.providers import (
     clear_mock_deliveries,
     get_last_mock_delivery,
 )
-from cryptography.hazmat.primitives.asymmetric import rsa
-from fastapi.testclient import TestClient
 
 
 @pytest.fixture(autouse=True)
@@ -62,14 +63,16 @@ def test_email_and_phone_otp_lifecycle_security(
     )
     assert bad_resp.status_code == 401
 
-    # 4. Valid OTP issues tokens and marks email_verified=True
+    # 4. Valid OTP issues tokens and marks email_verified=True (browser response hides refresh_token)
     ok_resp = client.post(
         "/v1/auth/otp/email/verify",
         json={"email": "new.user@artha.local", "code": otp_code},
     )
     assert ok_resp.status_code == 200
     tokens = ok_resp.json()
-    assert "access_token" in tokens and "refresh_token" in tokens
+    assert "access_token" in tokens
+    assert "refresh_token" not in tokens
+    assert "artha_refresh_token" in ok_resp.cookies
 
     # 5. Replay / reused OTP rejected
     replay_resp = client.post(
@@ -251,7 +254,7 @@ def test_account_setup_onboarding_and_session_revocation(client: TestClient) -> 
     req = client.post("/v1/auth/otp/email/request", json={"email": "setup.user@artha.local"})
     assert req.status_code == 200
     code = get_last_mock_delivery("email", "setup.user@artha.local").last_code_for_test  # type: ignore[union-attr]
-    ver = client.post("/v1/auth/otp/email/verify", json={"email": "setup.user@artha.local", "code": code})
+    ver = client.post("/v1/auth/mobile/otp/email/verify", json={"email": "setup.user@artha.local", "code": code})
     assert ver.status_code == 200
     access = ver.json()["access_token"]
     refresh = ver.json()["refresh_token"]
@@ -290,7 +293,7 @@ def test_account_setup_onboarding_and_session_revocation(client: TestClient) -> 
     assert rev.json()["revoked_count"] >= 1
 
     # Refresh after revocation fails
-    ref_after = client.post("/v1/auth/refresh", json={"refresh_token": refresh})
+    ref_after = client.post("/v1/auth/mobile/refresh", json={"refresh_token": refresh})
     assert ref_after.status_code == 401
 
 

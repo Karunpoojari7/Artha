@@ -9,6 +9,8 @@ from pathlib import Path
 
 import jwt
 import pytest
+from fastapi.testclient import TestClient
+
 from app.core import database as db_module
 from app.core.errors import ArthaError
 from app.core.logging import redact_sensitive_text
@@ -32,7 +34,6 @@ from app.modules.artha_response.evidence_store import (
     sanitize_download_filename,
     validate_and_store_evidence_file,
 )
-from fastapi.testclient import TestClient
 
 
 def _register_and_login(
@@ -43,7 +44,7 @@ def _register_and_login(
         json={"email": email, "password": password, "display_name": "Sec Test User"},
     )
     assert reg.status_code == 201, reg.text
-    login = client.post("/v1/auth/login", json={"identifier": email, "password": password})
+    login = client.post("/v1/auth/mobile/login", json={"identifier": email, "password": password})
     assert login.status_code == 200, login.text
     body = login.json()
     return body["access_token"], body["refresh_token"]
@@ -232,9 +233,9 @@ def test_token_misuse_alg_none_and_refresh_reuse_revokes(sec_client: TestClient)
     )
 
     # Rotate once legitimately, then replay refresh_1 (reuse detection)
-    rot = sec_client.post("/v1/auth/refresh", json={"refresh_token": refresh_1})
+    rot = sec_client.post("/v1/auth/mobile/refresh", json={"refresh_token": refresh_1})
     assert rot.status_code == 200
-    replay = sec_client.post("/v1/auth/refresh", json={"refresh_token": refresh_1})
+    replay = sec_client.post("/v1/auth/mobile/refresh", json={"refresh_token": refresh_1})
     assert replay.status_code == 401
 
 

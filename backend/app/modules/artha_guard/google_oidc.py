@@ -12,7 +12,7 @@ from urllib.parse import urlencode
 import httpx
 import jwt
 from fastapi import status
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
@@ -200,9 +200,24 @@ def complete_google_oidc(
             status_code=status.HTTP_401_UNAUTHORIZED,
         )
 
-    # Single-use state consumption
-    oidc_state.consumed_at = now
-    db.flush()
+    # Atomic single-use state consumption
+    consume_res = db.execute(
+        update(OidcState)
+        .where(
+            OidcState.state == state,
+            OidcState.consumed_at.is_(None),
+            OidcState.expires_at > now,
+        )
+        .values(consumed_at=now)
+        .execution_options(synchronize_session=False)
+    )
+    if (consume_res.rowcount or 0) != 1:
+        db.rollback()
+        raise ArthaError(
+            code="OIDC_STATE_MISMATCH",
+            message="Invalid or expired Google sign-in state.",
+            status_code=status.HTTP_401_UNAUTHORIZED,
+        )
 
     raw_id_token = id_token_override
     if raw_id_token is None:

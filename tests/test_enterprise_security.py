@@ -84,7 +84,7 @@ def test_ops_metrics_rbac_and_disabled_account_revocation(
         db.commit()
 
     an_login = client.post(
-        "/v1/auth/login",
+        "/v1/auth/mobile/login",
         json={"identifier": "sec_analyst@artha.in", "password": "SecAnalyst!123"},
     )
     an_tokens = an_login.json()
@@ -102,6 +102,6 @@ def test_ops_metrics_rbac_and_disabled_account_revocation(
 
     assert client.get("/v1/users/me", headers=an_hdr).status_code == 401
     assert (
-        client.post("/v1/auth/refresh", json={"refresh_token": an_tokens["refresh_token"]}).status_code
+        client.post("/v1/auth/mobile/refresh", json={"refresh_token": an_tokens["refresh_token"]}).status_code
         == 401
     )

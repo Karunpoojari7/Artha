@@ -9,6 +9,9 @@ from datetime import UTC, datetime, timedelta
 import httpx
 import jwt
 import pytest
+from cryptography.hazmat.primitives.asymmetric import rsa
+from fastapi.testclient import TestClient
+
 from app.core import database as db_module
 from app.core.config import get_settings
 from app.core.errors import ArthaError
@@ -21,8 +24,6 @@ from app.modules.artha_guard.providers import (
     clear_mock_deliveries,
     get_last_mock_delivery,
 )
-from cryptography.hazmat.primitives.asymmetric import rsa
-from fastapi.testclient import TestClient
 
 
 @pytest.fixture(autouse=True)
@@ -156,23 +157,82 @@ def test_browser_client_hides_refresh_token_in_json(client: TestClient) -> None:
         "/v1/auth/register",
         json={"email": "browser.user@artha.local", "password": "StrongPassword!123"},
     )
-    browser_login = client.post(
+
+    # 1. Browser login WITHOUT X-ARTHA-Client must NEVER return refresh_token in JSON
+    no_hdr = client.post(
         "/v1/auth/login",
-        headers={"X-ARTHA-Client": "browser"},
         json={"identifier": "browser.user@artha.local", "password": "StrongPassword!123"},
     )
-    assert browser_login.status_code == 200
-    assert browser_login.json()["refresh_token"] is None
-    assert "artha_refresh_token" in browser_login.cookies
-    assert "artha_csrf_token" in browser_login.cookies
+    assert no_hdr.status_code == 200
+    assert "refresh_token" not in no_hdr.json()
+    assert "artha_refresh_token" in no_hdr.cookies
+    assert "artha_csrf_token" in no_hdr.cookies
 
-    csrf = browser_login.cookies["artha_csrf_token"]
-    ref_resp = client.post(
-        "/v1/auth/refresh",
-        headers={"X-ARTHA-Client": "browser", "X-CSRF-Token": csrf},
+    # 2. Browser login WITH forged X-ARTHA-Client: mobile must STILL NOT return refresh_token
+    forged_hdr = client.post(
+        "/v1/auth/login",
+        headers={"X-ARTHA-Client": "mobile"},
+        json={"identifier": "browser.user@artha.local", "password": "StrongPassword!123"},
     )
-    assert ref_resp.status_code == 200
-    assert ref_resp.json()["refresh_token"] is None
+    assert forged_hdr.status_code == 200
+    assert "refresh_token" not in forged_hdr.json()
+
+    # 3. Browser login WITH modified X-ARTHA-Client: native-app must STILL NOT return refresh_token
+    mod_hdr = client.post(
+        "/v1/auth/login",
+        headers={"X-ARTHA-Client": "native-app"},
+        json={"identifier": "browser.user@artha.local", "password": "StrongPassword!123"},
+    )
+    assert mod_hdr.status_code == 200
+    assert "refresh_token" not in mod_hdr.json()
+
+    # 4. Browser refresh WITHOUT X-ARTHA-Client (using HttpOnly cookie + CSRF)
+    csrf = mod_hdr.cookies["artha_csrf_token"]
+    old_cookie_refresh = mod_hdr.cookies["artha_refresh_token"]
+    ref_no_hdr = client.post("/v1/auth/refresh", headers={"X-CSRF-Token": csrf})
+    assert ref_no_hdr.status_code == 200
+    assert "refresh_token" not in ref_no_hdr.json()
+    new_cookie_refresh = ref_no_hdr.cookies["artha_refresh_token"]
+    assert new_cookie_refresh != old_cookie_refresh
+
+    # 5. Browser refresh WITH wrong X-ARTHA-Client: mobile still hides JSON refresh_token
+    csrf2 = ref_no_hdr.cookies["artha_csrf_token"]
+    ref_wrong_hdr = client.post(
+        "/v1/auth/refresh",
+        headers={"X-ARTHA-Client": "mobile", "X-CSRF-Token": csrf2},
+    )
+    assert ref_wrong_hdr.status_code == 200
+    assert "refresh_token" not in ref_wrong_hdr.json()
+
+    # 6. Browser logout clears cookies and revokes session
+    csrf3 = ref_wrong_hdr.cookies["artha_csrf_token"]
+    logout_resp = client.post("/v1/auth/logout", headers={"X-CSRF-Token": csrf3})
+    assert logout_resp.status_code == 204
+    ref_after_logout = client.post("/v1/auth/refresh", headers={"X-CSRF-Token": csrf3})
+    assert ref_after_logout.status_code == 401
+
+    # 7. Native mobile contract (/v1/auth/mobile/*) returns refresh_token + rotation + reuse detection
+    mob_login = client.post(
+        "/v1/auth/mobile/login",
+        json={"identifier": "browser.user@artha.local", "password": "StrongPassword!123"},
+    )
+    assert mob_login.status_code == 200
+    mob_tokens = mob_login.json()
+    assert mob_tokens["refresh_token"]
+    assert "artha_refresh_token" not in mob_login.cookies
+
+    mob_rot = client.post(
+        "/v1/auth/mobile/refresh", json={"refresh_token": mob_tokens["refresh_token"]}
+    )
+    assert mob_rot.status_code == 200
+    assert mob_rot.json()["refresh_token"] != mob_tokens["refresh_token"]
+
+    # Reuse old mobile refresh token triggers reuse detection
+    mob_reuse = client.post(
+        "/v1/auth/mobile/refresh", json={"refresh_token": mob_tokens["refresh_token"]}
+    )
+    assert mob_reuse.status_code == 401
+    assert mob_reuse.json()["error"]["code"] == "TOKEN_REUSE_DETECTED"
 
 
 def test_otp_concurrent_verification_single_use(client: TestClient) -> None:
@@ -214,7 +274,7 @@ def test_live_redis_rate_limiter_if_available(monkeypatch: pytest.MonkeyPatch) -
     r = redis.Redis.from_url(redis_url, socket_connect_timeout=1.0)
     try:
         r.ping()
-    except OSError:
+    except (OSError, redis.exceptions.RedisError):
         pytest.skip("Live Redis not reachable on localhost:6379")
 
     monkeypatch.setenv("ARTHA_ENV", "production")

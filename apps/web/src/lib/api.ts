@@ -48,9 +48,7 @@ function readCsrfCookie(): string | null {
 }
 
 export async function apiRequest<T>(path: string, opts: RequestOptions = {}): Promise<T> {
-  const headers: Record<string, string> = {
-    "X-ARTHA-Client": "browser",
-  };
+  const headers: Record<string, string> = {};
   if (opts.token) {
     headers["Authorization"] = `Bearer ${opts.token}`;
   }

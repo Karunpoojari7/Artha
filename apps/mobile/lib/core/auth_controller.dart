@@ -59,7 +59,7 @@ class AuthController extends ChangeNotifier {
   Future<void> login(String identifier, String password) async {
     _sessionExpired = false;
     final tokenResp = await api.request(
-      '/auth/login',
+      '/auth/mobile/login',
       method: 'POST',
       body: {'identifier': identifier, 'password': password},
     ) as Map<String, dynamic>;
@@ -93,7 +93,7 @@ class AuthController extends ChangeNotifier {
         return null;
       }
       final rotated = await api.request(
-        '/auth/refresh',
+        '/auth/mobile/refresh',
         method: 'POST',
         body: {'refresh_token': refresh},
       ) as Map<String, dynamic>;
@@ -130,7 +130,7 @@ class AuthController extends ChangeNotifier {
     if (refresh != null && refresh.isNotEmpty) {
       try {
         await api.request(
-          '/auth/logout',
+          '/auth/mobile/logout',
           method: 'POST',
           body: {'refresh_token': refresh},
         );

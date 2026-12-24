@@ -69,7 +69,7 @@ def test_login_refresh_rotation_and_reuse_detection(
 
     # Valid login
     login_resp = client.post(
-        "/v1/auth/login",
+        "/v1/auth/mobile/login",
         json={"identifier": "bob@example.test", "password": "StrongPassword!123"},
     )
     assert login_resp.status_code == 200
@@ -78,7 +78,7 @@ def test_login_refresh_rotation_and_reuse_detection(
 
     # Rotate refresh token
     refresh_resp = client.post(
-        "/v1/auth/refresh",
+        "/v1/auth/mobile/refresh",
         json={"refresh_token": tokens_1["refresh_token"]},
     )
     assert refresh_resp.status_code == 200
@@ -87,7 +87,7 @@ def test_login_refresh_rotation_and_reuse_detection(
 
     # Replay old refresh token -> triggers family revocation
     replay_resp = client.post(
-        "/v1/auth/refresh",
+        "/v1/auth/mobile/refresh",
         json={"refresh_token": tokens_1["refresh_token"]},
     )
     assert replay_resp.status_code == 401
@@ -95,7 +95,7 @@ def test_login_refresh_rotation_and_reuse_detection(
 
     # Newer token in same family must now also be revoked
     subsequent_resp = client.post(
-        "/v1/auth/refresh",
+        "/v1/auth/mobile/refresh",
         json={"refresh_token": tokens_2["refresh_token"]},
     )
     assert subsequent_resp.status_code == 401
@@ -114,7 +114,7 @@ def test_profile_update_logout_and_deletion_lifecycle(client: TestClient) -> Non
         json={"email": "carol@example.test", "password": "StrongPassword!123"},
     )
     login_resp = client.post(
-        "/v1/auth/login",
+        "/v1/auth/mobile/login",
         json={"identifier": "carol@example.test", "password": "StrongPassword!123"},
     )
     tokens = login_resp.json()
@@ -144,7 +144,7 @@ def test_profile_update_logout_and_deletion_lifecycle(client: TestClient) -> Non
     assert after_del_me.status_code == 401
 
     after_del_refresh = client.post(
-        "/v1/auth/refresh",
+        "/v1/auth/mobile/refresh",
         json={"refresh_token": tokens["refresh_token"]},
     )
     assert after_del_refresh.status_code == 401
@@ -156,18 +156,18 @@ def test_logout_revokes_refresh_token(client: TestClient) -> None:
         json={"email": "dave@example.test", "password": "StrongPassword!123"},
     )
     tokens = client.post(
-        "/v1/auth/login",
+        "/v1/auth/mobile/login",
         json={"identifier": "dave@example.test", "password": "StrongPassword!123"},
     ).json()
 
     logout_resp = client.post(
-        "/v1/auth/logout",
+        "/v1/auth/mobile/logout",
         json={"refresh_token": tokens["refresh_token"]},
     )
     assert logout_resp.status_code == 204
 
     refresh_after = client.post(
-        "/v1/auth/refresh",
+        "/v1/auth/mobile/refresh",
         json={"refresh_token": tokens["refresh_token"]},
     )
     assert refresh_after.status_code == 401

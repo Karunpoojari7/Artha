@@ -74,12 +74,10 @@ def test_sqli_path_traversal_idor_and_rate_limit_spoof_resistance(
         for i in range(30):
             client.post(
                 "/v1/auth/refresh",
-                json={"refresh_token": "invalid-token-0000000000000000"},
                 headers={"X-Forwarded-For": f"10.0.0.{i + 1}"},
             )
         blocked = client.post(
             "/v1/auth/refresh",
-            json={"refresh_token": "invalid-token-0000000000000000"},
             headers={"X-Forwarded-For": "10.0.0.99"},
         )
         assert blocked.status_code == 429

@@ -65,9 +65,15 @@ class LogoutRequest(BaseModel):
     refresh_token: str | None = Field(default=None, min_length=16, max_length=512)
 
 
+class BrowserTokenResponse(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
+    expires_in: int
+
+
 class TokenResponse(BaseModel):
     access_token: str
-    refresh_token: str | None = None
+    refresh_token: str
     token_type: str = "bearer"
     expires_in: int
 
