@@ -1,0 +1,93 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 900" fill="none">
+  <defs>
+    <radialGradient id="bgAtmosphere" cx="50%" cy="46%" r="58%">
+      <stop offset="0%" stop-color="#1E3A5F" stop-opacity="0.55" />
+      <stop offset="55%" stop-color="#0B223D" stop-opacity="0.35" />
+      <stop offset="100%" stop-color="#081A2F" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="globeCore" cx="46%" cy="44%" r="52%">
+      <stop offset="0%" stop-color="#1B4980" stop-opacity="0.92" />
+      <stop offset="58%" stop-color="#0E2748" stop-opacity="0.88" />
+      <stop offset="100%" stop-color="#081A2F" stop-opacity="0.95" />
+    </radialGradient>
+    <radialGradient id="redHubGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FF2E4D" stop-opacity="0.95" />
+      <stop offset="32%" stop-color="#FF2E4D" stop-opacity="0.36" />
+      <stop offset="100%" stop-color="#FF2E4D" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="leftRedRimGlow" cx="32%" cy="44%" r="36%">
+      <stop offset="0%" stop-color="#FF2E4D" stop-opacity="0.28" />
+      <stop offset="60%" stop-color="#FF2E4D" stop-opacity="0.06" />
+      <stop offset="100%" stop-color="#081A2F" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="globeRim" x1="470" y1="210" x2="940" y2="630" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FF2E4D" stop-opacity="0.95" />
+      <stop offset="36%" stop-color="#FF6B81" stop-opacity="0.65" />
+      <stop offset="65%" stop-color="#3882F6" stop-opacity="0.55" />
+      <stop offset="100%" stop-color="#1E3A5F" stop-opacity="0.2" />
+    </linearGradient>
+    <linearGradient id="waveRed" x1="0" y1="780" x2="1440" y2="780" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#3882F6" stop-opacity="0.2" />
+      <stop offset="28%" stop-color="#FF2E4D" stop-opacity="0.9" />
+      <stop offset="62%" stop-color="#FF2E4D" stop-opacity="0.7" />
+      <stop offset="100%" stop-color="#3882F6" stop-opacity="0.25" />
+    </linearGradient>
+    <pattern id="denseDots" x="0" y="0" width="9" height="9" patternUnits="userSpaceOnUse">
+      <circle cx="2.5" cy="2.5" r="1.35" fill="#7CC4FA" fill-opacity="0.62" />
+    </pattern>
+    <pattern id="sparseDots" x="0" y="0" width="12" height="12" patternUnits="userSpaceOnUse">
+      <circle cx="3" cy="3" r="1.05" fill="#3882F6" fill-opacity="0.28" />
+    </pattern>
+    <clipPath id="globeClip">
+      <circle cx="745" cy="410" r="258" />
+    </clipPath>
+    <clipPath id="continentsClip">
+      <!-- Stylized Eurasia / South Asia / Africa / SE Asia dot-matrix silhouettes -->
+      <path d="M555 245 C590 215, 650 205, 705 225 C730 235, 742 260, 725 282 C698 302, 655 315, 622 330 C585 335, 550 305, 555 245 Z" />
+      <path d="M715 240 C780 210, 875 215, 935 268 C965 300, 955 348, 915 372 C870 390, 818 378, 785 398 C758 418, 742 465, 722 482 C704 468, 692 425, 675 402 C658 378, 668 338, 695 312 C715 292, 702 258, 715 240 Z" />
+      <path d="M548 355 C595 345, 645 368, 665 418 C678 465, 658 538, 625 572 C595 578, 572 542, 562 492 C548 438, 522 395, 548 355 Z" />
+      <path d="M810 432 C845 424, 882 448, 895 485 C885 512, 855 518, 830 502 C808 486, 795 452, 810 432 Z" />
+    </clipPath>
+  </defs>
+
+  <rect width="1440" height="900" fill="#081A2F" />
+  <rect width="1440" height="900" fill="url(#bgAtmosphere)" />
+  <circle cx="560" cy="410" r="360" fill="url(#leftRedRimGlow)" />
+
+  <!-- Digital Globe -->
+  <g clip-path="url(#globeClip)">
+    <circle cx="745" cy="410" r="258" fill="url(#globeCore)" />
+    <rect x="480" y="145" width="530" height="530" fill="url(#sparseDots)" />
+    <g clip-path="url(#continentsClip)">
+      <rect x="480" y="145" width="530" height="530" fill="url(#denseDots)" />
+    </g>
+    <ellipse cx="745" cy="410" rx="258" ry="86" stroke="#3882F6" stroke-opacity="0.20" stroke-width="1" />
+    <ellipse cx="745" cy="410" rx="258" ry="172" stroke="#3882F6" stroke-opacity="0.14" stroke-width="1" />
+    <ellipse cx="745" cy="410" rx="112" ry="258" stroke="#3882F6" stroke-opacity="0.16" stroke-width="1" />
+    <ellipse cx="745" cy="410" rx="196" ry="258" stroke="#3882F6" stroke-opacity="0.12" stroke-width="1" />
+  </g>
+  <circle cx="745" cy="410" r="258" stroke="url(#globeRim)" stroke-width="2.4" />
+
+  <!-- Signal-Red Intelligence Target & Curved Connections -->
+  <circle cx="718" cy="434" r="68" fill="url(#redHubGlow)" />
+  <path d="M686 416 V402 H700 M736 402 H750 V416 M750 452 V466 H736 M700 466 H686 V452" stroke="#FF2E4D" stroke-opacity="0.78" stroke-width="1.8" stroke-linecap="round" />
+
+  <path d="M718 434 Q785 358 866 378" stroke="#FF2E4D" stroke-opacity="0.90" stroke-width="2" />
+  <path d="M718 434 Q805 415 862 456" stroke="#FF2E4D" stroke-opacity="0.78" stroke-width="1.7" />
+  <path d="M718 434 Q656 446 624 494" stroke="#FF2E4D" stroke-opacity="0.82" stroke-width="1.7" />
+  <path d="M718 434 Q678 365 654 334" stroke="#FF6B81" stroke-opacity="0.68" stroke-width="1.4" />
+
+  <circle cx="718" cy="434" r="8" fill="#FF2E4D" />
+  <circle cx="718" cy="434" r="3.4" fill="#F4F7FC" />
+  <circle cx="866" cy="378" r="4.5" fill="#FF2E4D" />
+  <circle cx="862" cy="456" r="4" fill="#FF2E4D" />
+  <circle cx="624" cy="494" r="4" fill="#FF2E4D" />
+  <circle cx="654" cy="334" r="3.5" fill="#3882F6" />
+
+  <!-- Layered Particle Network Waves along Bottom -->
+  <path d="M-20 752 C220 672, 470 835, 760 760 C1020 692, 1230 818, 1460 742" stroke="#3882F6" stroke-opacity="0.34" stroke-width="1.6" />
+  <path d="M-20 772 C240 690, 495 855, 785 778 C1045 712, 1245 835, 1460 762" stroke="#60A5FA" stroke-opacity="0.52" stroke-width="2.2" stroke-dasharray="1.5 7.5" stroke-linecap="round" />
+  <path d="M-20 798 C275 724, 535 876, 825 796 C1085 724, 1265 848, 1460 782" stroke="url(#waveRed)" stroke-width="2.2" />
+  <path d="M-20 814 C295 742, 560 890, 845 812 C1105 740, 1280 860, 1460 798" stroke="#FF2E4D" stroke-opacity="0.55" stroke-width="2" stroke-dasharray="1.5 8.5" stroke-linecap="round" />
+  <path d="M-20 842 C320 780, 595 900, 895 832 C1140 772, 1310 870, 1460 822" stroke="#3882F6" stroke-opacity="0.38" stroke-width="1.8" stroke-dasharray="1.5 9" stroke-linecap="round" />
+</svg>
