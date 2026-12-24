@@ -18,10 +18,11 @@ class ApiException implements Exception {
 typedef RefreshTokenCallback = Future<String?> Function();
 
 class ArthaApiClient {
-  static const String defaultBaseUrl = String.fromEnvironment(
-    'ARTHA_API_BASE_URL',
-    defaultValue: 'http://10.0.2.2:8000/v1',
-  );
+  static const String _envApiUrl = String.fromEnvironment('ARTHA_API_URL');
+  static const String _envApiBaseUrl = String.fromEnvironment('ARTHA_API_BASE_URL');
+  static const String defaultBaseUrl = _envApiUrl != ''
+      ? _envApiUrl
+      : (_envApiBaseUrl != '' ? _envApiBaseUrl : 'http://10.0.2.2:8001/v1');
 
   final String baseUrl;
   final http.Client _http;

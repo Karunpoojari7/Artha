@@ -65,7 +65,7 @@ void main() {
       if (req.url.path.endsWith('/auth/mobile/otp/email/verify')) {
         return http.Response(jsonEncode({'access_token': 'acc-otp', 'refresh_token': 'ref-otp'}), 200);
       }
-      if (req.url.path.endsWith('/auth/google/start')) {
+      if (req.url.path.endsWith('/auth/mobile/google/start')) {
         return http.Response(
           jsonEncode({
             'error': {
@@ -94,11 +94,13 @@ void main() {
     await tester.pumpAndSettle();
 
     // Google OIDC unconfigured check
+    await tester.ensureVisible(find.text('Continue with Google (PKCE)'));
     await tester.tap(find.text('Continue with Google (PKCE)'));
     await tester.pumpAndSettle();
     expect(find.text('Google sign-in is not configured on this server.'), findsOneWidget);
 
     // Switch to Email OTP
+    await tester.ensureVisible(find.text('Email OTP'));
     await tester.tap(find.text('Email OTP'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).first, 'cust@artha.in');

@@ -5,6 +5,7 @@ import '../core/format.dart';
 import '../core/theme.dart';
 import '../widgets/artha_logo.dart';
 import '../widgets/artha_widgets.dart';
+import 'security_settings_screen.dart';
 
 class CustomerDashboardScreen extends StatefulWidget {
   final AuthController auth;
@@ -89,6 +90,17 @@ class _CustomerDashboardScreenState extends State<CustomerDashboardScreen> {
           ],
         ),
         actions: [
+          IconButton(
+            icon: const Icon(Icons.security_outlined),
+            tooltip: 'Security & MFA',
+            onPressed: () {
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => SecuritySettingsScreen(auth: widget.auth),
+                ),
+              );
+            },
+          ),
           IconButton(
             icon: const Icon(Icons.refresh),
             tooltip: 'Refresh',

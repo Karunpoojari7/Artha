@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../core/auth_controller.dart';
 import '../core/theme.dart';
 import '../widgets/artha_logo.dart';
+import 'mfa_challenge_screen.dart';
 import 'otp_verification_screen.dart';
 
 enum _AuthMethod { password, emailOtp, mobileOtp }
@@ -22,9 +23,12 @@ class _LoginScreenState extends State<LoginScreen> {
   final _passwordCtrl = TextEditingController();
   final _emailOtpCtrl = TextEditingController();
   final _mobileOtpCtrl = TextEditingController();
+  final _recoveryCodeCtrl = TextEditingController();
 
   bool _submitting = false;
+  bool _passkeyLoading = false;
   bool _googleLoading = false;
+  bool _showRecovery = false;
   String? _error;
   String? _googleStatus;
 
@@ -34,7 +38,44 @@ class _LoginScreenState extends State<LoginScreen> {
     _passwordCtrl.dispose();
     _emailOtpCtrl.dispose();
     _mobileOtpCtrl.dispose();
+    _recoveryCodeCtrl.dispose();
     super.dispose();
+  }
+
+  Future<void> _openMfaChallenge(MfaChallengeState challenge, String? id) async {
+    if (!mounted) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => MfaChallengeScreen(
+          auth: widget.auth,
+          challenge: challenge,
+          identifier: id,
+        ),
+      ),
+    );
+  }
+
+  Future<void> _handlePasskeySignIn() async {
+    setState(() {
+      _passkeyLoading = true;
+      _error = null;
+      _googleStatus = null;
+    });
+    try {
+      final id = _identifierCtrl.text.trim();
+      final challenge = await widget.auth.loginWithPasskey(
+        identifier: id.isNotEmpty ? id : null,
+      );
+      if (challenge != null) {
+        await _openMfaChallenge(challenge, id.isNotEmpty ? id : null);
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _error = mapMobileAuthError(e));
+      }
+    } finally {
+      if (mounted) setState(() => _passkeyLoading = false);
+    }
   }
 
   Future<void> _submitPassword() async {
@@ -49,7 +90,40 @@ class _LoginScreenState extends State<LoginScreen> {
       _error = null;
     });
     try {
-      await widget.auth.login(id, pw);
+      final challenge = await widget.auth.login(id, pw);
+      if (challenge != null) {
+        await _openMfaChallenge(challenge, id);
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _error = mapMobileAuthError(e));
+      }
+    } finally {
+      if (mounted) setState(() => _submitting = false);
+    }
+  }
+
+  Future<void> _submitRecovery() async {
+    final id = _identifierCtrl.text.trim();
+    final pw = _passwordCtrl.text;
+    final code = _recoveryCodeCtrl.text.trim();
+    if (id.isEmpty || pw.isEmpty || code.isEmpty) {
+      setState(() {
+        _error = 'Enter identifier, password, and a single-use recovery code.';
+      });
+      return;
+    }
+    setState(() {
+      _submitting = true;
+      _error = null;
+    });
+    try {
+      await widget.auth.recoverWithCode(
+        identifier: id,
+        password: pw,
+        recoveryCode: code,
+        revokeLostPasskeys: true,
+      );
     } catch (e) {
       if (mounted) {
         setState(() => _error = mapMobileAuthError(e));
@@ -201,6 +275,17 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                       ],
                       const SizedBox(height: 16),
+                      ElevatedButton.icon(
+                        onPressed:
+                            (_passkeyLoading || _submitting) ? null : _handlePasskeySignIn,
+                        icon: const Icon(Icons.fingerprint),
+                        label: Text(
+                          _passkeyLoading
+                              ? 'Verifying Passkey...'
+                              : 'Sign in with Passkey',
+                        ),
+                      ),
+                      const SizedBox(height: 12),
                       SegmentedButton<_AuthMethod>(
                         showSelectedIcon: false,
                         segments: const [
@@ -258,6 +343,40 @@ class _LoginScreenState extends State<LoginScreen> {
                               ? 'Signing in...'
                               : 'Sign in with ARTHA GUARD'),
                         ),
+                        const SizedBox(height: 8),
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: TextButton(
+                            onPressed: _submitting
+                                ? null
+                                : () => setState(() {
+                                      _showRecovery = !_showRecovery;
+                                      _error = null;
+                                    }),
+                            child: Text(
+                              _showRecovery
+                                  ? 'Hide Passkey-Loss Recovery'
+                                  : 'Lost your passkey? Use Recovery Code',
+                              style: const TextStyle(fontSize: 12),
+                            ),
+                          ),
+                        ),
+                        if (_showRecovery) ...[
+                          const SizedBox(height: 6),
+                          TextField(
+                            controller: _recoveryCodeCtrl,
+                            decoration: const InputDecoration(
+                              labelText: 'Single-Use Recovery Code',
+                              hintText: 'XXXX-XXXX-XXXX',
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          OutlinedButton.icon(
+                            onPressed: _submitting ? null : _submitRecovery,
+                            icon: const Icon(Icons.restore_outlined),
+                            label: const Text('Recover Account & Revoke Lost Passkeys'),
+                          ),
+                        ],
                       ] else if (_method == _AuthMethod.emailOtp) ...[
                         TextField(
                           controller: _emailOtpCtrl,

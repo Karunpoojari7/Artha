@@ -11,6 +11,7 @@ import 'screens/dashboard_screen.dart';
 import 'screens/login_screen.dart';
 import 'screens/notifications_screen.dart';
 import 'screens/onboarding_screen.dart';
+import 'screens/security_settings_screen.dart';
 import 'screens/splash_screen.dart';
 import 'screens/trace_screen.dart';
 import 'screens/transactions_intel_screen.dart';
@@ -62,6 +63,12 @@ class _ArthaMobileAppState extends State<ArthaMobileApp> {
           if (widget.auth.isAuthenticated) {
             if (!widget.auth.isAnalystOrAdmin) {
               return CustomerDashboardScreen(auth: widget.auth);
+            }
+            if (widget.auth.mfaEnrollmentRequired) {
+              return SecuritySettingsScreen(
+                auth: widget.auth,
+                mandatoryEnrollmentGate: true,
+              );
             }
             return ArthaHomeShell(auth: widget.auth);
           }
@@ -131,6 +138,17 @@ class _ArthaHomeShellState extends State<ArthaHomeShell> {
           ],
         ),
         actions: [
+          IconButton(
+            icon: const Icon(Icons.security_outlined),
+            tooltip: 'Security & MFA',
+            onPressed: () {
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => SecuritySettingsScreen(auth: widget.auth),
+                ),
+              );
+            },
+          ),
           IconButton(
             icon: const Icon(Icons.notifications_outlined),
             tooltip: 'Notifications',
