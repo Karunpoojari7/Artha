@@ -10,6 +10,7 @@ from app.models.base import (
     AlertSourceReference,
     AssessmentEvidenceRef,
     AuditEvent,
+    AuthSecurityEvent,
     BankAccount,
     Base,
     CaseAlertLink,
@@ -42,6 +43,8 @@ from app.models.base import (
     NotificationRecord,
     OidcState,
     OtpChallenge,
+    OutboxEvent,
+    ProcessedEvent,
     RawTransactionRecord,
     RefreshToken,
     RiskAssessment,
@@ -53,6 +56,9 @@ from app.models.base import (
     Transaction,
     User,
     UserAuthConsent,
+    UserPasskey,
+    UserRecoveryCode,
+    UserTotpFactor,
 )
 
 __all__ = [
@@ -65,6 +71,7 @@ __all__ = [
     "AlertSourceReference",
     "AssessmentEvidenceRef",
     "AuditEvent",
+    "AuthSecurityEvent",
     "BankAccount",
     "Base",
     "CaseAlertLink",
@@ -97,6 +104,8 @@ __all__ = [
     "NotificationRecord",
     "OidcState",
     "OtpChallenge",
+    "OutboxEvent",
+    "ProcessedEvent",
     "RawTransactionRecord",
     "RefreshToken",
     "RiskAssessment",
@@ -108,4 +117,7 @@ __all__ = [
     "Transaction",
     "User",
     "UserAuthConsent",
+    "UserPasskey",
+    "UserRecoveryCode",
+    "UserTotpFactor",
 ]
