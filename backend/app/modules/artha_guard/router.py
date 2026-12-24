@@ -53,6 +53,26 @@ users_router = APIRouter(prefix="/users", tags=["ARTHA GUARD - Users"])
 
 _REFRESH_COOKIE_NAME = "artha_refresh_token"
 _CSRF_COOKIE_NAME = "artha_csrf_token"
+_OIDC_BIND_COOKIE_NAME = "artha_oidc_bind"
+
+
+def _is_browser_client(request: Request) -> bool:
+    return request.headers.get("X-ARTHA-Client", "").lower() == "browser"
+
+
+def _finalize_token_response(
+    request: Request, response: Response, tokens: TokenResponse
+) -> TokenResponse:
+    assert tokens.refresh_token is not None
+    _set_session_cookies(response, tokens.refresh_token)
+    if _is_browser_client(request):
+        return TokenResponse(
+            access_token=tokens.access_token,
+            refresh_token=None,
+            token_type=tokens.token_type,
+            expires_in=tokens.expires_in,
+        )
+    return tokens
 
 
 def _set_session_cookies(response: Response, refresh_token: str) -> None:
@@ -105,10 +125,8 @@ def _resolve_refresh_and_check_csrf(request: Request, body_token: str | None) ->
     return cookie_token
 
 
-def _browser_binding(request: Request) -> str:
-    host = request.client.host if request.client else "unknown"
-    ua = request.headers.get("User-Agent", "")
-    return hashlib.sha256(f"{host}|{ua}".encode()).hexdigest()
+def _hash_oidc_bind(secret: str) -> str:
+    return hashlib.sha256(secret.encode("utf-8")).hexdigest()
 
 
 @auth_router.post(
@@ -132,8 +150,7 @@ def login(
     client_host = request.client.host if request.client else "unknown"
     auth_rate_limiter.check(f"login:{client_host}:{payload.identifier.lower()}")
     tokens = authenticate_user(db, payload)
-    _set_session_cookies(response, tokens.refresh_token)
-    return tokens
+    return _finalize_token_response(request, response, tokens)
 
 
 @auth_router.post("/refresh", response_model=TokenResponse)
@@ -149,8 +166,7 @@ def refresh(
         request, payload.refresh_token if payload else None
     )
     tokens = rotate_refresh_token(db, raw_refresh)
-    _set_session_cookies(response, tokens.refresh_token)
-    return tokens
+    return _finalize_token_response(request, response, tokens)
 
 
 @auth_router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
@@ -200,8 +216,7 @@ def verify_email_otp(
         client_ip=client_ip,
         purpose=payload.purpose,
     )
-    _set_session_cookies(response, tokens.refresh_token)
-    return tokens
+    return _finalize_token_response(request, response, tokens)
 
 
 @auth_router.post("/otp/phone/request", response_model=OtpRequestResponse)
@@ -237,20 +252,31 @@ def verify_phone_otp(
         purpose=payload.purpose,
         default_country_code=payload.country_code,
     )
-    _set_session_cookies(response, tokens.refresh_token)
-    return tokens
+    return _finalize_token_response(request, response, tokens)
 
 
 @auth_router.get("/google/start", response_model=GoogleStartResponse)
 def google_oidc_start(
     request: Request,
+    response: Response,
     redirect_uri: str = Query(min_length=8, max_length=512),
     db: Session = Depends(get_db),
 ) -> GoogleStartResponse:
     client_ip = request.client.host if request.client else "unknown"
     auth_rate_limiter.check(f"google_start:{client_ip}")
+    bind_secret = secrets.token_urlsafe(32)
     res = start_google_oidc(
-        db, redirect_uri=redirect_uri, browser_binding_hash=_browser_binding(request)
+        db, redirect_uri=redirect_uri, browser_binding_hash=_hash_oidc_bind(bind_secret)
+    )
+    settings = get_settings()
+    response.set_cookie(
+        key=_OIDC_BIND_COOKIE_NAME,
+        value=bind_secret,
+        httponly=True,
+        secure=settings.env in {"staging", "production"},
+        samesite="lax",
+        path="/v1/auth/google",
+        max_age=600,
     )
     return GoogleStartResponse(**res)
 
@@ -264,15 +290,22 @@ def google_oidc_callback(
 ) -> TokenResponse:
     client_ip = request.client.host if request.client else "unknown"
     auth_rate_limiter.check(f"google_callback:{client_ip}")
+    bind_secret = request.cookies.get(_OIDC_BIND_COOKIE_NAME)
+    if not bind_secret:
+        raise ArthaError(
+            code="OIDC_BROWSER_BINDING_MISSING",
+            message="Missing Google sign-in browser binding cookie.",
+            status_code=status.HTTP_401_UNAUTHORIZED,
+        )
     tokens = complete_google_oidc(
         db,
         code=payload.code,
         state=payload.state,
         redirect_uri=payload.redirect_uri,
-        browser_binding_hash=_browser_binding(request),
+        browser_binding_hash=_hash_oidc_bind(bind_secret),
     )
-    _set_session_cookies(response, tokens.refresh_token)
-    return tokens
+    response.delete_cookie(key=_OIDC_BIND_COOKIE_NAME, path="/v1/auth/google")
+    return _finalize_token_response(request, response, tokens)
 
 
 @auth_router.post("/onboarding/complete", response_model=UserProfileResponse)

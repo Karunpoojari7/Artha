@@ -94,8 +94,10 @@ def _is_disallowed_ip(ip_str: str) -> bool:
     )
 
 
-def validate_webhook_url(endpoint_url: str, *, allowed_hosts: frozenset[str]) -> None:
-    """Enforce HTTPS, explicit host allowlist, and non-private DNS resolution (SSRF guard)."""
+def validate_webhook_url(
+    endpoint_url: str, *, allowed_hosts: frozenset[str]
+) -> tuple[str, str, int, str]:
+    """Enforce HTTPS, non-empty allowlist, and non-private DNS resolution; return pinned IP."""
     parsed = urlparse(endpoint_url)
     if parsed.scheme != "https" or not parsed.hostname:
         raise ArthaError(
@@ -104,32 +106,48 @@ def validate_webhook_url(endpoint_url: str, *, allowed_hosts: frozenset[str]) ->
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
         )
     host = parsed.hostname.lower()
-    if allowed_hosts and host not in allowed_hosts:
+    if not allowed_hosts or host not in allowed_hosts:
         raise ArthaError(
             code="PROVIDER_HOST_NOT_ALLOWLISTED",
             message="OTP delivery provider host is not allowlisted.",
             status_code=status.HTTP_403_FORBIDDEN,
         )
+    port = parsed.port or 443
     try:
-        infos = socket.getaddrinfo(host, parsed.port or 443, type=socket.SOCK_STREAM)
+        infos = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
     except OSError:
         raise ArthaError(
             code="OTP_DELIVERY_FAILED",
             message="Unable to resolve OTP delivery provider.",
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
         ) from None
+    validated_ip: str | None = None
     for info in infos:
         sockaddr = info[4]
-        if isinstance(sockaddr, tuple) and sockaddr and _is_disallowed_ip(str(sockaddr[0])):
-            raise ArthaError(
-                code="PROVIDER_SSRF_BLOCKED",
-                message="OTP delivery provider resolved to a disallowed IP range.",
-                status_code=status.HTTP_403_FORBIDDEN,
-            )
+        if isinstance(sockaddr, tuple) and sockaddr:
+            ip_str = str(sockaddr[0])
+            if _is_disallowed_ip(ip_str):
+                raise ArthaError(
+                    code="PROVIDER_SSRF_BLOCKED",
+                    message="OTP delivery provider resolved to a disallowed IP range.",
+                    status_code=status.HTTP_403_FORBIDDEN,
+                )
+            if validated_ip is None:
+                validated_ip = ip_str
+    if not validated_ip:
+        raise ArthaError(
+            code="OTP_DELIVERY_FAILED",
+            message="Unable to resolve a valid public IP for OTP delivery provider.",
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+        )
+    path_query = parsed.path or "/"
+    if parsed.query:
+        path_query = f"{path_query}?{parsed.query}"
+    return host, validated_ip, port, path_query
 
 
 class WebhookOTPProvider:
-    """Production-ready HTTP webhook provider with SSRF guard, timeout, bounded retry, and safe errors."""
+    """Production-ready HTTP webhook provider with IP-pinned SSRF guard, TLS SNI, and safe errors."""
 
     def __init__(self, *, endpoint_url: str, api_key: str, channel: str) -> None:
         self.endpoint_url = endpoint_url
@@ -138,10 +156,12 @@ class WebhookOTPProvider:
 
     def send_otp(self, *, recipient: str, otp_code: str, ttl_seconds: int) -> None:
         settings = get_settings()
-        validate_webhook_url(
+        host, pinned_ip, port, path_query = validate_webhook_url(
             self.endpoint_url, allowed_hosts=settings.otp_webhook_allowed_host_set
         )
-        headers = {"Content-Type": "application/json"}
+        ip_host = f"[{pinned_ip}]" if ":" in pinned_ip else pinned_ip
+        pinned_url = f"https://{ip_host}:{port}{path_query}"
+        headers = {"Content-Type": "application/json", "Host": host}
         if self.api_key:
             headers["Authorization"] = f"Bearer {self.api_key}"
         payload = {
@@ -154,11 +174,13 @@ class WebhookOTPProvider:
         for _ in range(2):  # max 1 retry
             try:
                 resp = httpx.post(
-                    self.endpoint_url,
+                    pinned_url,
                     json=payload,
                     headers=headers,
                     timeout=5.0,
                     follow_redirects=False,
+                    verify=True,
+                    extensions={"sni_hostname": host},
                 )
                 if 200 <= resp.status_code < 300:
                     return

@@ -66,6 +66,7 @@ def create_app() -> FastAPI:
             "X-Correlation-ID",
             "Idempotency-Key",
             "X-CSRF-Token",
+            "X-ARTHA-Client",
         ],
     )
 

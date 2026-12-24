@@ -236,7 +236,19 @@ def verify_otp(
         channel=channel, purpose=purpose, identifier=identifier, otp_code=otp_code.strip()
     )
     if not hmac.compare_digest(challenge.otp_hash, expected_hash):
-        challenge.attempts += 1
+        inc_res = db.execute(
+            update(OtpChallenge)
+            .where(
+                OtpChallenge.id == challenge.id,
+                OtpChallenge.consumed_at.is_(None),
+                OtpChallenge.invalidated_at.is_(None),
+                OtpChallenge.attempts < OtpChallenge.max_attempts,
+            )
+            .values(attempts=OtpChallenge.attempts + 1)
+            .execution_options(synchronize_session=False)
+        )
+        db.flush()
+        db.refresh(challenge)
         record_audit_event(
             db,
             actor_id=None,
@@ -246,7 +258,7 @@ def verify_otp(
             metadata={"reason": "mismatch", "attempts": challenge.attempts, "purpose": purpose},
         )
         db.commit()
-        if challenge.attempts >= challenge.max_attempts:
+        if (inc_res.rowcount or 0) == 0 or challenge.attempts >= challenge.max_attempts:
             raise ArthaError(
                 code="OTP_MAX_ATTEMPTS",
                 message="Too many failed verification attempts. Request a new code.",
@@ -258,21 +270,24 @@ def verify_otp(
             status_code=status.HTTP_401_UNAUTHORIZED,
         )
 
-    # Atomic single-use consumption prevents concurrent replay
+    # Atomic single-use consumption prevents concurrent replay & enforces expiry + attempt bounds
     consume_res = db.execute(
         update(OtpChallenge)
         .where(
             OtpChallenge.id == challenge.id,
             OtpChallenge.consumed_at.is_(None),
             OtpChallenge.invalidated_at.is_(None),
+            OtpChallenge.attempts < OtpChallenge.max_attempts,
+            OtpChallenge.expires_at > now,
         )
         .values(consumed_at=now)
+        .execution_options(synchronize_session=False)
     )
     if (consume_res.rowcount or 0) != 1:
         db.rollback()
         raise ArthaError(
             code="INVALID_OTP",
-            message="The verification code has already been used.",
+            message="The verification code has already been used or expired.",
             status_code=status.HTTP_401_UNAUTHORIZED,
         )
 

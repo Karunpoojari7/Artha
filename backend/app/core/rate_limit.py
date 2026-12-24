@@ -59,10 +59,9 @@ class DistributedRateLimiter:
         redis_url = os.getenv("ARTHA_REDIS_URL", "")
         env = os.getenv("ARTHA_ENV", "development").lower()
         is_prod_like = env in {"staging", "production"}
-        allow_fallback = os.getenv("ARTHA_ALLOW_LOCAL_RATE_LIMIT_FALLBACK", "").lower() == "true"
 
         if not redis_url or env == "test":
-            if is_prod_like and not allow_fallback:
+            if is_prod_like:
                 raise ArthaError(
                     code="RATE_LIMITER_UNAVAILABLE",
                     message="Distributed rate limiter (Redis) is required in staging/production.",
@@ -93,7 +92,7 @@ class DistributedRateLimiter:
         except ArthaError:
             raise
         except (OSError, ImportError, ValueError, RuntimeError) as exc:  # pragma: no cover - fallback when Redis daemon is absent
-            if is_prod_like and not allow_fallback:
+            if is_prod_like:
                 logger.error("Redis rate limiter failed in %s (%s); failing closed.", env, type(exc).__name__)
                 raise ArthaError(
                     code="RATE_LIMITER_UNAVAILABLE",
