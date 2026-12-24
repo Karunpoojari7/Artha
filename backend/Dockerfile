@@ -3,7 +3,8 @@ FROM python:3.11-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    PIP_NO_CACHE_DIR=1
+    PIP_NO_CACHE_DIR=1 \
+    PYTHONPATH=/app:/app/packages/domain-types:/app/packages/contracts:/app/packages/security-sdk:/app/packages/observability
 
 RUN groupadd --gid 10001 artha && \
     useradd --uid 10001 --gid artha --shell /bin/bash --create-home artha
@@ -15,6 +16,7 @@ COPY backend/app ./app
 COPY backend/alembic.ini ./
 COPY backend/alembic ./alembic
 COPY intelligence ./intelligence
+COPY packages ./packages
 
 RUN pip install --upgrade pip && \
     pip install . && \
