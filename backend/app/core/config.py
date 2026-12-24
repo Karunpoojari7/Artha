@@ -1,5 +1,6 @@
 """Application configuration management with secure defaults and environment validation."""
 
+import os
 from functools import lru_cache
 from typing import Literal
 
@@ -16,6 +17,19 @@ class Settings(BaseSettings):
         env_file_encoding="utf-8",
         extra="ignore",
     )
+
+    @classmethod
+    def settings_customise_sources(
+        cls,
+        settings_cls,
+        init_settings,
+        env_settings,
+        dotenv_settings,
+        file_secret_settings,
+    ):
+        if os.getenv("PYTEST_CURRENT_TEST") or os.getenv("ARTHA_ENV") == "test":
+            return (init_settings, env_settings, file_secret_settings)
+        return (init_settings, env_settings, dotenv_settings, file_secret_settings)
 
     env: Literal["development", "test", "staging", "production"] = "development"
     app_name: str = "ARTHA"
@@ -101,9 +115,30 @@ class Settings(BaseSettings):
         validation_alias=AliasChoices("ARTHA_GOOGLE_CLIENT_SECRET", "GOOGLE_CLIENT_SECRET"),
         repr=False,
     )
-    google_redirect_uris: str = "http://localhost:3000/auth/google/callback,http://127.0.0.1:3000/auth/google/callback"
+    google_redirect_uris: str = (
+        "http://localhost:3000/auth/google/callback,"
+        "http://127.0.0.1:3000/auth/google/callback,"
+        "in.artha.mobile://auth/google/callback"
+    )
     google_issuer: str = "https://accounts.google.com"
     google_jwks_url: str = "https://www.googleapis.com/oauth2/v3/certs"
+
+    # WebAuthn Passkeys & Dedicated TOTP Encryption
+    webauthn_rp_id: str = "localhost"
+    webauthn_rp_name: str = "ARTHA"
+    webauthn_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
+    webauthn_challenge_ttl_seconds: int = 300
+    totp_encryption_key: SecretStr = Field(
+        default=SecretStr("CHANGE_ME_LOCAL_DEV_ONLY_TOTP_AES_KEY_32"),
+        repr=False,
+    )
+    totp_issuer_name: str = "ARTHA"
+    enforce_privileged_mfa: bool = True
+    step_up_max_age_seconds: int = 900
+
+    @property
+    def webauthn_origin_list(self) -> list[str]:
+        return [u.strip() for u in self.webauthn_origins.split(",") if u.strip()]
 
     @property
     def google_redirect_uri_list(self) -> list[str]:
@@ -139,6 +174,17 @@ class Settings(BaseSettings):
                 "ARTHA_OTP_HMAC_SECRET must be a non-default secret of at least 32 characters "
                 "in staging or production."
             )
+        totp_key = self.totp_encryption_key.get_secret_value()
+        if self.env in {"staging", "production"}:
+            if "CHANGE_ME" in totp_key or len(totp_key) < 32:
+                raise ValueError(
+                    "ARTHA_TOTP_ENCRYPTION_KEY must be a non-default key of at least 32 characters "
+                    "in staging or production."
+                )
+            if totp_key in {secret, otp_secret}:
+                raise ValueError(
+                    "ARTHA_TOTP_ENCRYPTION_KEY must be separate from JWT and OTP HMAC secrets."
+                )
         return self
 
 
