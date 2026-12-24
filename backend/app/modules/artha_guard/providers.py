@@ -209,6 +209,12 @@ def get_sms_provider() -> SMSProvider:
                 wh.send_otp(recipient=phone, otp_code=otp_code, ttl_seconds=ttl_seconds)
 
         return _SMSAdapter()
+    if settings.env in {"staging", "production"}:
+        raise ArthaError(
+            code="PROVIDER_NOT_CONFIGURED",
+            message="SMS delivery is unavailable.",
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+        )
     return DevMockSMSProvider()
 
 
@@ -226,4 +232,10 @@ def get_email_provider() -> EmailProvider:
                 wh.send_otp(recipient=email, otp_code=otp_code, ttl_seconds=ttl_seconds)
 
         return _EmailAdapter()
+    if settings.env in {"staging", "production"}:
+        raise ArthaError(
+            code="PROVIDER_NOT_CONFIGURED",
+            message="Email delivery is unavailable.",
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+        )
     return DevMockEmailProvider()
