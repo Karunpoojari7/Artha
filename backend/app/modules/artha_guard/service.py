@@ -36,22 +36,49 @@ def _issue_session_tokens(
     *,
     user: User,
     family_id: uuid.UUID | None = None,
+    amr: list[str] | None = None,
+    mfa_verified: bool = False,
+    mfa_level: str | None = None,
+    mfa_enrollment_required: bool = False,
+    auth_time: int | None = None,
 ) -> tuple[TokenResponse, RefreshToken]:
     settings = get_settings()
     raw_refresh = generate_refresh_token()
     token_family = family_id or uuid.uuid4()
-    expires_at = datetime.now(UTC) + timedelta(days=settings.refresh_token_expire_days)
+    now_dt = datetime.now(UTC)
+    expires_at = now_dt + timedelta(days=settings.refresh_token_expire_days)
+
+    resolved_amr = list(amr) if amr is not None else ["pwd"]
+    if mfa_level is not None:
+        resolved_level = mfa_level
+    elif mfa_verified:
+        resolved_level = "recovery" if "recovery_code" in resolved_amr else "strong"
+    else:
+        resolved_level = "none"
+    resolved_auth_time = int(auth_time if auth_time is not None else now_dt.timestamp())
 
     refresh_record = RefreshToken(
         user_id=user.id,
         token_family_id=token_family,
         token_hash=hash_refresh_token(raw_refresh),
         expires_at=expires_at,
+        amr=resolved_amr,
+        mfa_verified=bool(mfa_verified),
+        mfa_level=resolved_level,
+        auth_time=resolved_auth_time,
     )
     db.add(refresh_record)
     db.flush()
 
-    access_token, expires_in = create_access_token(user_id=user.id, role=user.role)
+    access_token, expires_in = create_access_token(
+        user_id=user.id,
+        role=user.role,
+        amr=resolved_amr,
+        mfa_verified=bool(mfa_verified),
+        mfa_level=resolved_level,
+        mfa_enrollment_required=mfa_enrollment_required,
+        auth_time=resolved_auth_time,
+    )
     return (
         TokenResponse(
             access_token=access_token,
@@ -60,6 +87,33 @@ def _issue_session_tokens(
         ),
         refresh_record,
     )
+
+
+def promote_enrollment_sessions_after_mfa_setup(
+    db: Session,
+    *,
+    user_id: uuid.UUID,
+    factor_amr: str,
+) -> None:
+    """Promote unverified enrollment-only sessions to strong MFA after real factor proof.
+
+    Recovery sessions (mfa_level='recovery', mfa_verified=True) are never touched.
+    """
+    active_unverified = db.scalars(
+        select(RefreshToken).where(
+            RefreshToken.user_id == user_id,
+            RefreshToken.revoked_at.is_(None),
+            RefreshToken.mfa_verified.is_(False),
+            RefreshToken.mfa_level == "none",
+        )
+    ).all()
+    for rt in active_unverified:
+        existing_amr = list(rt.amr or ["pwd"])
+        if factor_amr not in existing_amr:
+            existing_amr.append(factor_amr)
+        rt.amr = existing_amr
+        rt.mfa_verified = True
+        rt.mfa_level = "strong"
 
 
 def register_user(db: Session, payload: RegisterRequest) -> User:
@@ -103,8 +157,8 @@ def register_user(db: Session, payload: RegisterRequest) -> User:
     return user
 
 
-def authenticate_user(db: Session, payload: LoginRequest) -> TokenResponse:
-    """Authenticate user credentials and issue access + refresh tokens."""
+def verify_password_credentials(db: Session, payload: LoginRequest) -> User:
+    """Verify email/phone + password credentials and active status, returning User."""
     identifier = payload.identifier.strip()
     lowered = identifier.lower()
     user = db.scalar(
@@ -144,7 +198,12 @@ def authenticate_user(db: Session, payload: LoginRequest) -> TokenResponse:
             message="This account is not active.",
             status_code=status.HTTP_403_FORBIDDEN,
         )
+    return user
 
+
+def authenticate_user(db: Session, payload: LoginRequest) -> TokenResponse:
+    """Authenticate user credentials and issue access + refresh tokens."""
+    user = verify_password_credentials(db, payload)
     tokens, refresh_record = _issue_session_tokens(db, user=user)
     record_audit_event(
         db,
@@ -210,8 +269,42 @@ def rotate_refresh_token(db: Session, raw_refresh_token: str) -> TokenResponse:
             status_code=status.HTTP_401_UNAUTHORIZED,
         )
 
+    from app.modules.artha_guard.mfa_service import PRIVILEGED_ROLES, user_has_mfa_enrolled
+
+    settings = get_settings()
+    has_mfa = user_has_mfa_enrolled(db, user.id)
+    enrollment_req = (
+        settings.enforce_privileged_mfa
+        and user.role in PRIVILEGED_ROLES
+        and not has_mfa
+    )
+    # Refreshing a token must NEVER independently elevate authentication assurance.
+    preserved_amr = list(existing.amr or ["pwd"])
+    preserved_auth_time = (
+        int(existing.auth_time)
+        if existing.auth_time and existing.auth_time > 0
+        else int(_as_utc(existing.created_at).timestamp())
+    )
+    if enrollment_req:
+        eff_verified = False
+        eff_level = "none"
+    else:
+        eff_verified = bool(existing.mfa_verified)
+        eff_level = str(existing.mfa_level or "none")
+        if not eff_verified:
+            eff_level = "none"
+        elif eff_level not in {"strong", "recovery"}:
+            eff_level = "recovery" if "recovery_code" in preserved_amr else "strong"
+
     tokens, new_record = _issue_session_tokens(
-        db, user=user, family_id=existing.token_family_id
+        db,
+        user=user,
+        family_id=existing.token_family_id,
+        amr=preserved_amr,
+        mfa_verified=eff_verified,
+        mfa_level=eff_level,
+        mfa_enrollment_required=enrollment_req,
+        auth_time=preserved_auth_time,
     )
     existing.revoked_at = now
     existing.replaced_by_token_id = new_record.id
