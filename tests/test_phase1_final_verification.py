@@ -313,3 +313,35 @@ def test_live_postgres_otp_and_refresh_if_configured() -> None:
         )
         assert tokens.access_token and tokens.refresh_token
     engine.dispose()
+
+
+def test_production_mock_otp_providers_return_503_provider_not_configured(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("ARTHA_ENV", "production")
+    monkeypatch.setenv("ARTHA_JWT_SECRET_KEY", "x" * 64)
+    monkeypatch.setenv("ARTHA_OTP_HMAC_SECRET", "y" * 64)
+    monkeypatch.setenv("ARTHA_SMS_PROVIDER", "mock")
+    monkeypatch.setenv("ARTHA_EMAIL_PROVIDER", "mock")
+    monkeypatch.setattr(auth_rate_limiter, "check", lambda *_args, **_kwargs: None)
+    get_settings.cache_clear()
+    try:
+        sms_resp = client.post(
+            "/v1/auth/otp/phone/request",
+            json={"phone": "+919876543210"},
+        )
+        assert sms_resp.status_code == 503
+        assert sms_resp.json()["error"]["code"] == "PROVIDER_NOT_CONFIGURED"
+        assert sms_resp.json()["error"]["message"] == "SMS delivery is unavailable."
+
+        email_resp = client.post(
+            "/v1/auth/otp/email/request",
+            json={"email": "analyst@artha.local"},
+        )
+        assert email_resp.status_code == 503
+        assert email_resp.json()["error"]["code"] == "PROVIDER_NOT_CONFIGURED"
+        assert email_resp.json()["error"]["message"] == "Email delivery is unavailable."
+    finally:
+        monkeypatch.delenv("ARTHA_ENV", raising=False)
+        get_settings.cache_clear()
+

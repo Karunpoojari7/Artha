@@ -122,4 +122,34 @@ describe("Phase 1 Brand Experience & Multi-Method Auth Screens", () => {
       await screen.findByText(/Please accept the ARTHA Privacy Policy/i)
     ).toBeInTheDocument();
   });
+
+  it("maps backend error codes to clear, non-raw user-facing messages", async () => {
+    const { mapAuthErrorMessage } = await import("@/lib/auth-errors");
+    const { ApiError } = await import("@/lib/api");
+
+    expect(
+      mapAuthErrorMessage(new ApiError("raw", "GOOGLE_OIDC_NOT_CONFIGURED", 503), "google")
+    ).toBe("Google authentication is not configured.");
+    expect(
+      mapAuthErrorMessage(new ApiError("raw", "PROVIDER_NOT_CONFIGURED", 503), "email")
+    ).toBe("Email delivery is unavailable.");
+    expect(
+      mapAuthErrorMessage(new ApiError("raw", "OTP_DELIVERY_FAILED", 503), "phone")
+    ).toBe("SMS delivery is unavailable.");
+    expect(
+      mapAuthErrorMessage(new ApiError("raw", "INVALID_OTP", 401), "otp")
+    ).toBe("Invalid verification code.");
+    expect(
+      mapAuthErrorMessage(new ApiError("raw", "OTP_EXPIRED", 401), "otp")
+    ).toBe("Verification code expired.");
+    expect(
+      mapAuthErrorMessage(new ApiError("raw", "OTP_MAX_ATTEMPTS", 429), "otp")
+    ).toBe("Too many attempts.");
+    expect(
+      mapAuthErrorMessage(new ApiError("raw", "INVALID_CREDENTIALS", 401), "password")
+    ).toBe("Invalid login credentials.");
+    expect(mapAuthErrorMessage(new Error("ECONNREFUSED"), "password")).toBe(
+      "Authentication service unavailable."
+    );
+  });
 });

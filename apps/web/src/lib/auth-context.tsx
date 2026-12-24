@@ -41,9 +41,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [accessToken, setAccessToken] = useState<string | null>(null);
   const [refreshToken, setRefreshToken] = useState<string | null>(null);
   const [user, setUser] = useState<UserProfile | null>(null);
-  const [isRestoring, setIsRestoring] = useState<boolean>(() =>
-    typeof document !== "undefined" && document.cookie.includes("artha_csrf_token=")
-  );
+  const [isRestoring, setIsRestoring] = useState<boolean>(true);
   const [sessionExpired, setSessionExpired] = useState(false);
   const refreshPromiseRef = useRef<Promise<string | null> | null>(null);
   const refreshTokenRef = useRef<string | null>(null);
@@ -101,10 +99,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   // Restore browser session on page reload via HttpOnly cookie + CSRF token
   useEffect(() => {
-    if (!isRestoring) return;
     let cancelled = false;
     (async () => {
       try {
+        const hasCsrfCookie =
+          typeof document !== "undefined" &&
+          document.cookie.includes("artha_csrf_token=");
+        if (!hasCsrfCookie && !refreshTokenRef.current) {
+          return;
+        }
         const token = await refreshAccessToken();
         if (token && !cancelled) {
           const profile = await apiRequest<UserProfile>("/users/me", { token });
@@ -122,7 +125,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [isRestoring, refreshAccessToken]);
+  }, [refreshAccessToken]);
 
   const completeTokenLogin = useCallback(
     async (

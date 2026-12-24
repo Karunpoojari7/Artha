@@ -131,21 +131,37 @@ test.describe("ARTHA Live Frontend-to-Backend Integration", () => {
     await page.getByRole("button", { name: "Compare Sources" }).click();
     await expect(page.getByText(/CONFLICT DETECTED/i)).toBeVisible();
 
-    // 8. Page reload clears in-memory session -> redirects to /login
+    // 8. Page reload restores authenticated session via HttpOnly refresh cookie + CSRF
     await page.reload();
-    await expect(page).toHaveURL(/\/login/);
+    await expect(page).toHaveURL(/\/intel/);
+    await expect(page.getByRole("heading", { name: /ARTHA INTEL/i })).toBeVisible();
 
-    // 9. Re-login and test explicit logout
-    await page.getByLabel(/Email or Phone Identifier/i).fill(ANALYST_EMAIL);
-    await page.getByLabel(/Password/i).fill(ANALYST_PASS);
-    await page.getByRole("button", { name: /Sign in/i }).click();
-    await expect(page).toHaveURL(/\/$/);
+    // 9. Explicit logout revokes session & clears HttpOnly cookie
     await page.getByRole("button", { name: /Sign out/i }).click();
     await expect(page).toHaveURL(/\/login/);
     await page.goto("/alerts");
     await expect(page).toHaveURL(/\/login/);
 
-    expect(consoleErrors).toEqual([]);
+    // 10. Multi-method login screen checks (Google unconfigured, Mobile OTP, Email OTP)
+    await page.getByRole("button", { name: /Continue with Google/i }).click();
+    await expect(page.getByText("Google authentication is not configured.")).toBeVisible();
+
+    await page.getByRole("tab", { name: /Mobile/i }).click();
+    await page.getByLabel(/Mobile Number/i).fill("9876543210");
+    await page.getByRole("button", { name: /Send Mobile OTP/i }).click();
+    await expect(page.getByText(/Verify Mobile Number/i)).toBeVisible();
+    await page.getByRole("button", { name: /Change mobile number/i }).click();
+
+    await page.getByRole("tab", { name: /Email OTP/i }).click();
+    await page.getByLabel(/Email Address/i).fill("e2e_otp@artha.local");
+    await page.getByRole("button", { name: /Send Email OTP/i }).click();
+    await expect(page.getByText(/Verify Email Address/i)).toBeVisible();
+
+    // Only the intentional 503 from unconfigured Google OIDC (/auth/google/start) is expected in step 10
+    const unexpectedErrors = consoleErrors.filter(
+      (msg) => !msg.includes("503 (Service Unavailable)")
+    );
+    expect(unexpectedErrors).toEqual([]);
     expect(API_URL).toContain("/v1");
   });
 });
