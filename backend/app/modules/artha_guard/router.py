@@ -3,6 +3,7 @@
 import hashlib
 import hmac
 import secrets
+import uuid
 
 from fastapi import APIRouter, Depends, Query, Request, Response, status
 from sqlalchemy.orm import Session
@@ -12,8 +13,20 @@ from app.core.database import get_db
 from app.core.errors import ArthaError
 from app.core.rate_limit import auth_rate_limiter
 from app.models import User
-from app.modules.artha_guard.dependencies import get_current_user
-from app.modules.artha_guard.google_oidc import complete_google_oidc, start_google_oidc
+from app.modules.artha_guard.dependencies import (
+    get_current_user,
+    require_fresh_auth,
+    require_roles,
+)
+from app.modules.artha_guard.google_oidc import (
+    complete_google_oidc_user,
+    start_google_oidc,
+)
+from app.modules.artha_guard.mfa_service import (
+    MfaChallengeResult,
+    complete_mfa_challenge,
+    evaluate_login_mfa,
+)
 from app.modules.artha_guard.otp_service import (
     confirm_password_reset,
     request_otp,
@@ -21,8 +34,16 @@ from app.modules.artha_guard.otp_service import (
     resend_phone_otp,
     verify_otp,
 )
+from app.modules.artha_guard.recovery_service import (
+    admin_reset_user_mfa,
+    generate_recovery_codes,
+    get_recovery_codes_status,
+    recover_account_with_code,
+)
 from app.modules.artha_guard.schemas import (
     AccountSetupRequest,
+    AdminMfaResetRequest,
+    AdminMfaResetResponse,
     BrowserTokenResponse,
     DeletionRequestResponse,
     EmailOtpRequest,
@@ -31,22 +52,39 @@ from app.modules.artha_guard.schemas import (
     GoogleStartResponse,
     LoginRequest,
     LogoutRequest,
+    MfaChallengeResponse,
+    MfaVerifyRequest,
+    MobileGoogleCallbackRequest,
+    MobileGoogleStartResponse,
     OtpRequestResponse,
+    PasskeyAuthOptionsRequest,
+    PasskeyAuthVerifyRequest,
+    PasskeyChallengeResponse,
+    PasskeyRegisterVerifyRequest,
+    PasskeyRenameRequest,
+    PasskeySummaryResponse,
     PasswordResetConfirmRequest,
     PasswordResetRequest,
     PasswordResetResponse,
     PhoneOtpRequest,
     PhoneOtpVerifyRequest,
+    RecoveryAccountVerifyRequest,
+    RecoveryCodesGeneratedResponse,
+    RecoveryCodesStatusResponse,
     RefreshRequest,
     RegisterRequest,
     SessionRevokeRequest,
     SessionSummaryResponse,
     TokenResponse,
+    TotpCodeRequest,
+    TotpEnrollStartResponse,
+    TotpReauthRequest,
+    TotpStatusResponse,
+    TotpVerifyResponse,
     UpdateProfileRequest,
     UserProfileResponse,
 )
 from app.modules.artha_guard.service import (
-    authenticate_user,
     complete_account_setup,
     complete_onboarding,
     list_user_sessions,
@@ -56,6 +94,24 @@ from app.modules.artha_guard.service import (
     revoke_user_sessions,
     rotate_refresh_token,
     update_user_profile,
+    verify_password_credentials,
+)
+from app.modules.artha_guard.totp_service import (
+    confirm_totp_enrollment,
+    disable_totp_factor,
+    get_totp_status,
+    reset_totp_factor,
+    start_totp_enrollment,
+    verify_totp_for_user,
+)
+from app.modules.artha_guard.webauthn_service import (
+    finish_passkey_authentication,
+    finish_passkey_registration,
+    list_user_passkeys,
+    rename_user_passkey,
+    revoke_user_passkey,
+    start_passkey_authentication,
+    start_passkey_registration,
 )
 
 auth_router = APIRouter(prefix="/auth", tags=["ARTHA GUARD - Authentication"])
@@ -143,14 +199,29 @@ def register(
     return UserProfileResponse.model_validate(user)
 
 
-@auth_router.post("/login", response_model=BrowserTokenResponse)
+@auth_router.post("/login", response_model=BrowserTokenResponse | MfaChallengeResponse)
 def login(
     payload: LoginRequest, request: Request, response: Response, db: Session = Depends(get_db)
-) -> BrowserTokenResponse:
+) -> BrowserTokenResponse | MfaChallengeResponse:
     client_host = request.client.host if request.client else "unknown"
     auth_rate_limiter.check(f"login:{client_host}:{payload.identifier.lower()}")
-    tokens = authenticate_user(db, payload)
-    return _finalize_browser_token_response(response, tokens)
+    user = verify_password_credentials(db, payload)
+    outcome = evaluate_login_mfa(
+        db,
+        user=user,
+        auth_method="pwd",
+        mfa_satisfied=False,
+        client_ip=client_host,
+        user_agent=request.headers.get("User-Agent"),
+    )
+    if isinstance(outcome, MfaChallengeResult):
+        return MfaChallengeResponse(
+            mfa_required=True,
+            mfa_challenge_token=outcome.mfa_challenge_token,
+            available_methods=outcome.available_methods,
+            expires_in=outcome.expires_in,
+        )
+    return _finalize_browser_token_response(response, outcome)
 
 
 @auth_router.post("/refresh", response_model=BrowserTokenResponse)
@@ -283,13 +354,13 @@ def google_oidc_start(
     return GoogleStartResponse(**res)
 
 
-@auth_router.post("/google/callback", response_model=BrowserTokenResponse)
+@auth_router.post("/google/callback", response_model=BrowserTokenResponse | MfaChallengeResponse)
 def google_oidc_callback(
     payload: GoogleCallbackRequest,
     request: Request,
     response: Response,
     db: Session = Depends(get_db),
-) -> BrowserTokenResponse:
+) -> BrowserTokenResponse | MfaChallengeResponse:
     client_ip = request.client.host if request.client else "unknown"
     auth_rate_limiter.check(f"google_callback:{client_ip}")
     bind_secret = request.cookies.get(_OIDC_BIND_COOKIE_NAME)
@@ -299,7 +370,7 @@ def google_oidc_callback(
             message="Missing Google sign-in browser binding cookie.",
             status_code=status.HTTP_401_UNAUTHORIZED,
         )
-    tokens = complete_google_oidc(
+    user = complete_google_oidc_user(
         db,
         code=payload.code,
         state=payload.state,
@@ -307,17 +378,147 @@ def google_oidc_callback(
         browser_binding_hash=_hash_oidc_bind(bind_secret),
     )
     response.delete_cookie(key=_OIDC_BIND_COOKIE_NAME, path="/v1/auth/google")
-    return _finalize_browser_token_response(response, tokens)
+    outcome = evaluate_login_mfa(
+        db,
+        user=user,
+        auth_method="google",
+        mfa_satisfied=False,
+        client_ip=client_ip,
+        user_agent=request.headers.get("User-Agent"),
+    )
+    if isinstance(outcome, MfaChallengeResult):
+        return MfaChallengeResponse(
+            mfa_required=True,
+            mfa_challenge_token=outcome.mfa_challenge_token,
+            available_methods=outcome.available_methods,
+            expires_in=outcome.expires_in,
+        )
+    return _finalize_browser_token_response(response, outcome)
+
+
+@auth_router.get("/mobile/google/start", response_model=MobileGoogleStartResponse)
+def mobile_google_oidc_start(
+    request: Request,
+    redirect_uri: str = Query(min_length=8, max_length=512),
+    db: Session = Depends(get_db),
+) -> MobileGoogleStartResponse:
+    client_ip = request.client.host if request.client else "unknown"
+    auth_rate_limiter.check(f"google_start:{client_ip}")
+    if not redirect_uri.startswith("in.artha.mobile://"):
+        raise ArthaError(
+            code="INVALID_REDIRECT_URI",
+            message="Mobile Google sign-in requires the ARTHA Android custom-scheme redirect URI.",
+            status_code=status.HTTP_400_BAD_REQUEST,
+        )
+    bind_secret = secrets.token_urlsafe(32)
+    res = start_google_oidc(
+        db, redirect_uri=redirect_uri, browser_binding_hash=_hash_oidc_bind(bind_secret)
+    )
+    return MobileGoogleStartResponse(**res, binding_secret=bind_secret)
+
+
+@auth_router.post(
+    "/mobile/google/callback",
+    response_model=TokenResponse | MfaChallengeResponse,
+)
+def mobile_google_oidc_callback(
+    payload: MobileGoogleCallbackRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+) -> TokenResponse | MfaChallengeResponse:
+    client_ip = request.client.host if request.client else "unknown"
+    auth_rate_limiter.check(f"google_callback:{client_ip}")
+    if not payload.redirect_uri.startswith("in.artha.mobile://"):
+        raise ArthaError(
+            code="INVALID_REDIRECT_URI",
+            message="Mobile Google sign-in requires the ARTHA Android custom-scheme redirect URI.",
+            status_code=status.HTTP_400_BAD_REQUEST,
+        )
+    user = complete_google_oidc_user(
+        db,
+        code=payload.code,
+        state=payload.state,
+        redirect_uri=payload.redirect_uri,
+        browser_binding_hash=_hash_oidc_bind(payload.binding_secret),
+    )
+    outcome = evaluate_login_mfa(
+        db,
+        user=user,
+        auth_method="google",
+        mfa_satisfied=False,
+        client_ip=client_ip,
+        user_agent=request.headers.get("User-Agent"),
+    )
+    if isinstance(outcome, MfaChallengeResult):
+        return MfaChallengeResponse(
+            mfa_required=True,
+            mfa_challenge_token=outcome.mfa_challenge_token,
+            available_methods=outcome.available_methods,
+            expires_in=outcome.expires_in,
+        )
+    return outcome
 
 
 # Separate Native Mobile / Non-Browser Authentication Contract (never used by browser UI)
-@auth_router.post("/mobile/login", response_model=TokenResponse)
+@auth_router.post("/mobile/login", response_model=TokenResponse | MfaChallengeResponse)
 def mobile_login(
     payload: LoginRequest, request: Request, db: Session = Depends(get_db)
-) -> TokenResponse:
+) -> TokenResponse | MfaChallengeResponse:
     client_host = request.client.host if request.client else "unknown"
     auth_rate_limiter.check(f"login:{client_host}:{payload.identifier.lower()}")
-    return authenticate_user(db, payload)
+    user = verify_password_credentials(db, payload)
+    outcome = evaluate_login_mfa(
+        db,
+        user=user,
+        auth_method="pwd",
+        mfa_satisfied=False,
+        client_ip=client_host,
+        user_agent=request.headers.get("User-Agent"),
+    )
+    if isinstance(outcome, MfaChallengeResult):
+        return MfaChallengeResponse(
+            mfa_required=True,
+            mfa_challenge_token=outcome.mfa_challenge_token,
+            available_methods=outcome.available_methods,
+            expires_in=outcome.expires_in,
+        )
+    return outcome
+
+
+@auth_router.post("/mfa/verify", response_model=BrowserTokenResponse)
+def mfa_verify_browser(
+    payload: MfaVerifyRequest,
+    request: Request,
+    response: Response,
+    db: Session = Depends(get_db),
+) -> BrowserTokenResponse:
+    client_ip = request.client.host if request.client else "unknown"
+    tokens = complete_mfa_challenge(
+        db,
+        mfa_challenge_token=payload.mfa_challenge_token,
+        totp_code=payload.totp_code,
+        recovery_code=payload.recovery_code,
+        client_ip=client_ip,
+        user_agent=request.headers.get("User-Agent"),
+    )
+    return _finalize_browser_token_response(response, tokens)
+
+
+@auth_router.post("/mobile/mfa/verify", response_model=TokenResponse)
+def mfa_verify_mobile(
+    payload: MfaVerifyRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+) -> TokenResponse:
+    client_ip = request.client.host if request.client else "unknown"
+    return complete_mfa_challenge(
+        db,
+        mfa_challenge_token=payload.mfa_challenge_token,
+        totp_code=payload.totp_code,
+        recovery_code=payload.recovery_code,
+        client_ip=client_ip,
+        user_agent=request.headers.get("User-Agent"),
+    )
 
 
 @auth_router.post("/mobile/refresh", response_model=TokenResponse)
@@ -453,6 +654,330 @@ def password_reset_confirm_endpoint(
         client_ip=client_ip,
     )
     return PasswordResetResponse(**res)
+
+
+@auth_router.post("/passkeys/register/options", response_model=PasskeyChallengeResponse)
+def passkey_register_options(
+    request: Request,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> PasskeyChallengeResponse:
+    client_ip = request.client.host if request.client else None
+    res = start_passkey_registration(db, user=current_user, client_ip=client_ip)
+    return PasskeyChallengeResponse(**res)
+
+
+@auth_router.post("/passkeys/register/verify", response_model=PasskeySummaryResponse)
+def passkey_register_verify(
+    payload: PasskeyRegisterVerifyRequest,
+    request: Request,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> PasskeySummaryResponse:
+    client_ip = request.client.host if request.client else None
+    user_agent = request.headers.get("User-Agent")
+    pk = finish_passkey_registration(
+        db,
+        user=current_user,
+        challenge_id=payload.challenge_id,
+        credential=payload.credential,
+        device_name=payload.device_name,
+        client_ip=client_ip,
+        user_agent=user_agent,
+    )
+    return PasskeySummaryResponse.model_validate(pk)
+
+
+@auth_router.post("/passkeys/authenticate/options", response_model=PasskeyChallengeResponse)
+def passkey_authenticate_options(
+    request: Request,
+    payload: PasskeyAuthOptionsRequest | None = None,
+    db: Session = Depends(get_db),
+) -> PasskeyChallengeResponse:
+    client_ip = request.client.host if request.client else "unknown"
+    res = start_passkey_authentication(
+        db,
+        identifier=payload.identifier if payload else None,
+        client_ip=client_ip,
+    )
+    return PasskeyChallengeResponse(**res)
+
+
+@auth_router.post("/passkeys/authenticate/verify", response_model=BrowserTokenResponse)
+def passkey_authenticate_verify(
+    payload: PasskeyAuthVerifyRequest,
+    request: Request,
+    response: Response,
+    db: Session = Depends(get_db),
+) -> BrowserTokenResponse:
+    client_ip = request.client.host if request.client else "unknown"
+    user_agent = request.headers.get("User-Agent")
+    tokens = finish_passkey_authentication(
+        db,
+        challenge_id=payload.challenge_id,
+        credential=payload.credential,
+        client_ip=client_ip,
+        user_agent=user_agent,
+    )
+    return _finalize_browser_token_response(response, tokens)
+
+
+@auth_router.post("/mobile/passkeys/authenticate/verify", response_model=TokenResponse)
+def mobile_passkey_authenticate_verify(
+    payload: PasskeyAuthVerifyRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+) -> TokenResponse:
+    client_ip = request.client.host if request.client else "unknown"
+    user_agent = request.headers.get("User-Agent")
+    return finish_passkey_authentication(
+        db,
+        challenge_id=payload.challenge_id,
+        credential=payload.credential,
+        client_ip=client_ip,
+        user_agent=user_agent,
+    )
+
+
+@auth_router.get("/passkeys", response_model=list[PasskeySummaryResponse])
+def get_passkeys(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> list[PasskeySummaryResponse]:
+    return [PasskeySummaryResponse.model_validate(p) for p in list_user_passkeys(db, user=current_user)]
+
+
+@auth_router.patch("/passkeys/{passkey_id}", response_model=PasskeySummaryResponse)
+def patch_passkey(
+    passkey_id: uuid.UUID,
+    payload: PasskeyRenameRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> PasskeySummaryResponse:
+    pk = rename_user_passkey(db, user=current_user, passkey_id=passkey_id, device_name=payload.device_name)
+    return PasskeySummaryResponse.model_validate(pk)
+
+
+@auth_router.delete("/passkeys/{passkey_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_passkey(
+    passkey_id: uuid.UUID,
+    current_user: User = Depends(get_current_user),
+    _fresh: User = Depends(require_fresh_auth()),
+    db: Session = Depends(get_db),
+) -> Response:
+    revoke_user_passkey(db, user=current_user, passkey_id=passkey_id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@auth_router.get("/totp/status", response_model=TotpStatusResponse)
+def totp_status_endpoint(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> TotpStatusResponse:
+    return TotpStatusResponse(**get_totp_status(db, user=current_user))  # type: ignore[arg-type]
+
+
+@auth_router.post("/totp/enroll/start", response_model=TotpEnrollStartResponse)
+def totp_enroll_start_endpoint(
+    request: Request,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> TotpEnrollStartResponse:
+    client_ip = request.client.host if request.client else None
+    user_agent = request.headers.get("User-Agent")
+    return TotpEnrollStartResponse(
+        **start_totp_enrollment(db, user=current_user, client_ip=client_ip, user_agent=user_agent)
+    )
+
+
+@auth_router.post("/totp/enroll/confirm", response_model=TotpStatusResponse)
+def totp_enroll_confirm_endpoint(
+    payload: TotpCodeRequest,
+    request: Request,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> TotpStatusResponse:
+    client_ip = request.client.host if request.client else None
+    user_agent = request.headers.get("User-Agent")
+    res = confirm_totp_enrollment(
+        db, user=current_user, code=payload.code, client_ip=client_ip, user_agent=user_agent
+    )
+    return TotpStatusResponse(**res)  # type: ignore[arg-type]
+
+
+@auth_router.post("/totp/verify", response_model=TotpVerifyResponse)
+def totp_verify_endpoint(
+    payload: TotpCodeRequest,
+    request: Request,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> TotpVerifyResponse:
+    client_ip = request.client.host if request.client else "unknown"
+    user_agent = request.headers.get("User-Agent")
+    ok = verify_totp_for_user(
+        db, user=current_user, code=payload.code, client_ip=client_ip, user_agent=user_agent
+    )
+    return TotpVerifyResponse(verified=ok)
+
+
+@auth_router.post("/totp/disable", response_model=TotpStatusResponse)
+def totp_disable_endpoint(
+    payload: TotpReauthRequest,
+    request: Request,
+    current_user: User = Depends(get_current_user),
+    _fresh: User = Depends(require_fresh_auth()),
+    db: Session = Depends(get_db),
+) -> TotpStatusResponse:
+    client_ip = request.client.host if request.client else "unknown"
+    user_agent = request.headers.get("User-Agent")
+    res = disable_totp_factor(
+        db,
+        user=current_user,
+        current_password=payload.current_password,
+        totp_code=payload.totp_code,
+        client_ip=client_ip,
+        user_agent=user_agent,
+    )
+    return TotpStatusResponse(**res)  # type: ignore[arg-type]
+
+
+@auth_router.post("/totp/reset", response_model=TotpEnrollStartResponse)
+def totp_reset_endpoint(
+    payload: TotpReauthRequest,
+    request: Request,
+    current_user: User = Depends(get_current_user),
+    _fresh: User = Depends(require_fresh_auth()),
+    db: Session = Depends(get_db),
+) -> TotpEnrollStartResponse:
+    client_ip = request.client.host if request.client else "unknown"
+    user_agent = request.headers.get("User-Agent")
+    return TotpEnrollStartResponse(
+        **reset_totp_factor(
+            db,
+            user=current_user,
+            current_password=payload.current_password,
+            totp_code=payload.totp_code,
+            client_ip=client_ip,
+            user_agent=user_agent,
+        )
+    )
+
+
+@auth_router.get("/recovery/codes/status", response_model=RecoveryCodesStatusResponse)
+def recovery_codes_status_endpoint(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> RecoveryCodesStatusResponse:
+    return RecoveryCodesStatusResponse(**get_recovery_codes_status(db, user=current_user))  # type: ignore[arg-type]
+
+
+@auth_router.post("/recovery/codes/generate", response_model=RecoveryCodesGeneratedResponse)
+def recovery_codes_generate_endpoint(
+    request: Request,
+    payload: TotpReauthRequest | None = None,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> RecoveryCodesGeneratedResponse:
+    client_ip = request.client.host if request.client else "unknown"
+    user_agent = request.headers.get("User-Agent")
+    res = generate_recovery_codes(
+        db,
+        user=current_user,
+        require_reauth=False,
+        current_password=payload.current_password if payload else None,
+        totp_code=payload.totp_code if payload else None,
+        client_ip=client_ip,
+        user_agent=user_agent,
+    )
+    return RecoveryCodesGeneratedResponse(**res)  # type: ignore[arg-type]
+
+
+@auth_router.post("/recovery/codes/regenerate", response_model=RecoveryCodesGeneratedResponse)
+def recovery_codes_regenerate_endpoint(
+    payload: TotpReauthRequest,
+    request: Request,
+    current_user: User = Depends(get_current_user),
+    _fresh: User = Depends(require_fresh_auth()),
+    db: Session = Depends(get_db),
+) -> RecoveryCodesGeneratedResponse:
+    client_ip = request.client.host if request.client else "unknown"
+    user_agent = request.headers.get("User-Agent")
+    res = generate_recovery_codes(
+        db,
+        user=current_user,
+        require_reauth=True,
+        current_password=payload.current_password,
+        totp_code=payload.totp_code,
+        client_ip=client_ip,
+        user_agent=user_agent,
+    )
+    return RecoveryCodesGeneratedResponse(**res)  # type: ignore[arg-type]
+
+
+@auth_router.post("/recovery/verify-code", response_model=BrowserTokenResponse)
+def recovery_verify_code_endpoint(
+    payload: RecoveryAccountVerifyRequest,
+    request: Request,
+    response: Response,
+    db: Session = Depends(get_db),
+) -> BrowserTokenResponse:
+    client_ip = request.client.host if request.client else "unknown"
+    user_agent = request.headers.get("User-Agent")
+    tokens = recover_account_with_code(
+        db,
+        identifier=payload.identifier,
+        password=payload.password,
+        recovery_code=payload.recovery_code,
+        revoke_lost_passkeys=payload.revoke_lost_passkeys,
+        reset_totp=payload.reset_totp,
+        client_ip=client_ip,
+        user_agent=user_agent,
+    )
+    return _finalize_browser_token_response(response, tokens)
+
+
+@auth_router.post("/mobile/recovery/verify-code", response_model=TokenResponse)
+def mobile_recovery_verify_code_endpoint(
+    payload: RecoveryAccountVerifyRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+) -> TokenResponse:
+    client_ip = request.client.host if request.client else "unknown"
+    user_agent = request.headers.get("User-Agent")
+    return recover_account_with_code(
+        db,
+        identifier=payload.identifier,
+        password=payload.password,
+        recovery_code=payload.recovery_code,
+        revoke_lost_passkeys=payload.revoke_lost_passkeys,
+        reset_totp=payload.reset_totp,
+        client_ip=client_ip,
+        user_agent=user_agent,
+    )
+
+
+@auth_router.post("/recovery/admin-reset", response_model=AdminMfaResetResponse)
+def recovery_admin_reset_endpoint(
+    payload: AdminMfaResetRequest,
+    request: Request,
+    admin_user: User = Depends(require_roles("admin")),
+    _fresh: User = Depends(require_fresh_auth()),
+    db: Session = Depends(get_db),
+) -> AdminMfaResetResponse:
+    client_ip = request.client.host if request.client else "unknown"
+    user_agent = request.headers.get("User-Agent")
+    res = admin_reset_user_mfa(
+        db,
+        admin_user=admin_user,
+        target_user_id=payload.target_user_id,
+        revoke_passkeys=payload.revoke_passkeys,
+        disable_totp=payload.disable_totp,
+        revoke_recovery_codes=payload.revoke_recovery_codes,
+        reason=payload.reason,
+        client_ip=client_ip,
+        user_agent=user_agent,
+    )
+    return AdminMfaResetResponse(**res)  # type: ignore[arg-type]
 
 
 @users_router.get("/me", response_model=UserProfileResponse)
