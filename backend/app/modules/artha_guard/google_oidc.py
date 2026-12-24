@@ -152,7 +152,7 @@ def _verify_google_id_token(
     return payload
 
 
-def complete_google_oidc(
+def complete_google_oidc_user(
     db: Session,
     *,
     code: str,
@@ -161,8 +161,8 @@ def complete_google_oidc(
     browser_binding_hash: str | None = None,
     id_token_override: str | None = None,
     signing_key_override: object | None = None,
-) -> TokenResponse:
-    """Validate OIDC state/PKCE/ID-token, map verified Google identity, and issue ARTHA session."""
+) -> User:
+    """Validate OIDC state/PKCE/ID-token, map verified Google identity, and return User."""
     settings = get_settings()
     if redirect_uri not in settings.google_redirect_uri_list:
         raise ArthaError(
@@ -306,7 +306,6 @@ def complete_google_oidc(
             )
         )
 
-    tokens, _ = _issue_session_tokens(db, user=user)
     record_audit_event(
         db,
         actor_id=user.id,
@@ -315,5 +314,30 @@ def complete_google_oidc(
         resource_id=str(user.id),
         metadata={"provider": "google"},
     )
+    db.commit()
+    return user
+
+
+def complete_google_oidc(
+    db: Session,
+    *,
+    code: str,
+    state: str,
+    redirect_uri: str,
+    browser_binding_hash: str | None = None,
+    id_token_override: str | None = None,
+    signing_key_override: object | None = None,
+) -> TokenResponse:
+    """Validate OIDC state/PKCE/ID-token, map verified Google identity, and issue ARTHA session."""
+    user = complete_google_oidc_user(
+        db,
+        code=code,
+        state=state,
+        redirect_uri=redirect_uri,
+        browser_binding_hash=browser_binding_hash,
+        id_token_override=id_token_override,
+        signing_key_override=signing_key_override,
+    )
+    tokens, _ = _issue_session_tokens(db, user=user, amr=["google"])
     db.commit()
     return tokens
