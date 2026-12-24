@@ -321,6 +321,7 @@ def test_production_mock_otp_providers_return_503_provider_not_configured(
     monkeypatch.setenv("ARTHA_ENV", "production")
     monkeypatch.setenv("ARTHA_JWT_SECRET_KEY", "x" * 64)
     monkeypatch.setenv("ARTHA_OTP_HMAC_SECRET", "y" * 64)
+    monkeypatch.setenv("ARTHA_TOTP_ENCRYPTION_KEY", "z" * 64)
     monkeypatch.setenv("ARTHA_SMS_PROVIDER", "mock")
     monkeypatch.setenv("ARTHA_EMAIL_PROVIDER", "mock")
     monkeypatch.setattr(auth_rate_limiter, "check", lambda *_args, **_kwargs: None)

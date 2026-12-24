@@ -321,6 +321,7 @@ def test_phase1_second_pass_security_controls(
     monkeypatch.setenv("ARTHA_ENV", "production")
     monkeypatch.setenv("ARTHA_JWT_SECRET_KEY", "PROD_JWT_SECRET_KEY_AT_LEAST_32_CHARS_OK")
     monkeypatch.setenv("ARTHA_OTP_HMAC_SECRET", "PROD_OTP_HMAC_SECRET_AT_LEAST_32_CHARS_OK")
+    monkeypatch.setenv("ARTHA_TOTP_ENCRYPTION_KEY", "PROD_TOTP_AES_KEY_AT_LEAST_32_CHARS_OK")
     get_settings.cache_clear()
     with pytest.raises(RuntimeError, match="cannot be enabled"):
         DevMockSMSProvider().send_otp(phone="+919876543210", otp_code="123456", ttl_seconds=300)
