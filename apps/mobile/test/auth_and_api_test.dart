@@ -17,7 +17,7 @@ void main() {
   test('login, single-flight refresh rotation, and logout use SecureTokenStore', () async {
     int refreshCalls = 0;
     final mockHttp = MockClient((req) async {
-      if (req.url.path.endsWith('/auth/login')) {
+      if (req.url.path.endsWith('/auth/mobile/login')) {
         return http.Response(
           jsonEncode({'access_token': 'acc-1', 'refresh_token': 'ref-1'}),
           200,
@@ -34,7 +34,7 @@ void main() {
           200,
         );
       }
-      if (req.url.path.endsWith('/auth/refresh')) {
+      if (req.url.path.endsWith('/auth/mobile/refresh')) {
         refreshCalls += 1;
         await Future<void>.delayed(const Duration(milliseconds: 20));
         return http.Response(
@@ -42,7 +42,7 @@ void main() {
           200,
         );
       }
-      if (req.url.path.endsWith('/auth/logout')) {
+      if (req.url.path.endsWith('/auth/mobile/logout')) {
         return http.Response('', 204);
       }
       if (req.headers['Authorization'] == 'Bearer acc-1') {
@@ -75,7 +75,7 @@ void main() {
 
   test('failed refresh clears tokens and marks sessionExpired', () async {
     final mockHttp = MockClient((req) async {
-      if (req.url.path.endsWith('/auth/login')) {
+      if (req.url.path.endsWith('/auth/mobile/login')) {
         return http.Response(
           jsonEncode({'access_token': 'acc-1', 'refresh_token': 'ref-1'}),
           200,
