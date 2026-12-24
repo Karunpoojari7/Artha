@@ -12,9 +12,9 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
 void main() {
-  testWidgets('unauthenticated user sees LoginScreen and can sign in to Dashboard', (tester) async {
+  testWidgets('Splash -> Onboarding -> Login -> Analyst Dashboard flow', (tester) async {
     final mockHttp = MockClient((req) async {
-      if (req.url.path.endsWith('/auth/login')) {
+      if (req.url.path.endsWith('/auth/mobile/login')) {
         return http.Response(jsonEncode({'access_token': 'acc-1', 'refresh_token': 'ref-1'}), 200);
       }
       if (req.url.path.endsWith('/users/me')) {
@@ -33,12 +33,20 @@ void main() {
     });
 
     final auth = AuthController(
-      api: ArthaApiClient(baseUrl: 'http://localhost:8000/v1', httpClient: mockHttp),
+      api: ArthaApiClient(baseUrl: 'http://10.0.2.2:8000/v1', httpClient: mockHttp),
       tokenStore: InMemoryTokenStore(),
     );
 
     await tester.pumpWidget(ArthaMobileApp(auth: auth));
-    expect(find.text('ARTHA Analyst Mobile'), findsOneWidget);
+    expect(find.text('Your money. Your intelligence.'), findsOneWidget);
+
+    await tester.tap(find.text('Tap to continue'));
+    await tester.pumpAndSettle();
+    expect(find.text('Stay Ahead of Financial Threats'), findsOneWidget);
+
+    await tester.tap(find.text('Skip'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sign in to ARTHA'), findsOneWidget);
 
     await tester.enterText(find.byType(TextField).at(0), 'analyst@artha.in');
     await tester.enterText(find.byType(TextField).at(1), 'SecurePass!123');
@@ -49,9 +57,66 @@ void main() {
     expect(find.text('ARTHA INTEL Summary'), findsOneWidget);
   });
 
+  testWidgets('Email OTP -> OtpVerification -> Customer Dashboard & Google unconfigured state', (tester) async {
+    final mockHttp = MockClient((req) async {
+      if (req.url.path.endsWith('/auth/otp/email/request')) {
+        return http.Response(jsonEncode({'status': 'otp_sent', 'resend_cooldown_seconds': 45}), 200);
+      }
+      if (req.url.path.endsWith('/auth/mobile/otp/email/verify')) {
+        return http.Response(jsonEncode({'access_token': 'acc-otp', 'refresh_token': 'ref-otp'}), 200);
+      }
+      if (req.url.path.endsWith('/auth/google/start')) {
+        return http.Response(
+          jsonEncode({
+            'error': {
+              'code': 'GOOGLE_OIDC_NOT_CONFIGURED',
+              'message': 'Google OIDC is not configured.',
+            }
+          }),
+          503,
+        );
+      }
+      if (req.url.path.endsWith('/users/me')) {
+        return http.Response(jsonEncode({'id': 'u-cust', 'email': 'cust@artha.in', 'display_name': 'Karun', 'role': 'customer', 'status': 'active'}), 200);
+      }
+      if (req.url.path.endsWith('/alerts/dashboard/metrics')) {
+        return http.Response(jsonEncode({'open_alerts': 0}), 200);
+      }
+      return http.Response(jsonEncode([]), 200);
+    });
+
+    final auth = AuthController(
+      api: ArthaApiClient(baseUrl: 'http://10.0.2.2:8000/v1', httpClient: mockHttp),
+      tokenStore: InMemoryTokenStore(),
+    );
+
+    await tester.pumpWidget(ArthaMobileApp(auth: auth, initialStage: AppFlowStage.login));
+    await tester.pumpAndSettle();
+
+    // Google OIDC unconfigured check
+    await tester.tap(find.text('Continue with Google (PKCE)'));
+    await tester.pumpAndSettle();
+    expect(find.text('Google sign-in is not configured on this server.'), findsOneWidget);
+
+    // Switch to Email OTP
+    await tester.tap(find.text('Email OTP'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).first, 'cust@artha.in');
+    await tester.tap(find.text('Send Email OTP'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Verify Email Address'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).first, '123456');
+    await tester.tap(find.text('Verify & Sign In'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Welcome, Karun'), findsOneWidget);
+    expect(find.text('ARTHA Protection'), findsOneWidget);
+  });
+
   testWidgets('customer role cannot see Escalate button on Alert detail', (tester) async {
     final mockHttp = MockClient((req) async {
-      if (req.url.path.endsWith('/auth/login')) {
+      if (req.url.path.endsWith('/auth/mobile/login')) {
         return http.Response(jsonEncode({'access_token': 'acc-c', 'refresh_token': 'ref-c'}), 200);
       }
       if (req.url.path.endsWith('/users/me')) {
@@ -87,7 +152,7 @@ void main() {
 
   testWidgets('customer role sees lock icon instead of download on internal evidence', (tester) async {
     final mockHttp = MockClient((req) async {
-      if (req.url.path.endsWith('/auth/login')) {
+      if (req.url.path.endsWith('/auth/mobile/login')) {
         return http.Response(jsonEncode({'access_token': 'acc-c', 'refresh_token': 'ref-c'}), 200);
       }
       if (req.url.path.endsWith('/users/me')) {

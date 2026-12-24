@@ -6,12 +6,17 @@ import 'core/secure_storage.dart';
 import 'core/theme.dart';
 import 'screens/alerts_screen.dart';
 import 'screens/cases_screen.dart';
+import 'screens/customer_dashboard_screen.dart';
 import 'screens/dashboard_screen.dart';
 import 'screens/login_screen.dart';
 import 'screens/notifications_screen.dart';
+import 'screens/onboarding_screen.dart';
+import 'screens/splash_screen.dart';
 import 'screens/trace_screen.dart';
 import 'screens/transactions_intel_screen.dart';
 import 'widgets/artha_widgets.dart';
+
+enum AppFlowStage { splash, onboarding, login }
 
 void main() {
   final api = ArthaApiClient();
@@ -22,23 +27,57 @@ void main() {
   runApp(ArthaMobileApp(auth: auth));
 }
 
-class ArthaMobileApp extends StatelessWidget {
+class ArthaMobileApp extends StatefulWidget {
   final AuthController auth;
-  const ArthaMobileApp({super.key, required this.auth});
+  final AppFlowStage initialStage;
+
+  const ArthaMobileApp({
+    super.key,
+    required this.auth,
+    this.initialStage = AppFlowStage.splash,
+  });
+
+  @override
+  State<ArthaMobileApp> createState() => _ArthaMobileAppState();
+}
+
+class _ArthaMobileAppState extends State<ArthaMobileApp> {
+  late AppFlowStage _stage;
+
+  @override
+  void initState() {
+    super.initState();
+    _stage = widget.initialStage;
+  }
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'ARTHA Analyst Mobile',
+      title: 'ARTHA',
       debugShowCheckedModeBanner: false,
       theme: buildArthaTheme(),
       home: AnimatedBuilder(
-        animation: auth,
+        animation: widget.auth,
         builder: (context, _) {
-          if (!auth.isAuthenticated) {
-            return LoginScreen(auth: auth);
+          if (widget.auth.isAuthenticated) {
+            if (!widget.auth.isAnalystOrAdmin) {
+              return CustomerDashboardScreen(auth: widget.auth);
+            }
+            return ArthaHomeShell(auth: widget.auth);
           }
-          return ArthaHomeShell(auth: auth);
+          switch (_stage) {
+            case AppFlowStage.splash:
+              return SplashScreen(
+                onFinished: () =>
+                    setState(() => _stage = AppFlowStage.onboarding),
+              );
+            case AppFlowStage.onboarding:
+              return OnboardingScreen(
+                onComplete: () => setState(() => _stage = AppFlowStage.login),
+              );
+            case AppFlowStage.login:
+              return LoginScreen(auth: widget.auth);
+          }
         },
       ),
     );
@@ -82,10 +121,12 @@ class _ArthaHomeShellState extends State<ArthaHomeShell> {
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(titles[_index], style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+            Text(titles[_index],
+                style:
+                    const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
             Text(
               '${user.displayName ?? user.email ?? 'Analyst'} · ${user.role.toUpperCase()}',
-              style: const TextStyle(fontSize: 11, color: Color(0xFF94A3B8)),
+              style: const TextStyle(fontSize: 11, color: Color(0xFFCFE9FF)),
             ),
           ],
         ),
@@ -126,11 +167,26 @@ class _ArthaHomeShellState extends State<ArthaHomeShell> {
                   onDestinationSelected: (i) => setState(() => _index = i),
                   labelType: NavigationRailLabelType.all,
                   destinations: const [
-                    NavigationRailDestination(icon: Icon(Icons.dashboard_outlined), label: Text('Overview')),
-                    NavigationRailDestination(icon: Icon(Icons.warning_amber_outlined), label: Text('Alerts')),
-                    NavigationRailDestination(icon: Icon(Icons.work_outline), label: Text('Cases')),
-                    NavigationRailDestination(icon: Icon(Icons.analytics_outlined), label: Text('Tx/INTEL')),
-                    NavigationRailDestination(icon: Icon(Icons.hub_outlined), label: Text('TRACE')),
+                    NavigationRailDestination(
+                      icon: Icon(Icons.dashboard_outlined),
+                      label: Text('Overview'),
+                    ),
+                    NavigationRailDestination(
+                      icon: Icon(Icons.notifications_active_outlined),
+                      label: Text('Alerts'),
+                    ),
+                    NavigationRailDestination(
+                      icon: Icon(Icons.folder_outlined),
+                      label: Text('Cases'),
+                    ),
+                    NavigationRailDestination(
+                      icon: Icon(Icons.radar),
+                      label: Text('Tx & INTEL'),
+                    ),
+                    NavigationRailDestination(
+                      icon: Icon(Icons.hub_outlined),
+                      label: Text('TRACE'),
+                    ),
                   ],
                 ),
                 const VerticalDivider(width: 1),
@@ -144,11 +200,26 @@ class _ArthaHomeShellState extends State<ArthaHomeShell> {
               selectedIndex: _index,
               onDestinationSelected: (i) => setState(() => _index = i),
               destinations: const [
-                NavigationDestination(icon: Icon(Icons.dashboard_outlined), label: 'Overview'),
-                NavigationDestination(icon: Icon(Icons.warning_amber_outlined), label: 'Alerts'),
-                NavigationDestination(icon: Icon(Icons.work_outline), label: 'Cases'),
-                NavigationDestination(icon: Icon(Icons.analytics_outlined), label: 'Tx/INTEL'),
-                NavigationDestination(icon: Icon(Icons.hub_outlined), label: 'TRACE'),
+                NavigationDestination(
+                  icon: Icon(Icons.dashboard_outlined),
+                  label: 'Overview',
+                ),
+                NavigationDestination(
+                  icon: Icon(Icons.notifications_active_outlined),
+                  label: 'Alerts',
+                ),
+                NavigationDestination(
+                  icon: Icon(Icons.folder_outlined),
+                  label: 'Cases',
+                ),
+                NavigationDestination(
+                  icon: Icon(Icons.radar),
+                  label: 'INTEL',
+                ),
+                NavigationDestination(
+                  icon: Icon(Icons.hub_outlined),
+                  label: 'TRACE',
+                ),
               ],
             ),
     );
