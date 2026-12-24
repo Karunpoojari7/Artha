@@ -58,7 +58,7 @@ export function AppShell({
   breadcrumb?: string;
   children: React.ReactNode;
 }) {
-  const { user, accessToken, isAuthenticated, isRestoring, logout } = useAuth();
+  const { user, accessToken, isAuthenticated, isRestoring, mfaEnrollmentRequired, logout } = useAuth();
   const pathname = usePathname();
   const router = useRouter();
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -70,8 +70,10 @@ export function AppShell({
   useEffect(() => {
     if (!isRestoring && !isAuthenticated) {
       router.replace("/login");
+    } else if (!isRestoring && isAuthenticated && mfaEnrollmentRequired && pathname !== "/settings") {
+      router.replace("/settings");
     }
-  }, [isRestoring, isAuthenticated, router]);
+  }, [isRestoring, isAuthenticated, mfaEnrollmentRequired, pathname, router]);
 
   useEffect(() => {
     if (!accessToken) return;
@@ -117,9 +119,12 @@ export function AppShell({
   }
 
   const unreadCount = notifications.filter((n) => !n.is_read).length;
-  const visibleNav = NAV_ITEMS.filter((item) =>
-    item.roles.includes(user.role.toLowerCase())
-  );
+  const visibleNav = NAV_ITEMS.filter((item) => {
+    if (mfaEnrollmentRequired && item.href !== "/settings") {
+      return false;
+    }
+    return item.roles.includes(user.role.toLowerCase());
+  });
 
   return (
     <div className="flex min-h-screen bg-[#F8FAFC] text-slate-900">
@@ -384,6 +389,29 @@ export function AppShell({
         </header>
 
         <main className="mx-auto w-full max-w-7xl flex-1 p-4 lg:p-6">
+          {mfaEnrollmentRequired ? (
+            <div
+              role="alert"
+              className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-950"
+            >
+              <div>
+                <p className="font-semibold">
+                  Mandatory MFA Enrollment Required ({user.role.toUpperCase()})
+                </p>
+                <p className="mt-0.5 text-amber-900">
+                  Register a Passkey or enable an Authenticator App in Security Settings to unlock analyst and administrative tools.
+                </p>
+              </div>
+              {pathname !== "/settings" ? (
+                <Link
+                  href="/settings"
+                  className="rounded-lg bg-[#0B3D91] px-3 py-1.5 font-semibold text-white hover:bg-[#093277]"
+                >
+                  Open Security Settings
+                </Link>
+              ) : null}
+            </div>
+          ) : null}
           {children}
         </main>
       </div>

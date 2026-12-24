@@ -8,6 +8,8 @@ export function OtpVerification({
   channel,
   maskedTarget,
   cooldownSeconds = 45,
+  expiresInSeconds = 300,
+  variant = "light",
   onVerify,
   onResend,
   onBack,
@@ -15,10 +17,13 @@ export function OtpVerification({
   channel: "email" | "phone";
   maskedTarget: string;
   cooldownSeconds?: number;
+  expiresInSeconds?: number;
+  variant?: "light" | "dark";
   onVerify: (code: string) => Promise<void>;
   onResend: () => Promise<void>;
   onBack: () => void;
 }) {
+  const isDark = variant === "dark";
   const [digits, setDigits] = useState<string[]>(["", "", "", "", "", ""]);
   const [secondsLeft, setSecondsLeft] = useState(cooldownSeconds);
   const [verifying, setVerifying] = useState(false);
@@ -127,10 +132,14 @@ export function OtpVerification({
         <div className="flex h-16 w-16 items-center justify-center rounded-full bg-[#16A879]/15 text-[#16A879]">
           <CheckCircle2 className="h-9 w-9" />
         </div>
-        <h2 className="font-display mt-4 text-xl font-bold text-[#102344]">
+        <h2
+          className={`font-display mt-4 text-xl font-bold ${
+            isDark ? "text-[#F4F7FC]" : "text-[#102344]"
+          }`}
+        >
           Identity Verified
         </h2>
-        <p className="mt-1 text-xs text-[#63748B]">
+        <p className={`mt-1 text-xs ${isDark ? "text-[#A9B8CC]" : "text-[#63748B]"}`}>
           Establishing your encrypted ARTHA session...
         </p>
       </div>
@@ -144,19 +153,30 @@ export function OtpVerification({
       <button
         type="button"
         onClick={onBack}
-        className="inline-flex items-center gap-1.5 text-xs font-medium text-[#63748B] hover:text-[#0B3D91]"
+        className={`inline-flex items-center gap-1.5 text-xs font-medium ${
+          isDark
+            ? "text-[#A9B8CC] hover:text-[#F4F7FC]"
+            : "text-[#63748B] hover:text-[#0B3D91]"
+        }`}
       >
         <ArrowLeft className="h-3.5 w-3.5" />
         <span>Change {channel === "phone" ? "mobile number" : "email"}</span>
       </button>
 
       <div>
-        <h2 className="font-display text-xl font-bold text-[#102344]">
+        <h2
+          className={`font-display text-xl font-bold ${
+            isDark ? "text-[#F4F7FC]" : "text-[#102344]"
+          }`}
+        >
           Verify {channel === "phone" ? "Mobile Number" : "Email Address"}
         </h2>
-        <p className="mt-1 text-xs text-[#63748B]">
+        <p className={`mt-1 text-xs ${isDark ? "text-[#A9B8CC]" : "text-[#63748B]"}`}>
           Enter the 6-digit single-use verification code sent to{" "}
-          <strong className="text-[#102344]">{maskedTarget}</strong>.
+          <strong className={isDark ? "text-[#F4F7FC]" : "text-[#102344]"}>
+            {maskedTarget}
+          </strong>
+          .
         </p>
       </div>
 
@@ -180,7 +200,11 @@ export function OtpVerification({
             onChange={(e) => handleDigitChange(idx, e.target.value)}
             onKeyDown={(e) => handleKeyDown(idx, e)}
             onPaste={handlePaste}
-            className="h-12 w-full rounded-xl border border-[#D9E8F5] bg-[#E8F6FF]/40 text-center text-lg font-semibold tabular-nums text-[#102344] focus:border-[#0B3D91] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#3BA7F2]/30"
+            className={
+              isDark
+                ? "h-12 w-full rounded-xl border border-[#405777] bg-[#172B48] text-center text-lg font-semibold tabular-nums text-[#F4F7FC] focus:border-[#3882F6] focus:outline-none focus:ring-2 focus:ring-[#3882F6]/30"
+                : "h-12 w-full rounded-xl border border-[#D9E8F5] bg-[#E8F6FF]/40 text-center text-lg font-semibold tabular-nums text-[#102344] focus:border-[#0B3D91] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#3BA7F2]/30"
+            }
           />
         ))}
       </div>
@@ -188,7 +212,11 @@ export function OtpVerification({
       {error ? (
         <div
           role="alert"
-          className="rounded-xl border border-[#DC4545]/30 bg-[#DC4545]/10 px-3 py-2 text-xs text-[#DC4545]"
+          className={
+            isDark
+              ? "rounded-xl border border-[#FF2E4D]/40 bg-[#FF2E4D]/10 px-3 py-2 text-xs text-[#FF8FA0]"
+              : "rounded-xl border border-[#DC4545]/30 bg-[#DC4545]/10 px-3 py-2 text-xs text-[#DC4545]"
+          }
         >
           {error}
         </div>
@@ -198,7 +226,11 @@ export function OtpVerification({
         type="button"
         disabled={verifying || combined.length !== 6}
         onClick={() => void submitCode(combined)}
-        className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#0B3D91] px-4 py-3 text-sm font-semibold text-white shadow-sm hover:bg-[#093277] disabled:cursor-not-allowed disabled:opacity-55"
+        className={
+          isDark
+            ? "flex w-full items-center justify-center gap-2 rounded-xl bg-[#FF2E4D] px-4 py-3 text-sm font-semibold text-white shadow-[0_10px_25px_-6px_rgba(255,46,77,0.5)] hover:bg-[#E02441] disabled:cursor-not-allowed disabled:opacity-55"
+            : "flex w-full items-center justify-center gap-2 rounded-xl bg-[#0B3D91] px-4 py-3 text-sm font-semibold text-white shadow-sm hover:bg-[#093277] disabled:cursor-not-allowed disabled:opacity-55"
+        }
       >
         {verifying ? (
           <Loader2 className="h-4 w-4 animate-spin" />
@@ -208,13 +240,21 @@ export function OtpVerification({
         <span>{verifying ? "Verifying..." : "Verify & Continue"}</span>
       </button>
 
-      <div className="flex items-center justify-between text-xs text-[#63748B]">
-        <span>Code expires in 5 minutes</span>
+      <div
+        className={`flex items-center justify-between text-xs ${
+          isDark ? "text-[#A9B8CC]" : "text-[#63748B]"
+        }`}
+      >
+        <span>Code expires in {Math.max(1, Math.round(expiresInSeconds / 60))} minutes</span>
         <button
           type="button"
           disabled={secondsLeft > 0 || resending}
           onClick={() => void handleResend()}
-          className="inline-flex items-center gap-1 font-semibold text-[#0B3D91] disabled:cursor-not-allowed disabled:text-[#63748B]"
+          className={`inline-flex items-center gap-1 font-semibold ${
+            isDark
+              ? "text-[#F4F7FC] disabled:cursor-not-allowed disabled:text-[#A9B8CC]/60"
+              : "text-[#0B3D91] disabled:cursor-not-allowed disabled:text-[#63748B]"
+          }`}
         >
           <RefreshCw className={`h-3 w-3 ${resending ? "animate-spin" : ""}`} />
           <span>
