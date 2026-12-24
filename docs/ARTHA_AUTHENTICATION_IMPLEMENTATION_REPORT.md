@@ -24,47 +24,47 @@
 
 ---
 
-## 2. Authentication Methods & Status
+## 2. Authentication Methods & Operational Status
 
-| Method | Backend Endpoints | Frontend Flow | Status |
+| Method | Backend Endpoints | Verification Scope | Operational Status |
 | :--- | :--- | :--- | :--- |
-| **Email / Mobile + Password** | `POST /v1/auth/login`, `POST /v1/auth/refresh`, `POST /v1/auth/logout` | `/login` Password tab -> memory access token + `HttpOnly` refresh cookie -> reload restoration | **Verified** (Unit + Live E2E) |
-| **Email OTP** | `POST /v1/auth/otp/email/request`, `POST /v1/auth/otp/email/verify` | `/login` Email OTP tab -> 6-digit `OtpVerification` -> `/setup` or dashboard | **Verified** (Backend unit/security tests + Frontend unit + Live E2E UI; requires `ARTHA_EMAIL_PROVIDER=webhook` in production) |
-| **Mobile Number OTP** | `POST /v1/auth/otp/phone/request`, `POST /v1/auth/otp/phone/verify` | `/login` Mobile OTP tab -> 6-digit `OtpVerification` -> `/setup` or dashboard | **Verified** (Backend unit/security tests + Frontend unit + Live E2E UI; requires `ARTHA_SMS_PROVIDER=webhook` in production) |
-| **Google OAuth / OIDC (PKCE)** | `GET /v1/auth/google/start`, `POST /v1/auth/google/callback` | `/login` Google button -> `/auth/google/callback` | **Verified with mocked OIDC & unconfigured `503` guard**; live Google sign-in awaits `ARTHA_GOOGLE_CLIENT_ID` / `ARTHA_GOOGLE_CLIENT_SECRET` |
+| **Email / Mobile + Password** | `POST /v1/auth/login`, `POST /v1/auth/refresh`, `POST /v1/auth/logout` | Backend Pytest + Frontend Vitest + Live Playwright E2E (SQLite) | **Verified** locally; PG16/Redis 7 live check blocked (Docker engine unavailable) |
+| **Email OTP** | `POST /v1/auth/otp/email/request`, `POST /v1/auth/otp/email/verify` | Backend Pytest (dev mock adapter, expiry, atomic consumption, rate limit, prod `503`) + Vitest + E2E UI | **Verified with dev mock adapter**; real email delivery **NOT VERIFIED** (requires webhook/SMTP credentials) |
+| **Mobile Number OTP** | `POST /v1/auth/otp/phone/request`, `POST /v1/auth/otp/phone/verify` | Backend Pytest (phone normalization, dev mock adapter, expiry, rate limit, prod `503`) + Vitest + E2E UI | **Verified with dev mock adapter**; real SMS delivery **NOT VERIFIED** (requires webhook/SMS credentials) |
+| **Google OAuth / OIDC (PKCE)** | `GET /v1/auth/google/start`, `POST /v1/auth/google/callback` | Backend Pytest (PKCE, state, nonce, `artha_oidc_bind` cookie, mocked RSA ID token, `503` unconfigured) + E2E UI | **Verified with mocked OIDC & unconfigured `503` guard**; real Google sign-in **NOT VERIFIED** (credentials not configured) |
 
 ---
 
-## 3. Security Controls Verified
+## 3. Verification Matrix (By Test Layer)
 
-- **Password & Token Security:** Argon2id password hashing, HS256 short-lived JWT access tokens held strictly in React memory (never `localStorage`), `HttpOnly` + `SameSite=Lax` refresh cookies for browsers, and double-submit `X-CSRF-Token` validation.
-- **No Client-Header Trust Boundary:** `X-ARTHA-Client` cannot downgrade browser responses to expose refresh tokens in JSON.
-- **Refresh Lifecycle:** Single-use refresh-token rotation with reuse detection and token-family revocation, plus explicit server-side logout revocation.
-- **Google OIDC Hardening:** Server-side PKCE verifier, single-use state consumption, `nonce` & ID token signature/claims validation, and cryptographically random `artha_oidc_bind` `HttpOnly` cookie hash check.
-- **OTP Hardening:** Keyed HMAC-SHA256 OTP storage bound to normalized identifier, channel, and user intent (`purpose`), resend cooldown, max attempt lockout, and anti-enumeration neutral responses.
-- **SSRF & Webhook Protection:** `WebhookOTPProvider` enforces exact hostname allowlisting, HTTPS-only, certificate verification, disabled redirects, and private/reserved IP rejection.
-- **Rate Limiting:** `DistributedRateLimiter` backed by Redis in `production` (fails closed with `503` if Redis is unavailable).
-
----
-
-## 4. Verification Results
-
-All checks below were executed after the final code changes:
-
+### A. Unit Tests
 - **Backend Ruff (`backend\.venv\Scripts\ruff.exe check app ...`):** `All checks passed!`
-- **Backend Pytest (`tests/test_phase1_final_verification.py`, `tests/test_phase1_multi_auth.py`, `tests/test_artha_guard.py`, `tests/test_enterprise_security.py`, `tests/test_security_assurance_m18.py`, `security/tests/test_security_engineering_suite.py`):** `33 passed, 2 skipped` (`test_live_redis_rate_limiter_if_available` and `test_live_postgres_otp_and_refresh_if_configured` skipped because Docker Desktop / live Redis & PostgreSQL 16 were not running).
 - **Frontend Vitest (`apps/web`, `npm test`):** `8` test files passed, `21` tests passed.
 - **Frontend ESLint (`apps/web`, `npm run lint`):** Passed with `0` errors.
 - **Frontend Production Build (`apps/web`, `npm run build`):** `15/15` static routes compiled (`Next.js 16.5.3`).
-- **Playwright Live E2E (`scripts\run_live_e2e.ps1`):** `4 passed` against FastAPI (`127.0.0.1:8000`) + Next.js (`127.0.0.1:3000`) with Alembic migrations `0001` through `0011_phase1_audit_hardening` applied to an isolated SQLite DB:
+
+### B. Integration Tests (Backend Pytest — FastAPI TestClient + SQLite)
+- **Command:** `.\backend\.venv\Scripts\pytest.exe tests/test_phase1_final_verification.py tests/test_phase1_multi_auth.py tests/test_artha_guard.py tests/test_enterprise_security.py tests/test_security_assurance_m18.py security/tests/test_security_engineering_suite.py -q`
+- **Result:** **`33 passed, 2 skipped`**
+- **Skipped Tests & Reasons:**
+  1. `test_live_redis_rate_limiter_if_available` — **SKIPPED**: `Live Redis not reachable on localhost:6379` (Docker Desktop daemon pipe `npipe:////./pipe/dockerDesktopLinuxEngine` unavailable; `com.docker.service` stopped).
+  2. `test_live_postgres_otp_and_refresh_if_configured` — **SKIPPED**: `ARTHA_LIVE_PG_URL not set` (PostgreSQL 16 container not running because Docker Desktop engine could not start without elevated service start).
+
+### C. Browser E2E Tests (Playwright against Live FastAPI + Next.js)
+- **Command:** `.\scripts\run_live_e2e.ps1` (Alembic migrations `0001`–`0011_phase1_audit_hardening` applied to isolated SQLite DB; FastAPI `:8000` + Next.js `:3000`).
+- **Result:** **`4 passed`** (`13.0s`):
   - Unauthenticated redirect to `/login`
   - Customer RBAC restricted UI
   - Analyst console screenshots
-  - Full analyst workflow including reload session restoration via `HttpOnly` refresh cookie + CSRF, explicit logout, unconfigured Google OIDC `503` handling, Mobile OTP UI, and Email OTP UI.
+  - Full analyst workflow: login -> CONNECT -> Transactions -> SENTINEL -> TRACE -> Alerts -> Cases -> INTEL -> **`page.reload()` session restoration via `HttpOnly` refresh cookie + `X-CSRF-Token`** -> explicit logout -> unconfigured Google OIDC `503` -> Mobile OTP UI -> Email OTP UI.
+
+### D. Real External-Provider & Infrastructure Tests
+- **PostgreSQL 16 & Redis 7 Live Verification:** **BLOCKED** in this session (`dockerDesktopLinuxEngine` pipe unavailable, `com.docker.service` stopped, no local PostgreSQL/Redis services installed).
+- **Google OAuth / SMS / Email Live Delivery:** **NOT RUN** (no live third-party credentials provisioned in `.env`).
 
 ---
 
-## 5. External Configuration Instructions (Production / Staging)
+## 4. External Configuration Instructions (Production / Staging)
 
 ### A. Google Cloud Console (OAuth 2.0 / OIDC)
 1. In Google Cloud Console -> **APIs & Services -> Credentials**, create an **OAuth 2.0 Client ID** (Web application).
@@ -87,10 +87,3 @@ For `staging` or `production`, configure HTTPS webhook delivery instead of `mock
 ### C. Database & Redis
 - `ARTHA_DATABASE_URL=postgresql+psycopg://...`
 - `ARTHA_REDIS_URL=redis://...`
-
----
-
-## 6. Remaining Blockers
-
-1. **Docker Desktop / Live PostgreSQL 16 & Redis 7:** Docker Desktop daemon was not running in this environment, so live PostgreSQL 16 and Redis 7 integration tests (`test_live_redis_rate_limiter_if_available`, `test_live_postgres_otp_and_refresh_if_configured`) were skipped.
-2. **Live External Credentials:** Real Google OAuth client credentials and SMS/Email gateway endpoints are not provisioned in the local environment; live third-party delivery remains unverified until configured.
