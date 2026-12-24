@@ -59,6 +59,14 @@ services:
       ARTHA_DATABASE_URL: postgresql+psycopg://artha:${ARTHA_POSTGRES_PASSWORD:-artha_dev_password}@postgres:5432/artha_db
       ARTHA_REDIS_URL: redis://redis:6379/0
       ARTHA_RABBITMQ_URL: amqp://artha:${ARTHA_RABBITMQ_PASSWORD:-artha_dev_password}@rabbitmq:5672/
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      EMAIL_FROM: ${EMAIL_FROM:-}
+      MSG91_AUTHKEY: ${MSG91_AUTHKEY:-}
+      MSG91_TEMPLATE_ID: ${MSG91_TEMPLATE_ID:-}
+      MSG91_OTP_EXPIRY: ${MSG91_OTP_EXPIRY:-5}
+      MSG91_OTP_LENGTH: ${MSG91_OTP_LENGTH:-6}
     ports:
       - "8000:8000"
     depends_on:

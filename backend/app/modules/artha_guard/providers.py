@@ -197,6 +197,14 @@ class WebhookOTPProvider:
 
 def get_sms_provider() -> SMSProvider:
     settings = get_settings()
+    if settings.sms_provider == "msg91":
+        from app.modules.artha_guard.msg91_service import send_msg91_otp_sync
+
+        class _MSG91Adapter:
+            def send_otp(self, *, phone: str, otp_code: str, ttl_seconds: int) -> None:
+                send_msg91_otp_sync(phone)
+
+        return _MSG91Adapter()
     if settings.sms_provider == "webhook":
         wh = WebhookOTPProvider(
             endpoint_url=settings.sms_webhook_url,
@@ -218,8 +226,21 @@ def get_sms_provider() -> SMSProvider:
     return DevMockSMSProvider()
 
 
-def get_email_provider() -> EmailProvider:
+def get_email_provider(purpose: str = "login") -> EmailProvider:
     settings = get_settings()
+    if settings.email_provider == "resend":
+        from app.modules.artha_guard.resend_service import send_resend_otp_sync
+
+        class _ResendAdapter:
+            def send_otp(self, *, email: str, otp_code: str, ttl_seconds: int) -> None:
+                send_resend_otp_sync(
+                    to_email=email,
+                    otp_code=otp_code,
+                    ttl_seconds=ttl_seconds,
+                    purpose=purpose,
+                )
+
+        return _ResendAdapter()
     if settings.email_provider == "webhook":
         wh = WebhookOTPProvider(
             endpoint_url=settings.email_webhook_url,

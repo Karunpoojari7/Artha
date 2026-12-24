@@ -14,7 +14,13 @@ from app.core.rate_limit import auth_rate_limiter
 from app.models import User
 from app.modules.artha_guard.dependencies import get_current_user
 from app.modules.artha_guard.google_oidc import complete_google_oidc, start_google_oidc
-from app.modules.artha_guard.otp_service import request_otp, verify_otp
+from app.modules.artha_guard.otp_service import (
+    confirm_password_reset,
+    request_otp,
+    request_password_reset,
+    resend_phone_otp,
+    verify_otp,
+)
 from app.modules.artha_guard.schemas import (
     AccountSetupRequest,
     BrowserTokenResponse,
@@ -26,6 +32,9 @@ from app.modules.artha_guard.schemas import (
     LoginRequest,
     LogoutRequest,
     OtpRequestResponse,
+    PasswordResetConfirmRequest,
+    PasswordResetRequest,
+    PasswordResetResponse,
     PhoneOtpRequest,
     PhoneOtpVerifyRequest,
     RefreshRequest,
@@ -405,6 +414,45 @@ def revoke_sessions(
         revoke_all=payload.revoke_all,
     )
     return {"revoked_count": count}
+
+
+@auth_router.post("/otp/phone/resend", response_model=OtpRequestResponse)
+def resend_phone_otp_endpoint(
+    payload: PhoneOtpRequest, request: Request, db: Session = Depends(get_db)
+) -> OtpRequestResponse:
+    client_ip = request.client.host if request.client else "unknown"
+    res = resend_phone_otp(
+        db,
+        raw_identifier=payload.phone,
+        client_ip=client_ip,
+        purpose=payload.purpose,
+        default_country_code=payload.country_code,
+    )
+    return OtpRequestResponse(**res)  # type: ignore[arg-type]
+
+
+@auth_router.post("/password-reset/request", response_model=OtpRequestResponse)
+def password_reset_request_endpoint(
+    payload: PasswordResetRequest, request: Request, db: Session = Depends(get_db)
+) -> OtpRequestResponse:
+    client_ip = request.client.host if request.client else "unknown"
+    res = request_password_reset(db, raw_email=payload.email, client_ip=client_ip)
+    return OtpRequestResponse(**res)  # type: ignore[arg-type]
+
+
+@auth_router.post("/password-reset/confirm", response_model=PasswordResetResponse)
+def password_reset_confirm_endpoint(
+    payload: PasswordResetConfirmRequest, request: Request, db: Session = Depends(get_db)
+) -> PasswordResetResponse:
+    client_ip = request.client.host if request.client else "unknown"
+    res = confirm_password_reset(
+        db,
+        raw_email=payload.email,
+        otp_code=payload.code,
+        new_password=payload.new_password,
+        client_ip=client_ip,
+    )
+    return PasswordResetResponse(**res)
 
 
 @users_router.get("/me", response_model=UserProfileResponse)

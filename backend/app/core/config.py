@@ -3,7 +3,7 @@
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import Field, SecretStr, model_validator
+from pydantic import AliasChoices, Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -53,17 +53,54 @@ class Settings(BaseSettings):
         default=SecretStr("CHANGE_ME_LOCAL_DEV_OTP_HMAC_SECRET_32"),
         repr=False,
     )
-    sms_provider: Literal["mock", "webhook"] = "mock"
+    sms_provider: Literal["mock", "webhook", "msg91"] = "mock"
     sms_webhook_url: str = ""
     sms_api_key: SecretStr = Field(default=SecretStr(""), repr=False)
-    email_provider: Literal["mock", "webhook"] = "mock"
+    email_provider: Literal["mock", "webhook", "resend"] = "mock"
     email_webhook_url: str = ""
     email_api_key: SecretStr = Field(default=SecretStr(""), repr=False)
     otp_webhook_allowed_hosts: str = ""
 
+    # MSG91 SMS OTP Configuration
+    msg91_authkey: SecretStr = Field(
+        default=SecretStr(""),
+        validation_alias=AliasChoices("ARTHA_MSG91_AUTHKEY", "MSG91_AUTHKEY"),
+        repr=False,
+    )
+    msg91_template_id: str = Field(
+        default="",
+        validation_alias=AliasChoices("ARTHA_MSG91_TEMPLATE_ID", "MSG91_TEMPLATE_ID"),
+    )
+    msg91_otp_expiry: int = Field(
+        default=5,
+        validation_alias=AliasChoices("ARTHA_MSG91_OTP_EXPIRY", "MSG91_OTP_EXPIRY"),
+    )
+    msg91_otp_length: int = Field(
+        default=6,
+        validation_alias=AliasChoices("ARTHA_MSG91_OTP_LENGTH", "MSG91_OTP_LENGTH"),
+    )
+
+    # Resend Email Configuration
+    resend_api_key: SecretStr = Field(
+        default=SecretStr(""),
+        validation_alias=AliasChoices("ARTHA_RESEND_API_KEY", "RESEND_API_KEY"),
+        repr=False,
+    )
+    email_from: str = Field(
+        default="",
+        validation_alias=AliasChoices("ARTHA_EMAIL_FROM", "EMAIL_FROM"),
+    )
+
     # Phase 1: Google OIDC (Authorization Code + PKCE)
-    google_client_id: str = ""
-    google_client_secret: SecretStr = Field(default=SecretStr(""), repr=False)
+    google_client_id: str = Field(
+        default="",
+        validation_alias=AliasChoices("ARTHA_GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_ID"),
+    )
+    google_client_secret: SecretStr = Field(
+        default=SecretStr(""),
+        validation_alias=AliasChoices("ARTHA_GOOGLE_CLIENT_SECRET", "GOOGLE_CLIENT_SECRET"),
+        repr=False,
+    )
     google_redirect_uris: str = "http://localhost:3000/auth/google/callback,http://127.0.0.1:3000/auth/google/callback"
     google_issuer: str = "https://accounts.google.com"
     google_jwks_url: str = "https://www.googleapis.com/oauth2/v3/certs"

@@ -185,3 +185,22 @@ class SessionRevokeRequest(BaseModel):
 
     token_family_id: uuid.UUID | None = None
     revoke_all: bool = False
+
+
+class PasswordResetRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    email: str = Field(min_length=3, max_length=320)
+
+
+class PasswordResetConfirmRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    email: str = Field(min_length=3, max_length=320)
+    code: str = Field(min_length=6, max_length=6, pattern=r"^\d{6}$")
+    new_password: str = Field(min_length=10, max_length=128)
+
+
+class PasswordResetResponse(BaseModel):
+    status: str
+    message: str

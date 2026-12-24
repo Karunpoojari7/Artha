@@ -15,10 +15,11 @@ from sqlalchemy.orm import Session
 from app.core.config import get_settings
 from app.core.errors import ArthaError
 from app.core.rate_limit import auth_rate_limiter
-from app.models import OtpChallenge, User
+from app.models import OtpChallenge, RefreshToken, User
 from app.modules.artha_guard.audit import record_audit_event
 from app.modules.artha_guard.providers import get_email_provider, get_sms_provider
 from app.modules.artha_guard.schemas import TokenResponse
+from app.modules.artha_guard.security import hash_password
 from app.modules.artha_guard.service import _issue_session_tokens
 
 _EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
@@ -117,14 +118,20 @@ def request_otp(
         .values(invalidated_at=now)
     )
 
-    otp_code = f"{secrets.randbelow(1_000_000):06d}"
+    is_msg91 = channel == "phone" and settings.sms_provider == "msg91"
+    otp_code = "" if is_msg91 else f"{secrets.randbelow(1_000_000):06d}"
+    otp_hash_value = (
+        "msg91-managed"
+        if is_msg91
+        else _hash_otp(
+            channel=channel, purpose=purpose, identifier=identifier, otp_code=otp_code
+        )
+    )
     challenge = OtpChallenge(
         channel=channel,
         purpose=purpose,
         identifier=identifier,
-        otp_hash=_hash_otp(
-            channel=channel, purpose=purpose, identifier=identifier, otp_code=otp_code
-        ),
+        otp_hash=otp_hash_value,
         expires_at=now + timedelta(seconds=settings.otp_ttl_seconds),
         attempts=0,
         max_attempts=settings.otp_max_attempts,
@@ -134,7 +141,7 @@ def request_otp(
     db.flush()
 
     if channel == "email":
-        get_email_provider().send_otp(
+        get_email_provider(purpose=purpose).send_otp(
             email=identifier, otp_code=otp_code, ttl_seconds=settings.otp_ttl_seconds
         )
     else:
@@ -232,43 +239,82 @@ def verify_otp(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
         )
 
-    expected_hash = _hash_otp(
-        channel=channel, purpose=purpose, identifier=identifier, otp_code=otp_code.strip()
-    )
-    if not hmac.compare_digest(challenge.otp_hash, expected_hash):
-        inc_res = db.execute(
-            update(OtpChallenge)
-            .where(
-                OtpChallenge.id == challenge.id,
-                OtpChallenge.consumed_at.is_(None),
-                OtpChallenge.invalidated_at.is_(None),
-                OtpChallenge.attempts < OtpChallenge.max_attempts,
+    settings = get_settings()
+    is_msg91 = channel == "phone" and settings.sms_provider == "msg91"
+    if is_msg91:
+        from app.modules.artha_guard.msg91_service import verify_msg91_otp_sync
+
+        try:
+            verify_msg91_otp_sync(identifier, otp_code.strip())
+        except ArthaError as exc:
+            if exc.code in {"INVALID_OTP", "OTP_EXPIRED"}:
+                inc_res = db.execute(
+                    update(OtpChallenge)
+                    .where(
+                        OtpChallenge.id == challenge.id,
+                        OtpChallenge.consumed_at.is_(None),
+                        OtpChallenge.invalidated_at.is_(None),
+                        OtpChallenge.attempts < OtpChallenge.max_attempts,
+                    )
+                    .values(attempts=OtpChallenge.attempts + 1)
+                    .execution_options(synchronize_session=False)
+                )
+                db.flush()
+                db.refresh(challenge)
+                record_audit_event(
+                    db,
+                    actor_id=None,
+                    action=f"auth.otp_{channel}_failed",
+                    resource_type="otp_challenge",
+                    resource_id=str(challenge.id),
+                    metadata={"reason": exc.code.lower(), "attempts": challenge.attempts, "purpose": purpose},
+                )
+                db.commit()
+                if (inc_res.rowcount or 0) == 0 or challenge.attempts >= challenge.max_attempts:
+                    raise ArthaError(
+                        code="OTP_MAX_ATTEMPTS",
+                        message="Too many failed verification attempts. Request a new code.",
+                        status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                    ) from None
+            raise
+    else:
+        expected_hash = _hash_otp(
+            channel=channel, purpose=purpose, identifier=identifier, otp_code=otp_code.strip()
+        )
+        if not hmac.compare_digest(challenge.otp_hash, expected_hash):
+            inc_res = db.execute(
+                update(OtpChallenge)
+                .where(
+                    OtpChallenge.id == challenge.id,
+                    OtpChallenge.consumed_at.is_(None),
+                    OtpChallenge.invalidated_at.is_(None),
+                    OtpChallenge.attempts < OtpChallenge.max_attempts,
+                )
+                .values(attempts=OtpChallenge.attempts + 1)
+                .execution_options(synchronize_session=False)
             )
-            .values(attempts=OtpChallenge.attempts + 1)
-            .execution_options(synchronize_session=False)
-        )
-        db.flush()
-        db.refresh(challenge)
-        record_audit_event(
-            db,
-            actor_id=None,
-            action=f"auth.otp_{channel}_failed",
-            resource_type="otp_challenge",
-            resource_id=str(challenge.id),
-            metadata={"reason": "mismatch", "attempts": challenge.attempts, "purpose": purpose},
-        )
-        db.commit()
-        if (inc_res.rowcount or 0) == 0 or challenge.attempts >= challenge.max_attempts:
+            db.flush()
+            db.refresh(challenge)
+            record_audit_event(
+                db,
+                actor_id=None,
+                action=f"auth.otp_{channel}_failed",
+                resource_type="otp_challenge",
+                resource_id=str(challenge.id),
+                metadata={"reason": "mismatch", "attempts": challenge.attempts, "purpose": purpose},
+            )
+            db.commit()
+            if (inc_res.rowcount or 0) == 0 or challenge.attempts >= challenge.max_attempts:
+                raise ArthaError(
+                    code="OTP_MAX_ATTEMPTS",
+                    message="Too many failed verification attempts. Request a new code.",
+                    status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                )
             raise ArthaError(
-                code="OTP_MAX_ATTEMPTS",
-                message="Too many failed verification attempts. Request a new code.",
-                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                code="INVALID_OTP",
+                message="The verification code is invalid.",
+                status_code=status.HTTP_401_UNAUTHORIZED,
             )
-        raise ArthaError(
-            code="INVALID_OTP",
-            message="The verification code is invalid.",
-            status_code=status.HTTP_401_UNAUTHORIZED,
-        )
 
     # Atomic single-use consumption prevents concurrent replay & enforces expiry + attempt bounds
     consume_res = db.execute(
@@ -333,3 +379,131 @@ def verify_otp(
     )
     db.commit()
     return tokens
+
+
+def resend_phone_otp(
+    db: Session,
+    *,
+    raw_identifier: str,
+    client_ip: str,
+    purpose: str = "login",
+    default_country_code: str = "+91",
+) -> dict[str, object]:
+    """Resend SMS OTP with cooldown enforcement (uses MSG91 retry when configured)."""
+    settings = get_settings()
+    if settings.sms_provider != "msg91":
+        return request_otp(
+            db,
+            channel="phone",
+            raw_identifier=raw_identifier,
+            client_ip=client_ip,
+            purpose=purpose,
+            default_country_code=default_country_code,
+        )
+
+    identifier = normalize_phone(raw_identifier, default_country_code=default_country_code)
+    auth_rate_limiter.check(f"otp_req:phone:{client_ip}")
+    auth_rate_limiter.check(f"otp_req:phone:{identifier}")
+
+    now = datetime.now(UTC)
+    latest = db.scalar(
+        select(OtpChallenge)
+        .where(
+            OtpChallenge.channel == "phone",
+            OtpChallenge.purpose == purpose,
+            OtpChallenge.identifier == identifier,
+            OtpChallenge.consumed_at.is_(None),
+            OtpChallenge.invalidated_at.is_(None),
+        )
+        .order_by(OtpChallenge.created_at.desc())
+        .limit(1)
+    )
+    if latest is not None:
+        elapsed = (now - _as_utc(latest.created_at)).total_seconds()
+        if elapsed < settings.otp_resend_cooldown_seconds:
+            remaining = max(1, int(settings.otp_resend_cooldown_seconds - elapsed))
+            raise ArthaError(
+                code="OTP_RESEND_COOLDOWN",
+                message=f"Please wait {remaining} seconds before requesting another code.",
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            )
+
+    from app.modules.artha_guard.msg91_service import resend_msg91_otp_sync
+
+    resend_msg91_otp_sync(identifier)
+    record_audit_event(
+        db,
+        actor_id=None,
+        action="auth.otp_phone_resent",
+        resource_type="otp_challenge",
+        metadata={"channel": "phone"},
+    )
+    db.commit()
+    return {
+        "status": "otp_sent",
+        "message": "If the identifier is valid, a verification code has been sent.",
+        "expires_in_seconds": settings.otp_ttl_seconds,
+        "cooldown_seconds": settings.otp_resend_cooldown_seconds,
+    }
+
+
+def request_password_reset(
+    db: Session,
+    *,
+    raw_email: str,
+    client_ip: str,
+) -> dict[str, object]:
+    """Issue a recovery OTP via email without leaking whether the account exists."""
+    return request_otp(
+        db,
+        channel="email",
+        raw_identifier=raw_email,
+        client_ip=client_ip,
+        purpose="recovery",
+    )
+
+
+def confirm_password_reset(
+    db: Session,
+    *,
+    raw_email: str,
+    otp_code: str,
+    new_password: str,
+    client_ip: str,
+) -> dict[str, str]:
+    """Verify recovery OTP, update password with Argon2id, and revoke active sessions."""
+    identifier = normalize_email(raw_email)
+    verify_otp(
+        db,
+        channel="email",
+        raw_identifier=identifier,
+        otp_code=otp_code,
+        client_ip=client_ip,
+        purpose="recovery",
+    )
+    user = db.scalar(select(User).where(User.email == identifier))
+    if user is None:
+        raise ArthaError(
+            code="INVALID_OTP",
+            message="Password reset could not be completed.",
+            status_code=status.HTTP_401_UNAUTHORIZED,
+        )
+    user.password_hash = hash_password(new_password)
+    now = datetime.now(UTC)
+    db.execute(
+        update(RefreshToken)
+        .where(RefreshToken.user_id == user.id, RefreshToken.revoked_at.is_(None))
+        .values(revoked_at=now)
+    )
+    record_audit_event(
+        db,
+        actor_id=user.id,
+        action="auth.password_reset_completed",
+        resource_type="user",
+        resource_id=str(user.id),
+    )
+    db.commit()
+    return {
+        "status": "password_reset",
+        "message": "Your password has been updated and active sessions were revoked.",
+    }
