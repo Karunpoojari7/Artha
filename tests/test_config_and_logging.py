@@ -15,10 +15,20 @@ def test_production_rejects_default_jwt_secret() -> None:
         Settings(env="production", jwt_secret_key="CHANGE_ME_LOCAL_DEV_ONLY_MIN_32_CHARS")
 
 
+def test_production_rejects_default_otp_hmac_secret() -> None:
+    with pytest.raises(ValidationError):
+        Settings(
+            env="production",
+            jwt_secret_key="a_very_strong_and_unique_production_secret_key_32_plus",
+            otp_hmac_secret="CHANGE_ME_LOCAL_DEV_OTP_HMAC_SECRET_32",
+        )
+
+
 def test_production_accepts_strong_jwt_secret() -> None:
     cfg = Settings(
         env="production",
         jwt_secret_key="a_very_strong_and_unique_production_secret_key_32_plus",
+        otp_hmac_secret="a_very_strong_and_unique_production_otp_hmac_key_32_plus",
     )
     assert cfg.env == "production"
 

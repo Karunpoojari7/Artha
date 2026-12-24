@@ -68,7 +68,7 @@ services:
       MSG91_OTP_EXPIRY: ${MSG91_OTP_EXPIRY:-5}
       MSG91_OTP_LENGTH: ${MSG91_OTP_LENGTH:-6}
     ports:
-      - "8000:8000"
+      - "127.0.0.1:${ARTHA_BACKEND_PORT:-8001}:8000"
     depends_on:
       postgres:
         condition: service_healthy
