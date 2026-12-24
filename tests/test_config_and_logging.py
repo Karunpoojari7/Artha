@@ -21,6 +21,25 @@ def test_production_rejects_default_otp_hmac_secret() -> None:
             env="production",
             jwt_secret_key="a_very_strong_and_unique_production_secret_key_32_plus",
             otp_hmac_secret="CHANGE_ME_LOCAL_DEV_OTP_HMAC_SECRET_32",
+            totp_encryption_key="a_very_strong_and_unique_production_totp_aes_key_32_plus",
+        )
+
+
+def test_production_rejects_shared_or_default_totp_encryption_key() -> None:
+    jwt_secret = "a_very_strong_and_unique_production_secret_key_32_plus"
+    otp_secret = "a_very_strong_and_unique_production_otp_hmac_key_32_plus"
+    with pytest.raises(ValidationError):
+        Settings(
+            env="production",
+            jwt_secret_key=jwt_secret,
+            otp_hmac_secret=otp_secret,
+        )
+    with pytest.raises(ValidationError):
+        Settings(
+            env="production",
+            jwt_secret_key=jwt_secret,
+            otp_hmac_secret=otp_secret,
+            totp_encryption_key=jwt_secret,
         )
 
 
@@ -29,6 +48,7 @@ def test_production_accepts_strong_jwt_secret() -> None:
         env="production",
         jwt_secret_key="a_very_strong_and_unique_production_secret_key_32_plus",
         otp_hmac_secret="a_very_strong_and_unique_production_otp_hmac_key_32_plus",
+        totp_encryption_key="a_very_strong_and_unique_production_totp_aes_key_32_plus",
     )
     assert cfg.env == "production"
 

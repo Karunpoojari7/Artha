@@ -1,7 +1,15 @@
 """Shared pytest fixtures for ARTHA backend tests."""
 
+import os
+import sys
 from collections.abc import Generator
 from pathlib import Path
+
+_REPO_ROOT = Path(__file__).resolve().parents[1]
+for _pkg in ("domain-types", "contracts", "security-sdk", "observability"):
+    _pkg_path = str(_REPO_ROOT / "packages" / _pkg)
+    if _pkg_path not in sys.path:
+        sys.path.insert(0, _pkg_path)
 
 import pytest
 from fastapi.testclient import TestClient
@@ -40,6 +48,11 @@ def client(
 ) -> Generator[TestClient, None, None]:
     monkeypatch.setenv("ARTHA_ENV", "test")
     monkeypatch.setenv("ARTHA_DATABASE_URL", f"sqlite:///{test_db_path}")
+    monkeypatch.setenv("ARTHA_SMS_PROVIDER", "mock")
+    monkeypatch.setenv("ARTHA_EMAIL_PROVIDER", "mock")
+    monkeypatch.setenv("ARTHA_REDIS_URL", "")
+    if "ARTHA_ENFORCE_PRIVILEGED_MFA" not in os.environ:
+        monkeypatch.setenv("ARTHA_ENFORCE_PRIVILEGED_MFA", "false")
     get_settings.cache_clear()
     monkeypatch.setattr(db_module, "engine", test_engine)
     monkeypatch.setattr(
