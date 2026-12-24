@@ -148,8 +148,126 @@ describe("Phase 1 Brand Experience & Multi-Method Auth Screens", () => {
     expect(
       mapAuthErrorMessage(new ApiError("raw", "INVALID_CREDENTIALS", 401), "password")
     ).toBe("Invalid login credentials.");
+    expect(mapAuthErrorMessage(new TypeError("Failed to fetch"), "password")).toBe(
+      "Network unavailable. Check your connection and try again."
+    );
     expect(mapAuthErrorMessage(new Error("ECONNREFUSED"), "password")).toBe(
       "Authentication service unavailable."
     );
+  });
+
+  it("removes mobile-number login UI and supports complete Forgot Password flow", async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = typeof input === "string" ? input : input.toString();
+      if (url.endsWith("/auth/password-reset/request")) {
+        return new Response(
+          JSON.stringify({
+            status: "otp_sent",
+            message: "Sent",
+            expires_in_seconds: 300,
+            cooldown_seconds: 45,
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        );
+      }
+      if (url.endsWith("/auth/password-reset/confirm")) {
+        return new Response(
+          JSON.stringify({
+            status: "password_reset",
+            message: "Your password has been updated and active sessions were revoked.",
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        );
+      }
+      return new Response(JSON.stringify({}), { status: 404 });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<LoginPage />);
+
+    // Mobile-number login / Mobile OTP tab must not exist on web login
+    expect(screen.queryByRole("tab", { name: /Mobile/i })).toBeNull();
+    expect(screen.queryByLabelText(/Mobile Number/i)).toBeNull();
+    expect(screen.getByRole("button", { name: /Sign in with Passkey/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Continue with Google/i })).toBeInTheDocument();
+
+    // Open Forgot Password flow
+    fireEvent.click(screen.getByRole("button", { name: /Forgot password\?/i }));
+    fireEvent.change(screen.getByLabelText(/Registered Email Address/i), {
+      target: { value: "analyst@artha.in" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Send Reset OTP/i }));
+
+    expect(await screen.findByLabelText(/6-Digit Reset OTP/i)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/6-Digit Reset OTP/i), {
+      target: { value: "123456" },
+    });
+    fireEvent.change(screen.getByLabelText(/^New Password$/i), {
+      target: { value: "NewStrongPass!99" },
+    });
+    fireEvent.change(screen.getByLabelText(/Confirm New Password/i), {
+      target: { value: "NewStrongPass!99" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /^Reset Password$/i }));
+
+    expect(await screen.findByText(/Password Updated/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Return to Sign In/i }));
+    expect(screen.getByRole("button", { name: /Sign in to ARTHA/i })).toBeInTheDocument();
+  });
+
+  it("starts with empty email/password, toggles visibility, triggers recovery, and navigates on Google OIDC", async () => {
+    const assignMock = vi.fn();
+    Object.defineProperty(window, "location", {
+      value: { ...window.location, origin: "http://127.0.0.1:3000", assign: assignMock },
+      configurable: true,
+    });
+
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = typeof input === "string" ? input : input.toString();
+      if (url.includes("/auth/google/start")) {
+        return new Response(
+          JSON.stringify({
+            authorization_url: "https://accounts.google.com/o/oauth2/v2/auth?state=st-1&code_challenge_method=S256",
+            state: "st-1",
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        );
+      }
+      if (url.endsWith("/auth/recovery/verify-code")) {
+        return new Response(
+          JSON.stringify({ access_token: "acc-rec", refresh_token: "ref-rec" }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        );
+      }
+      return new Response(JSON.stringify({}), { status: 404 });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<LoginPage />);
+
+    const emailEl = screen.getByLabelText(/Email Address/i) as HTMLInputElement;
+    const pwEl = screen.getByLabelText(/^Password$/i) as HTMLInputElement;
+    expect(emailEl.value).toBe("");
+    expect(pwEl.value).toBe("");
+    expect(emailEl.getAttribute("autocomplete")).toBe("username");
+    expect(pwEl.getAttribute("autocomplete")).toBe("current-password");
+
+    // Password visibility toggle
+    expect(pwEl.type).toBe("password");
+    fireEvent.click(screen.getByRole("button", { name: /Show password/i }));
+    expect(pwEl.type).toBe("text");
+
+    // Lost-passkey recovery toggle
+    fireEvent.click(screen.getByRole("button", { name: /Lost your passkey\? Use recovery code/i }));
+    expect(screen.getByLabelText(/Single-Use Recovery Code/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Back to standard sign-in/i }));
+
+    // Google Sign-In calls /auth/google/start and navigates to Google
+    fireEvent.click(screen.getByRole("button", { name: /Continue with Google/i }));
+    await vi.waitFor(() => {
+      expect(assignMock).toHaveBeenCalledWith(
+        "https://accounts.google.com/o/oauth2/v2/auth?state=st-1&code_challenge_method=S256"
+      );
+    });
   });
 });

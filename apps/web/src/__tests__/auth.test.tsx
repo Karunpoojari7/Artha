@@ -57,13 +57,13 @@ describe("Authentication & Protected Routes", () => {
       </AuthProvider>
     );
 
-    fireEvent.change(screen.getByLabelText(/Email or Phone Identifier/i), {
+    fireEvent.change(screen.getByLabelText(/Email Address/i), {
       target: { value: "analyst@artha.in" },
     });
-    fireEvent.change(screen.getByLabelText(/Password/i), {
+    fireEvent.change(screen.getByLabelText(/^Password$/i), {
       target: { value: "SecurePass!123" },
     });
-    fireEvent.click(screen.getByRole("button", { name: /Sign in/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^Sign in to ARTHA$/i }));
 
     await waitFor(() => {
       expect(replaceMock).toHaveBeenCalledWith("/");
@@ -84,13 +84,13 @@ describe("Authentication & Protected Routes", () => {
       </AuthProvider>
     );
 
-    fireEvent.change(screen.getByLabelText(/Email or Phone Identifier/i), {
+    fireEvent.change(screen.getByLabelText(/Email Address/i), {
       target: { value: "analyst@artha.in" },
     });
-    fireEvent.change(screen.getByLabelText(/Password/i), {
+    fireEvent.change(screen.getByLabelText(/^Password$/i), {
       target: { value: "wrong" },
     });
-    fireEvent.click(screen.getByRole("button", { name: /Sign in/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^Sign in to ARTHA$/i }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Invalid credentials"
