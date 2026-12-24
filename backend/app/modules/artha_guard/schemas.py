@@ -152,12 +152,27 @@ class GoogleStartResponse(BaseModel):
     state: str
 
 
+class MobileGoogleStartResponse(BaseModel):
+    authorization_url: str
+    state: str
+    binding_secret: str
+
+
 class GoogleCallbackRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     code: str = Field(min_length=4, max_length=2048)
     state: str = Field(min_length=8, max_length=256)
     redirect_uri: str = Field(min_length=8, max_length=512)
+
+
+class MobileGoogleCallbackRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    code: str = Field(min_length=4, max_length=2048)
+    state: str = Field(min_length=8, max_length=256)
+    redirect_uri: str = Field(min_length=8, max_length=512)
+    binding_secret: str = Field(min_length=16, max_length=256)
 
 
 class AccountSetupRequest(BaseModel):
@@ -204,3 +219,132 @@ class PasswordResetConfirmRequest(BaseModel):
 class PasswordResetResponse(BaseModel):
     status: str
     message: str
+
+
+class PasskeyChallengeResponse(BaseModel):
+    challenge_id: str
+    options: dict[str, object]
+
+
+class PasskeyRegisterVerifyRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    challenge_id: str = Field(min_length=8, max_length=128)
+    credential: dict[str, object]
+    device_name: str | None = Field(default="Passkey", max_length=120)
+
+
+class PasskeyAuthOptionsRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    identifier: str | None = Field(default=None, max_length=320)
+
+
+class PasskeyAuthVerifyRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    challenge_id: str = Field(min_length=8, max_length=128)
+    credential: dict[str, object]
+
+
+class PasskeyRenameRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    device_name: str = Field(min_length=1, max_length=120)
+
+
+class PasskeySummaryResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    credential_id: str
+    device_name: str
+    transports: list[str]
+    sign_count: int
+    backup_eligible: bool
+    backup_state: bool
+    last_used_at: datetime | None
+    created_at: datetime
+
+
+class TotpStatusResponse(BaseModel):
+    enabled: bool
+    verified_at: datetime | None = None
+    created_at: datetime | None = None
+
+
+class TotpEnrollStartResponse(BaseModel):
+    manual_entry_key: str
+    provisioning_uri: str
+    issuer: str
+    account_name: str
+
+
+class TotpCodeRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    code: str = Field(min_length=6, max_length=6, pattern=r"^\d{6}$")
+
+
+class TotpVerifyResponse(BaseModel):
+    verified: bool
+
+
+class TotpReauthRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    current_password: str | None = Field(default=None, min_length=1, max_length=128)
+    totp_code: str | None = Field(default=None, min_length=6, max_length=6, pattern=r"^\d{6}$")
+
+
+class RecoveryCodesStatusResponse(BaseModel):
+    remaining_count: int
+    batch_id: uuid.UUID | None = None
+    created_at: datetime | None = None
+
+
+class RecoveryCodesGeneratedResponse(BaseModel):
+    batch_id: uuid.UUID
+    codes: list[str]
+    count: int
+
+
+class RecoveryAccountVerifyRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    identifier: str = Field(min_length=3, max_length=320)
+    password: str = Field(min_length=1, max_length=128)
+    recovery_code: str = Field(min_length=8, max_length=32)
+    revoke_lost_passkeys: bool = True
+    reset_totp: bool = False
+
+
+class AdminMfaResetRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    target_user_id: uuid.UUID
+    revoke_passkeys: bool = True
+    disable_totp: bool = True
+    revoke_recovery_codes: bool = True
+    reason: str = Field(default="Administrative MFA recovery", min_length=4, max_length=160)
+
+
+class AdminMfaResetResponse(BaseModel):
+    target_user_id: str
+    revoked_sessions: int
+    status: str
+
+
+class MfaChallengeResponse(BaseModel):
+    mfa_required: bool = True
+    mfa_challenge_token: str
+    available_methods: list[str]
+    expires_in: int
+
+
+class MfaVerifyRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    mfa_challenge_token: str = Field(min_length=16, max_length=2048)
+    totp_code: str | None = Field(default=None, min_length=6, max_length=6, pattern=r"^\d{6}$")
+    recovery_code: str | None = Field(default=None, min_length=8, max_length=32)
