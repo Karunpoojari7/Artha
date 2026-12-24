@@ -2,7 +2,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { ArrowLeft, CheckCircle2, Loader2, RefreshCw, ShieldCheck } from "lucide-react";
-import { ApiError } from "@/lib/api";
+import { mapAuthErrorMessage } from "@/lib/auth-errors";
 
 export function OtpVerification({
   channel,
@@ -48,11 +48,7 @@ export function OtpVerification({
       await onVerify(code);
       setVerified(true);
     } catch (err) {
-      if (err instanceof ApiError) {
-        setError(err.message);
-      } else {
-        setError("Network error while verifying code. Please try again.");
-      }
+      setError(mapAuthErrorMessage(err, "otp"));
     } finally {
       setVerifying(false);
     }
@@ -119,11 +115,7 @@ export function OtpVerification({
       setDigits(["", "", "", "", "", ""]);
       inputRefs.current[0]?.focus();
     } catch (err) {
-      setError(
-        err instanceof ApiError
-          ? err.message
-          : "Unable to resend verification code right now."
-      );
+      setError(mapAuthErrorMessage(err, channel));
     } finally {
       setResending(false);
     }

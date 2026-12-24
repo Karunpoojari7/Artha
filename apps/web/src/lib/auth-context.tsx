@@ -23,6 +23,7 @@ interface AuthContextValue {
   user: UserProfile | null;
   accessToken: string | null;
   isAuthenticated: boolean;
+  isRestoring: boolean;
   sessionExpired: boolean;
   login: (identifier: string, password: string) => Promise<void>;
   completeTokenLogin: (accessToken: string, refreshToken?: string | null) => Promise<UserProfile>;
@@ -40,6 +41,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [accessToken, setAccessToken] = useState<string | null>(null);
   const [refreshToken, setRefreshToken] = useState<string | null>(null);
   const [user, setUser] = useState<UserProfile | null>(null);
+  const [isRestoring, setIsRestoring] = useState<boolean>(() =>
+    typeof document !== "undefined" && document.cookie.includes("artha_csrf_token=")
+  );
   const [sessionExpired, setSessionExpired] = useState(false);
   const refreshPromiseRef = useRef<Promise<string | null> | null>(null);
   const refreshTokenRef = useRef<string | null>(null);
@@ -95,6 +99,31 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return () => registerAuthHandlers(null, null);
   }, [refreshAccessToken, handleUnauthorized]);
 
+  // Restore browser session on page reload via HttpOnly cookie + CSRF token
+  useEffect(() => {
+    if (!isRestoring) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const token = await refreshAccessToken();
+        if (token && !cancelled) {
+          const profile = await apiRequest<UserProfile>("/users/me", { token });
+          if (!cancelled) {
+            setUser(profile);
+            setSessionExpired(false);
+          }
+        }
+      } catch {
+        // Handled by refreshAccessToken / handleUnauthorized
+      } finally {
+        if (!cancelled) setIsRestoring(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [isRestoring, refreshAccessToken]);
+
   const completeTokenLogin = useCallback(
     async (
       newAccessToken: string,
@@ -141,7 +170,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       await apiRequest("/auth/logout", {
         method: "POST",
-        body: refreshToken ? { refresh_token: refreshToken } : undefined,
       });
     } catch {
       // Ignore network errors on logout; clear client memory regardless.
@@ -150,13 +178,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setRefreshToken(null);
     setUser(null);
     setSessionExpired(false);
-  }, [refreshToken]);
+  }, []);
 
   const value = useMemo<AuthContextValue>(
     () => ({
       user,
       accessToken,
       isAuthenticated: Boolean(accessToken && user),
+      isRestoring,
       sessionExpired,
       login,
       completeTokenLogin,
@@ -167,6 +196,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [
       user,
       accessToken,
+      isRestoring,
       sessionExpired,
       login,
       completeTokenLogin,

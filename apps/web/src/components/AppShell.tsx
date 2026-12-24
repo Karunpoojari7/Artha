@@ -58,7 +58,7 @@ export function AppShell({
   breadcrumb?: string;
   children: React.ReactNode;
 }) {
-  const { user, accessToken, isAuthenticated, logout } = useAuth();
+  const { user, accessToken, isAuthenticated, isRestoring, logout } = useAuth();
   const pathname = usePathname();
   const router = useRouter();
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -68,10 +68,10 @@ export function AppShell({
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
 
   useEffect(() => {
-    if (!isAuthenticated) {
+    if (!isRestoring && !isAuthenticated) {
       router.replace("/login");
     }
-  }, [isAuthenticated, router]);
+  }, [isRestoring, isAuthenticated, router]);
 
   useEffect(() => {
     if (!accessToken) return;

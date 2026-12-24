@@ -7,7 +7,8 @@ import { KeyRound, Lock, Mail, Phone, ShieldCheck, Sparkles } from "lucide-react
 import { ArthaLogo } from "@/components/ArthaLogo";
 import { OtpVerification } from "@/components/OtpVerification";
 import { useAuth } from "@/lib/auth-context";
-import { apiRequest, ApiError } from "@/lib/api";
+import { apiRequest } from "@/lib/api";
+import { mapAuthErrorMessage } from "@/lib/auth-errors";
 
 type AuthMethod = "phone" | "email" | "password";
 
@@ -52,11 +53,7 @@ export default function LoginPage() {
       await login(identifier.trim(), password);
       router.replace("/");
     } catch (err) {
-      setError(
-        err instanceof ApiError
-          ? err.message
-          : "Unable to reach ARTHA GUARD authentication service."
-      );
+      setError(mapAuthErrorMessage(err, "password"));
     } finally {
       setSubmitting(false);
     }
@@ -87,7 +84,7 @@ export default function LoginPage() {
         cooldown: res.cooldown_seconds ?? 45,
       });
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Failed to send SMS code.");
+      setError(mapAuthErrorMessage(err, "phone"));
     } finally {
       setSubmitting(false);
     }
@@ -116,7 +113,7 @@ export default function LoginPage() {
         cooldown: res.cooldown_seconds ?? 45,
       });
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Failed to send email code.");
+      setError(mapAuthErrorMessage(err, "email"));
     } finally {
       setSubmitting(false);
     }
@@ -132,11 +129,7 @@ export default function LoginPage() {
       );
       window.location.assign(res.authorization_url);
     } catch (err) {
-      setError(
-        err instanceof ApiError
-          ? err.message
-          : "Google Sign-In is unavailable right now."
-      );
+      setError(mapAuthErrorMessage(err, "google"));
       setSubmitting(false);
     }
   };
