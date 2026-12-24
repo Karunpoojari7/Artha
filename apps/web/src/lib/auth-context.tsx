@@ -19,13 +19,59 @@ export interface UserProfile {
   created_at: string;
 }
 
+export type LoginOutcome =
+  | { mfaRequired: false }
+  | {
+      mfaRequired: true;
+      mfaChallengeToken: string;
+      availableMethods: string[];
+      expiresIn: number;
+    };
+
+interface JwtDisplayClaims {
+  amr: string[];
+  mfaVerified: boolean;
+  mfaLevel: string;
+  mfaEnrollmentRequired: boolean;
+}
+
+function decodeJwtDisplayClaims(token: string | null): JwtDisplayClaims {
+  if (!token) {
+    return { amr: [], mfaVerified: false, mfaLevel: "none", mfaEnrollmentRequired: false };
+  }
+  try {
+    const parts = token.split(".");
+    if (parts.length < 2) {
+      return { amr: [], mfaVerified: false, mfaLevel: "none", mfaEnrollmentRequired: false };
+    }
+    const b64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
+    const json = JSON.parse(atob(b64)) as Record<string, unknown>;
+    return {
+      amr: Array.isArray(json.amr) ? json.amr.map(String) : [],
+      mfaVerified: json.mfa_verified === true,
+      mfaLevel: typeof json.mfa_level === "string" ? json.mfa_level : "none",
+      mfaEnrollmentRequired: json.mfa_enrollment_required === true,
+    };
+  } catch {
+    return { amr: [], mfaVerified: false, mfaLevel: "none", mfaEnrollmentRequired: false };
+  }
+}
+
 interface AuthContextValue {
   user: UserProfile | null;
   accessToken: string | null;
   isAuthenticated: boolean;
   isRestoring: boolean;
   sessionExpired: boolean;
-  login: (identifier: string, password: string) => Promise<void>;
+  amr: string[];
+  mfaVerified: boolean;
+  mfaLevel: string;
+  mfaEnrollmentRequired: boolean;
+  login: (identifier: string, password: string) => Promise<LoginOutcome>;
+  completeMfaLogin: (
+    mfaChallengeToken: string,
+    factor: { totpCode?: string; recoveryCode?: string }
+  ) => Promise<UserProfile>;
   completeTokenLogin: (accessToken: string, refreshToken?: string | null) => Promise<UserProfile>;
   refreshProfile: () => Promise<UserProfile | null>;
   logout: () => Promise<void>;
@@ -154,17 +200,55 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [accessToken]);
 
   const login = useCallback(
-    async (identifier: string, password: string) => {
+    async (identifier: string, password: string): Promise<LoginOutcome> => {
       setSessionExpired(false);
-      const tokens = await apiRequest<{
-        access_token: string;
+      const res = await apiRequest<{
+        access_token?: string;
         refresh_token?: string | null;
+        mfa_required?: boolean;
+        mfa_challenge_token?: string;
+        available_methods?: string[];
+        expires_in?: number;
       }>("/auth/login", {
         method: "POST",
         body: { identifier, password },
       });
 
-      await completeTokenLogin(tokens.access_token, tokens.refresh_token);
+      if (res.mfa_required && res.mfa_challenge_token) {
+        return {
+          mfaRequired: true,
+          mfaChallengeToken: res.mfa_challenge_token,
+          availableMethods: res.available_methods ?? ["totp", "recovery_code"],
+          expiresIn: res.expires_in ?? 300,
+        };
+      }
+
+      if (!res.access_token) {
+        throw new Error("Missing access token from login response.");
+      }
+      await completeTokenLogin(res.access_token, res.refresh_token);
+      return { mfaRequired: false };
+    },
+    [completeTokenLogin]
+  );
+
+  const completeMfaLogin = useCallback(
+    async (
+      mfaChallengeToken: string,
+      factor: { totpCode?: string; recoveryCode?: string }
+    ): Promise<UserProfile> => {
+      const tokens = await apiRequest<{
+        access_token: string;
+        refresh_token?: string | null;
+      }>("/auth/mfa/verify", {
+        method: "POST",
+        body: {
+          mfa_challenge_token: mfaChallengeToken,
+          ...(factor.totpCode ? { totp_code: factor.totpCode } : {}),
+          ...(factor.recoveryCode ? { recovery_code: factor.recoveryCode } : {}),
+        },
+      });
+      return completeTokenLogin(tokens.access_token, tokens.refresh_token);
     },
     [completeTokenLogin]
   );
@@ -183,6 +267,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setSessionExpired(false);
   }, []);
 
+  const jwtClaims = useMemo(() => decodeJwtDisplayClaims(accessToken), [accessToken]);
+
   const value = useMemo<AuthContextValue>(
     () => ({
       user,
@@ -190,7 +276,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       isAuthenticated: Boolean(accessToken && user),
       isRestoring,
       sessionExpired,
+      amr: jwtClaims.amr,
+      mfaVerified: jwtClaims.mfaVerified,
+      mfaLevel: jwtClaims.mfaLevel,
+      mfaEnrollmentRequired: jwtClaims.mfaEnrollmentRequired,
       login,
+      completeMfaLogin,
       completeTokenLogin,
       refreshProfile,
       logout,
@@ -201,7 +292,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       accessToken,
       isRestoring,
       sessionExpired,
+      jwtClaims,
       login,
+      completeMfaLogin,
       completeTokenLogin,
       refreshProfile,
       logout,

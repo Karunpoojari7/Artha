@@ -4,15 +4,11 @@
  */
 
 export const API_BASE_URL =
-  process.env.NEXT_PUBLIC_ARTHA_API_URL?.replace(/\/$/, "") || "http://localhost:8000/v1";
+  process.env.NEXT_PUBLIC_ARTHA_API_URL?.replace(/\/$/, "") || "http://127.0.0.1:8001/v1";
 
 function resolveApiBaseUrl(): string {
   const configured = process.env.NEXT_PUBLIC_ARTHA_API_URL?.replace(/\/$/, "");
-  if (configured) return configured;
-  if (typeof window !== "undefined" && window.location.hostname === "127.0.0.1") {
-    return "http://127.0.0.1:8000/v1";
-  }
-  return "http://localhost:8000/v1";
+  return configured || "http://127.0.0.1:8001/v1";
 }
 
 export class ApiError extends Error {
