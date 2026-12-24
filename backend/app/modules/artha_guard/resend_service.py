@@ -143,6 +143,29 @@ class ResendEmailService:
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             ) from None
 
+        if resp.status_code == 429:
+            logger.warning("Resend email rate-limited (status=429).")
+            raise ArthaError(
+                code="RATE_LIMIT_EXCEEDED",
+                message="Email delivery rate limit reached. Please try again shortly.",
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            )
+        if resp.status_code == 401:
+            logger.error("Resend authentication failed (status=401).")
+            raise ArthaError(
+                code="PROVIDER_NOT_CONFIGURED",
+                message="Email delivery provider credentials are invalid.",
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+        if resp.status_code == 403:
+            logger.warning(
+                "Resend email rejected (status=403; verify sender domain or testing-mode recipient)."
+            )
+            raise ArthaError(
+                code="EMAIL_DELIVERY_FAILED",
+                message="Unable to deliver email right now.",
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
         if resp.status_code not in {200, 201, 202}:
             logger.warning("Resend email rejected (status=%s).", resp.status_code)
             raise ArthaError(
