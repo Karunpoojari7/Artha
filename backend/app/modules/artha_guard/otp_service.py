@@ -54,10 +54,10 @@ def normalize_phone(raw: str, default_country_code: str = "+91") -> str:
     return stripped
 
 
-def _hash_otp(*, channel: str, identifier: str, otp_code: str) -> str:
+def _hash_otp(*, channel: str, purpose: str, identifier: str, otp_code: str) -> str:
     settings = get_settings()
     secret = settings.otp_hmac_secret.get_secret_value().encode("utf-8")
-    msg = f"{channel}:{identifier}:{otp_code}".encode()
+    msg = f"{channel}:{purpose}:{identifier}:{otp_code}".encode()
     return hmac.new(secret, msg, hashlib.sha256).hexdigest()
 
 
@@ -67,6 +67,7 @@ def request_otp(
     channel: str,
     raw_identifier: str,
     client_ip: str,
+    purpose: str = "login",
     default_country_code: str = "+91",
 ) -> dict[str, object]:
     """Issue a single-use 6-digit OTP with cooldown, rate limiting, and neutral response."""
@@ -85,6 +86,7 @@ def request_otp(
         select(OtpChallenge)
         .where(
             OtpChallenge.channel == channel,
+            OtpChallenge.purpose == purpose,
             OtpChallenge.identifier == identifier,
             OtpChallenge.consumed_at.is_(None),
             OtpChallenge.invalidated_at.is_(None),
@@ -102,11 +104,12 @@ def request_otp(
                 status_code=status.HTTP_429_TOO_MANY_REQUESTS,
             )
 
-    # Invalidate any older unconsumed challenges for this identifier
+    # Invalidate any older unconsumed challenges for this identifier and purpose
     db.execute(
         update(OtpChallenge)
         .where(
             OtpChallenge.channel == channel,
+            OtpChallenge.purpose == purpose,
             OtpChallenge.identifier == identifier,
             OtpChallenge.consumed_at.is_(None),
             OtpChallenge.invalidated_at.is_(None),
@@ -117,8 +120,11 @@ def request_otp(
     otp_code = f"{secrets.randbelow(1_000_000):06d}"
     challenge = OtpChallenge(
         channel=channel,
+        purpose=purpose,
         identifier=identifier,
-        otp_hash=_hash_otp(channel=channel, identifier=identifier, otp_code=otp_code),
+        otp_hash=_hash_otp(
+            channel=channel, purpose=purpose, identifier=identifier, otp_code=otp_code
+        ),
         expires_at=now + timedelta(seconds=settings.otp_ttl_seconds),
         attempts=0,
         max_attempts=settings.otp_max_attempts,
@@ -162,9 +168,10 @@ def verify_otp(
     raw_identifier: str,
     otp_code: str,
     client_ip: str,
+    purpose: str = "login",
     default_country_code: str = "+91",
 ) -> TokenResponse:
-    """Verify a 6-digit OTP using constant-time HMAC comparison and issue a session."""
+    """Verify a 6-digit OTP atomically using constant-time HMAC comparison and issue a session."""
     identifier = (
         normalize_email(raw_identifier)
         if channel == "email"
@@ -178,6 +185,7 @@ def verify_otp(
         select(OtpChallenge)
         .where(
             OtpChallenge.channel == channel,
+            OtpChallenge.purpose == purpose,
             OtpChallenge.identifier == identifier,
             OtpChallenge.invalidated_at.is_(None),
         )
@@ -186,6 +194,14 @@ def verify_otp(
     )
 
     if challenge is None or challenge.consumed_at is not None:
+        record_audit_event(
+            db,
+            actor_id=None,
+            action=f"auth.otp_{channel}_failed",
+            resource_type="otp_challenge",
+            metadata={"reason": "missing_or_consumed", "purpose": purpose},
+        )
+        db.commit()
         raise ArthaError(
             code="INVALID_OTP",
             message="The verification code is invalid or has already been used.",
@@ -194,6 +210,15 @@ def verify_otp(
 
     now = datetime.now(UTC)
     if _as_utc(challenge.expires_at) <= now:
+        record_audit_event(
+            db,
+            actor_id=None,
+            action=f"auth.otp_{channel}_failed",
+            resource_type="otp_challenge",
+            resource_id=str(challenge.id),
+            metadata={"reason": "expired", "purpose": purpose},
+        )
+        db.commit()
         raise ArthaError(
             code="OTP_EXPIRED",
             message="The verification code has expired. Please request a new code.",
@@ -207,9 +232,19 @@ def verify_otp(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
         )
 
-    expected_hash = _hash_otp(channel=channel, identifier=identifier, otp_code=otp_code.strip())
+    expected_hash = _hash_otp(
+        channel=channel, purpose=purpose, identifier=identifier, otp_code=otp_code.strip()
+    )
     if not hmac.compare_digest(challenge.otp_hash, expected_hash):
         challenge.attempts += 1
+        record_audit_event(
+            db,
+            actor_id=None,
+            action=f"auth.otp_{channel}_failed",
+            resource_type="otp_challenge",
+            resource_id=str(challenge.id),
+            metadata={"reason": "mismatch", "attempts": challenge.attempts, "purpose": purpose},
+        )
         db.commit()
         if challenge.attempts >= challenge.max_attempts:
             raise ArthaError(
@@ -223,8 +258,23 @@ def verify_otp(
             status_code=status.HTTP_401_UNAUTHORIZED,
         )
 
-    # Mark single-use challenge consumed immediately
-    challenge.consumed_at = now
+    # Atomic single-use consumption prevents concurrent replay
+    consume_res = db.execute(
+        update(OtpChallenge)
+        .where(
+            OtpChallenge.id == challenge.id,
+            OtpChallenge.consumed_at.is_(None),
+            OtpChallenge.invalidated_at.is_(None),
+        )
+        .values(consumed_at=now)
+    )
+    if (consume_res.rowcount or 0) != 1:
+        db.rollback()
+        raise ArthaError(
+            code="INVALID_OTP",
+            message="The verification code has already been used.",
+            status_code=status.HTTP_401_UNAUTHORIZED,
+        )
 
     user = db.scalar(
         select(User).where(

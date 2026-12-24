@@ -131,6 +131,14 @@ def authenticate_user(db: Session, payload: LoginRequest) -> TokenResponse:
         )
 
     if user.status != "active":
+        record_audit_event(
+            db,
+            actor_id=user.id,
+            action="auth.login_failed",
+            resource_type="session",
+            metadata={"reason": "account_inactive", "status": user.status},
+        )
+        db.commit()
         raise ArthaError(
             code="ACCOUNT_INACTIVE",
             message="This account is not active.",

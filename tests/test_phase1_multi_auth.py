@@ -208,6 +208,19 @@ def test_google_oidc_pkce_security_validations(
                 )
             assert getattr(exc_info.value, "code", "") == exp_code
 
+        # Mismatched browser binding fails
+        with pytest.raises(Exception) as exc_bind:
+            complete_google_oidc(
+                db,
+                code="code-ok",
+                state=state,
+                redirect_uri="http://localhost:3000/auth/google/callback",
+                browser_binding_hash="mismatched-browser-hash",
+                id_token_override=jwt.encode(base_claims, priv, algorithm="RS256"),
+                signing_key_override=pub,
+            )
+        assert getattr(exc_bind.value, "code", "") == "OIDC_STATE_MISMATCH"
+
         # Valid OIDC completion
         valid_tok = jwt.encode(base_claims, priv, algorithm="RS256")
         tokens = complete_google_oidc(
@@ -215,6 +228,7 @@ def test_google_oidc_pkce_security_validations(
             code="code-ok",
             state=state,
             redirect_uri="http://localhost:3000/auth/google/callback",
+            browser_binding_hash=st_row.browser_binding_hash,
             id_token_override=valid_tok,
             signing_key_override=pub,
         )
@@ -278,3 +292,93 @@ def test_account_setup_onboarding_and_session_revocation(client: TestClient) -> 
     # Refresh after revocation fails
     ref_after = client.post("/v1/auth/refresh", json={"refresh_token": refresh})
     assert ref_after.status_code == 401
+
+
+def test_phase1_second_pass_security_controls(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app.core.config import Settings
+    from app.core.errors import ArthaError
+    from app.core.rate_limit import DistributedRateLimiter
+    from app.models import AuditEvent
+    from app.modules.artha_guard.providers import (
+        DevMockSMSProvider,
+        validate_webhook_url,
+    )
+
+    # 1. Production rejects default ARTHA_OTP_HMAC_SECRET
+    with pytest.raises(ValueError, match="ARTHA_OTP_HMAC_SECRET"):
+        Settings(
+            env="production",
+            jwt_secret_key="PROD_JWT_SECRET_KEY_AT_LEAST_32_CHARS_OK",
+            otp_hmac_secret="CHANGE_ME_LOCAL_DEV_OTP_HMAC_SECRET_32",
+        )
+
+    # 2. Mock SMS provider strictly blocked in production
+    monkeypatch.setenv("ARTHA_ENV", "production")
+    monkeypatch.setenv("ARTHA_JWT_SECRET_KEY", "PROD_JWT_SECRET_KEY_AT_LEAST_32_CHARS_OK")
+    monkeypatch.setenv("ARTHA_OTP_HMAC_SECRET", "PROD_OTP_HMAC_SECRET_AT_LEAST_32_CHARS_OK")
+    get_settings.cache_clear()
+    with pytest.raises(RuntimeError, match="cannot be enabled"):
+        DevMockSMSProvider().send_otp(phone="+919876543210", otp_code="123456", ttl_seconds=300)
+
+    # 3. DistributedRateLimiter fails closed in production when Redis is unavailable
+    monkeypatch.delenv("ARTHA_REDIS_URL", raising=False)
+    monkeypatch.delenv("ARTHA_ALLOW_LOCAL_RATE_LIMIT_FALLBACK", raising=False)
+    prod_limiter = DistributedRateLimiter(max_requests=2, window_seconds=60)
+    with pytest.raises(ArthaError) as exc_rl:
+        prod_limiter.check("login:10.0.0.1:user")
+    assert exc_rl.value.status_code == 503
+
+    monkeypatch.setenv("ARTHA_ENV", "test")
+    get_settings.cache_clear()
+
+    # 4. Webhook SSRF protection blocks HTTP, unallowlisted hosts, and private/metadata IPs
+    with pytest.raises(ArthaError) as exc_http:
+        validate_webhook_url("http://sms.example.org/send", allowed_hosts=frozenset({"sms.example.org"}))
+    assert exc_http.value.code == "PROVIDER_NOT_CONFIGURED"
+
+    with pytest.raises(ArthaError) as exc_allow:
+        validate_webhook_url("https://evil.example.org/send", allowed_hosts=frozenset({"sms.example.org"}))
+    assert exc_allow.value.code == "PROVIDER_HOST_NOT_ALLOWLISTED"
+
+    with pytest.raises(ArthaError) as exc_ip:
+        validate_webhook_url("https://127.0.0.1/send", allowed_hosts=frozenset({"127.0.0.1"}))
+    assert exc_ip.value.code == "PROVIDER_SSRF_BLOCKED"
+
+    # 5. OTP purpose binding prevents cross-intent reuse
+    req = client.post(
+        "/v1/auth/otp/email/request",
+        json={"email": "intent@artha.local", "purpose": "register"},
+    )
+    assert req.status_code == 200
+    code = get_last_mock_delivery("email", "intent@artha.local").last_code_for_test  # type: ignore[union-attr]
+    wrong_purpose = client.post(
+        "/v1/auth/otp/email/verify",
+        json={"email": "intent@artha.local", "code": code, "purpose": "recovery"},
+    )
+    assert wrong_purpose.status_code == 401
+
+    # Valid purpose succeeds and sets HttpOnly + CSRF cookies
+    ok_purpose = client.post(
+        "/v1/auth/otp/email/verify",
+        json={"email": "intent@artha.local", "code": code, "purpose": "register"},
+    )
+    assert ok_purpose.status_code == 200
+    assert "artha_refresh_token" in ok_purpose.cookies
+    assert "artha_csrf_token" in ok_purpose.cookies
+
+    # 6. Cookie-based refresh requires matching X-CSRF-Token header
+    no_csrf = client.post("/v1/auth/refresh")
+    assert no_csrf.status_code == 403
+
+    csrf_val = ok_purpose.cookies["artha_csrf_token"]
+    with_csrf = client.post("/v1/auth/refresh", headers={"X-CSRF-Token": csrf_val})
+    assert with_csrf.status_code == 200
+
+    # 7. Audit events captured for failed OTP attempt
+    with db_module.SessionLocal() as db:
+        failed_events = (
+            db.query(AuditEvent).filter(AuditEvent.action == "auth.otp_email_failed").all()
+        )
+        assert len(failed_events) >= 1

@@ -41,10 +41,20 @@ export function registerAuthHandlers(
   globalUnauthorizedHandler = unauthorizedHandler;
 }
 
+function readCsrfCookie(): string | null {
+  if (typeof document === "undefined") return null;
+  const match = document.cookie.match(/(?:^|;\s*)artha_csrf_token=([^;]+)/);
+  return match ? decodeURIComponent(match[1]) : null;
+}
+
 export async function apiRequest<T>(path: string, opts: RequestOptions = {}): Promise<T> {
   const headers: Record<string, string> = {};
   if (opts.token) {
     headers["Authorization"] = `Bearer ${opts.token}`;
+  }
+  const csrfToken = readCsrfCookie();
+  if (csrfToken && (opts.method ?? "GET") !== "GET") {
+    headers["X-CSRF-Token"] = csrfToken;
   }
   let fetchBody: BodyInit | undefined;
   if (opts.formData) {
@@ -60,6 +70,7 @@ export async function apiRequest<T>(path: string, opts: RequestOptions = {}): Pr
     method: opts.method ?? "GET",
     headers,
     body: fetchBody,
+    credentials: "include",
   });
 
   if (

@@ -3,6 +3,7 @@
 import re
 import uuid
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
@@ -55,13 +56,13 @@ class LoginRequest(BaseModel):
 class RefreshRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    refresh_token: str = Field(min_length=16, max_length=512)
+    refresh_token: str | None = Field(default=None, min_length=16, max_length=512)
 
 
 class LogoutRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    refresh_token: str = Field(min_length=16, max_length=512)
+    refresh_token: str | None = Field(default=None, min_length=16, max_length=512)
 
 
 class TokenResponse(BaseModel):
@@ -105,6 +106,7 @@ class EmailOtpRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     email: str = Field(min_length=3, max_length=320)
+    purpose: Literal["login", "register", "recovery", "identity_change"] = "login"
 
 
 class EmailOtpVerifyRequest(BaseModel):
@@ -112,6 +114,7 @@ class EmailOtpVerifyRequest(BaseModel):
 
     email: str = Field(min_length=3, max_length=320)
     code: str = Field(min_length=6, max_length=6, pattern=r"^\d{6}$")
+    purpose: Literal["login", "register", "recovery", "identity_change"] = "login"
 
 
 class PhoneOtpRequest(BaseModel):
@@ -119,6 +122,7 @@ class PhoneOtpRequest(BaseModel):
 
     phone: str = Field(min_length=6, max_length=32)
     country_code: str = Field(default="+91", min_length=2, max_length=6)
+    purpose: Literal["login", "register", "recovery", "identity_change"] = "login"
 
 
 class PhoneOtpVerifyRequest(BaseModel):
@@ -127,6 +131,7 @@ class PhoneOtpVerifyRequest(BaseModel):
     phone: str = Field(min_length=6, max_length=32)
     country_code: str = Field(default="+91", min_length=2, max_length=6)
     code: str = Field(min_length=6, max_length=6, pattern=r"^\d{6}$")
+    purpose: Literal["login", "register", "recovery", "identity_change"] = "login"
 
 
 class OtpRequestResponse(BaseModel):

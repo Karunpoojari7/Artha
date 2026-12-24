@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+import ipaddress
 import logging
+import socket
 from dataclasses import dataclass
 from typing import Protocol
+from urllib.parse import urlparse
 
 import httpx
 from fastapi import status
@@ -79,8 +82,54 @@ class DevMockEmailProvider:
         logger.info("Mock Email OTP dispatched (recipient masked, env=%s).", settings.env)
 
 
+def _is_disallowed_ip(ip_str: str) -> bool:
+    ip = ipaddress.ip_address(ip_str)
+    return (
+        ip.is_private
+        or ip.is_loopback
+        or ip.is_link_local
+        or ip.is_multicast
+        or ip.is_reserved
+        or ip.is_unspecified
+    )
+
+
+def validate_webhook_url(endpoint_url: str, *, allowed_hosts: frozenset[str]) -> None:
+    """Enforce HTTPS, explicit host allowlist, and non-private DNS resolution (SSRF guard)."""
+    parsed = urlparse(endpoint_url)
+    if parsed.scheme != "https" or not parsed.hostname:
+        raise ArthaError(
+            code="PROVIDER_NOT_CONFIGURED",
+            message="OTP delivery provider must use HTTPS with a valid hostname.",
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+        )
+    host = parsed.hostname.lower()
+    if allowed_hosts and host not in allowed_hosts:
+        raise ArthaError(
+            code="PROVIDER_HOST_NOT_ALLOWLISTED",
+            message="OTP delivery provider host is not allowlisted.",
+            status_code=status.HTTP_403_FORBIDDEN,
+        )
+    try:
+        infos = socket.getaddrinfo(host, parsed.port or 443, type=socket.SOCK_STREAM)
+    except OSError:
+        raise ArthaError(
+            code="OTP_DELIVERY_FAILED",
+            message="Unable to resolve OTP delivery provider.",
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+        ) from None
+    for info in infos:
+        sockaddr = info[4]
+        if isinstance(sockaddr, tuple) and sockaddr and _is_disallowed_ip(str(sockaddr[0])):
+            raise ArthaError(
+                code="PROVIDER_SSRF_BLOCKED",
+                message="OTP delivery provider resolved to a disallowed IP range.",
+                status_code=status.HTTP_403_FORBIDDEN,
+            )
+
+
 class WebhookOTPProvider:
-    """Production-ready HTTP webhook provider with timeout, bounded retry, and safe errors."""
+    """Production-ready HTTP webhook provider with SSRF guard, timeout, bounded retry, and safe errors."""
 
     def __init__(self, *, endpoint_url: str, api_key: str, channel: str) -> None:
         self.endpoint_url = endpoint_url
@@ -88,12 +137,10 @@ class WebhookOTPProvider:
         self.channel = channel
 
     def send_otp(self, *, recipient: str, otp_code: str, ttl_seconds: int) -> None:
-        if not self.endpoint_url.startswith("https://"):
-            raise ArthaError(
-                code="PROVIDER_NOT_CONFIGURED",
-                message="OTP delivery provider is not securely configured.",
-                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            )
+        settings = get_settings()
+        validate_webhook_url(
+            self.endpoint_url, allowed_hosts=settings.otp_webhook_allowed_host_set
+        )
         headers = {"Content-Type": "application/json"}
         if self.api_key:
             headers["Authorization"] = f"Bearer {self.api_key}"
@@ -106,7 +153,13 @@ class WebhookOTPProvider:
         last_exc: Exception | None = None
         for _ in range(2):  # max 1 retry
             try:
-                resp = httpx.post(self.endpoint_url, json=payload, headers=headers, timeout=5.0)
+                resp = httpx.post(
+                    self.endpoint_url,
+                    json=payload,
+                    headers=headers,
+                    timeout=5.0,
+                    follow_redirects=False,
+                )
                 if 200 <= resp.status_code < 300:
                     return
                 last_exc = RuntimeError(f"Provider status {resp.status_code}")

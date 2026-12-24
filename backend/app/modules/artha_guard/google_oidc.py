@@ -35,7 +35,9 @@ def _pkce_challenge(verifier: str) -> str:
     return base64.urlsafe_b64encode(digest).rstrip(b"=").decode("ascii")
 
 
-def start_google_oidc(db: Session, *, redirect_uri: str) -> dict[str, str]:
+def start_google_oidc(
+    db: Session, *, redirect_uri: str, browser_binding_hash: str | None = None
+) -> dict[str, str]:
     """Initiate Google OIDC Authorization Code Flow with PKCE, state, and nonce."""
     settings = get_settings()
     if redirect_uri not in settings.google_redirect_uri_list:
@@ -62,6 +64,7 @@ def start_google_oidc(db: Session, *, redirect_uri: str) -> dict[str, str]:
             nonce=nonce,
             code_verifier=verifier,
             redirect_uri=redirect_uri,
+            browser_binding_hash=browser_binding_hash,
             expires_at=now + timedelta(minutes=10),
         )
     )
@@ -155,6 +158,7 @@ def complete_google_oidc(
     code: str,
     state: str,
     redirect_uri: str,
+    browser_binding_hash: str | None = None,
     id_token_override: str | None = None,
     signing_key_override: object | None = None,
 ) -> TokenResponse:
@@ -174,7 +178,22 @@ def complete_google_oidc(
         or oidc_state.consumed_at is not None
         or _as_utc(oidc_state.expires_at) <= now
         or oidc_state.redirect_uri != redirect_uri
+        or (
+            oidc_state.browser_binding_hash is not None
+            and (
+                browser_binding_hash is None
+                or not hmac.compare_digest(oidc_state.browser_binding_hash, browser_binding_hash)
+            )
+        )
     ):
+        record_audit_event(
+            db,
+            actor_id=None,
+            action="auth.google_oidc_failed",
+            resource_type="oidc_state",
+            metadata={"reason": "state_or_binding_mismatch"},
+        )
+        db.commit()
         raise ArthaError(
             code="OIDC_STATE_MISMATCH",
             message="Invalid or expired Google sign-in state.",

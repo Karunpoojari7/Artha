@@ -59,6 +59,7 @@ class Settings(BaseSettings):
     email_provider: Literal["mock", "webhook"] = "mock"
     email_webhook_url: str = ""
     email_api_key: SecretStr = Field(default=SecretStr(""), repr=False)
+    otp_webhook_allowed_hosts: str = ""
 
     # Phase 1: Google OIDC (Authorization Code + PKCE)
     google_client_id: str = ""
@@ -75,6 +76,12 @@ class Settings(BaseSettings):
     def cors_origin_list(self) -> list[str]:
         return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
 
+    @property
+    def otp_webhook_allowed_host_set(self) -> frozenset[str]:
+        return frozenset(
+            h.strip().lower() for h in self.otp_webhook_allowed_hosts.split(",") if h.strip()
+        )
+
     @model_validator(mode="after")
     def validate_production_security(self) -> "Settings":
         secret = self.jwt_secret_key.get_secret_value()
@@ -84,6 +91,15 @@ class Settings(BaseSettings):
         ):
             raise ValueError(
                 "ARTHA_JWT_SECRET_KEY must be a non-default secret of at least 32 characters "
+                "in staging or production."
+            )
+        otp_secret = self.otp_hmac_secret.get_secret_value()
+        if (
+            self.env in {"staging", "production"}
+            and ("CHANGE_ME" in otp_secret or len(otp_secret) < 32)
+        ):
+            raise ValueError(
+                "ARTHA_OTP_HMAC_SECRET must be a non-default secret of at least 32 characters "
                 "in staging or production."
             )
         return self
