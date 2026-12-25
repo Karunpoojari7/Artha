@@ -150,21 +150,21 @@ export function ForgotPasswordFlow({
   if (stage === "done") {
     return (
       <div className="space-y-5 py-4 text-center">
-        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-[#20C997]/15 text-[#20C997]">
+        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-[var(--artha-success-bg)] text-[var(--artha-success)]">
           <CheckCircle2 className="h-8 w-8" />
         </div>
         <div>
-          <h2 className="font-display text-xl font-bold text-[#F4F7FC]">
+          <h2 className="font-display text-xl font-bold text-[var(--artha-navy)]">
             Password Updated
           </h2>
-          <p className="mt-1.5 text-xs text-[#A9B8CC]">
+          <p className="mt-1.5 text-xs text-[var(--artha-text-muted)]">
             Your password has been reset and previous active sessions were revoked. Sign in with your new password.
           </p>
         </div>
         <button
           type="button"
           onClick={() => onBackToLogin(email)}
-          className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#FF2E4D] px-4 py-3 text-sm font-semibold text-white shadow-[0_10px_25px_-6px_rgba(255,46,77,0.5)] transition hover:bg-[#E02441]"
+          className="flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--artha-accent)] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[var(--artha-accent-hover)]"
         >
           <ShieldCheck className="h-4 w-4" />
           <span>Return to Sign In</span>
@@ -178,17 +178,17 @@ export function ForgotPasswordFlow({
       <button
         type="button"
         onClick={() => onBackToLogin()}
-        className="inline-flex items-center gap-1.5 text-xs font-medium text-[#A9B8CC] transition hover:text-[#F4F7FC]"
+        className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--artha-slate-blue)] transition hover:text-[var(--artha-accent)]"
       >
         <ArrowLeft className="h-3.5 w-3.5" />
         <span>Back to sign in</span>
       </button>
 
       <div>
-        <h2 className="font-display text-xl font-bold text-[#F4F7FC]">
+        <h2 className="font-display text-xl font-bold text-[var(--artha-navy)]">
           {stage === "request" ? "Reset Your Password" : "Verify OTP & Set Password"}
         </h2>
-        <p className="mt-1 text-xs text-[#A9B8CC]">
+        <p className="mt-1 text-xs text-[var(--artha-text-muted)]">
           {stage === "request"
             ? "Enter your registered email address to receive a 6-digit password-reset code."
             : `Enter the 6-digit code sent to ${email} and choose a strong new password.`}
@@ -196,7 +196,7 @@ export function ForgotPasswordFlow({
       </div>
 
       {notice ? (
-        <div className="rounded-xl border border-[#3882F6]/35 bg-[#3882F6]/10 px-3 py-2 text-xs text-[#F4F7FC]">
+        <div className="rounded-xl border border-[var(--artha-info-border)] bg-[var(--artha-info-bg)] px-3 py-2 text-xs text-[var(--artha-navy)]">
           {notice}
         </div>
       ) : null}
@@ -204,11 +204,11 @@ export function ForgotPasswordFlow({
       {stage === "request" ? (
         <form onSubmit={(e) => void handleRequestReset(e)} className="space-y-4">
           <div>
-            <label htmlFor="reset-email" className="block text-xs font-medium text-[#F4F7FC]">
+            <label htmlFor="reset-email" className="block text-xs font-semibold text-[var(--artha-navy)]">
               Registered Email Address
             </label>
             <div className="relative mt-1.5">
-              <Mail className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-[#A9B8CC]" />
+              <Mail className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-[var(--artha-slate-blue)]" />
               <input
                 id="reset-email"
                 type="email"
@@ -216,7 +216,7 @@ export function ForgotPasswordFlow({
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="you@domain.com"
-                className="w-full rounded-xl border border-[#405777] bg-[#172B48] py-2.5 pl-9 pr-3 text-sm text-[#F4F7FC] placeholder-[#A9B8CC]/60 focus:border-[#3882F6] focus:outline-none focus:ring-2 focus:ring-[#3882F6]/30"
+                className="w-full rounded-xl border border-[var(--artha-border)] bg-[var(--artha-bg-supporting)] py-2.5 pl-9 pr-3 text-sm text-[var(--artha-navy)] placeholder-[#64748B]/70 focus:border-[var(--artha-accent)] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[var(--artha-accent)]/20"
               />
             </div>
           </div>
@@ -224,7 +224,7 @@ export function ForgotPasswordFlow({
           {error ? (
             <div
               role="alert"
-              className="rounded-xl border border-[#FF2E4D]/40 bg-[#FF2E4D]/10 px-3 py-2 text-xs text-[#FF8FA0]"
+              className="rounded-xl border border-[var(--artha-critical-border)] bg-[var(--artha-critical-bg)] px-3 py-2 text-xs text-[#9E262E]"
             >
               {error}
             </div>
@@ -233,7 +233,7 @@ export function ForgotPasswordFlow({
           <button
             type="submit"
             disabled={submitting}
-            className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#FF2E4D] px-4 py-3 text-sm font-semibold text-white shadow-[0_10px_25px_-6px_rgba(255,46,77,0.5)] transition hover:bg-[#E02441] disabled:cursor-not-allowed disabled:opacity-60"
+            className="flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--artha-accent)] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[var(--artha-accent-hover)] disabled:cursor-not-allowed disabled:opacity-60"
           >
             {submitting ? (
               <Loader2 className="h-4 w-4 animate-spin" />
@@ -247,10 +247,10 @@ export function ForgotPasswordFlow({
         <form onSubmit={(e) => void handleConfirmReset(e)} className="space-y-3.5">
           <div>
             <div className="flex items-center justify-between">
-              <label htmlFor="reset-otp" className="block text-xs font-medium text-[#F4F7FC]">
+              <label htmlFor="reset-otp" className="block text-xs font-semibold text-[var(--artha-navy)]">
                 6-Digit Reset OTP
               </label>
-              <span className="text-[11px] text-[#A9B8CC]">
+              <span className="text-[11px] text-[var(--artha-text-muted)]">
                 Expires in {Math.ceil(expiresSeconds / 60)} min
               </span>
             </div>
@@ -263,12 +263,12 @@ export function ForgotPasswordFlow({
               value={code}
               onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
               placeholder="000000"
-              className="mt-1.5 w-full rounded-xl border border-[#405777] bg-[#172B48] px-3 py-2.5 text-center font-mono text-base font-bold tracking-[0.35em] text-[#F4F7FC] placeholder-[#A9B8CC]/50 focus:border-[#3882F6] focus:outline-none focus:ring-2 focus:ring-[#3882F6]/30"
+              className="mt-1.5 w-full rounded-xl border border-[var(--artha-border)] bg-[var(--artha-bg-supporting)] px-3 py-2.5 text-center font-mono text-base font-bold tracking-[0.35em] text-[var(--artha-navy)] placeholder-[#64748B]/50 focus:border-[var(--artha-accent)] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[var(--artha-accent)]/20"
             />
           </div>
 
           <div>
-            <label htmlFor="reset-new-password" className="block text-xs font-medium text-[#F4F7FC]">
+            <label htmlFor="reset-new-password" className="block text-xs font-semibold text-[var(--artha-navy)]">
               New Password
             </label>
             <div className="relative mt-1.5">
@@ -279,13 +279,13 @@ export function ForgotPasswordFlow({
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
                 placeholder="At least 10 characters"
-                className="w-full rounded-xl border border-[#405777] bg-[#172B48] py-2.5 pl-3 pr-10 text-sm text-[#F4F7FC] placeholder-[#A9B8CC]/60 focus:border-[#3882F6] focus:outline-none focus:ring-2 focus:ring-[#3882F6]/30"
+                className="w-full rounded-xl border border-[var(--artha-border)] bg-[var(--artha-bg-supporting)] py-2.5 pl-3 pr-10 text-sm text-[var(--artha-navy)] placeholder-[#64748B]/70 focus:border-[var(--artha-accent)] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[var(--artha-accent)]/20"
               />
               <button
                 type="button"
                 aria-label={showNewPassword ? "Hide new password" : "Show new password"}
                 onClick={() => setShowNewPassword((v) => !v)}
-                className="absolute right-2.5 top-2.5 text-[#A9B8CC] hover:text-[#F4F7FC]"
+                className="absolute right-2.5 top-2.5 text-[var(--artha-text-muted)] hover:text-[var(--artha-navy)]"
               >
                 {showNewPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
               </button>
@@ -295,7 +295,7 @@ export function ForgotPasswordFlow({
           <div>
             <label
               htmlFor="reset-confirm-password"
-              className="block text-xs font-medium text-[#F4F7FC]"
+              className="block text-xs font-semibold text-[var(--artha-navy)]"
             >
               Confirm New Password
             </label>
@@ -307,7 +307,7 @@ export function ForgotPasswordFlow({
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 placeholder="Re-enter new password"
-                className="w-full rounded-xl border border-[#405777] bg-[#172B48] py-2.5 pl-3 pr-10 text-sm text-[#F4F7FC] placeholder-[#A9B8CC]/60 focus:border-[#3882F6] focus:outline-none focus:ring-2 focus:ring-[#3882F6]/30"
+                className="w-full rounded-xl border border-[var(--artha-border)] bg-[var(--artha-bg-supporting)] py-2.5 pl-3 pr-10 text-sm text-[var(--artha-navy)] placeholder-[#64748B]/70 focus:border-[var(--artha-accent)] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[var(--artha-accent)]/20"
               />
               <button
                 type="button"
@@ -315,7 +315,7 @@ export function ForgotPasswordFlow({
                   showConfirmPassword ? "Hide confirm password" : "Show confirm password"
                 }
                 onClick={() => setShowConfirmPassword((v) => !v)}
-                className="absolute right-2.5 top-2.5 text-[#A9B8CC] hover:text-[#F4F7FC]"
+                className="absolute right-2.5 top-2.5 text-[var(--artha-text-muted)] hover:text-[var(--artha-navy)]"
               >
                 {showConfirmPassword ? (
                   <EyeOff className="h-4 w-4" />
@@ -326,17 +326,17 @@ export function ForgotPasswordFlow({
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-1.5 rounded-xl border border-[#405777]/70 bg-[#0B1A33]/60 p-2.5 text-[11px]">
-            <span className={hasMinLength ? "text-[#20C997]" : "text-[#A9B8CC]"}>
+          <div className="grid grid-cols-2 gap-1.5 rounded-xl border border-[var(--artha-border)] bg-[var(--artha-bg-supporting)] p-2.5 text-[11px]">
+            <span className={hasMinLength ? "font-medium text-[var(--artha-success)]" : "text-[var(--artha-text-muted)]"}>
               {hasMinLength ? "✓" : "•"} 10+ characters
             </span>
-            <span className={hasUpper && hasLower ? "text-[#20C997]" : "text-[#A9B8CC]"}>
+            <span className={hasUpper && hasLower ? "font-medium text-[var(--artha-success)]" : "text-[var(--artha-text-muted)]"}>
               {hasUpper && hasLower ? "✓" : "•"} Upper &amp; lowercase
             </span>
-            <span className={hasDigitOrSymbol ? "text-[#20C997]" : "text-[#A9B8CC]"}>
+            <span className={hasDigitOrSymbol ? "font-medium text-[var(--artha-success)]" : "text-[var(--artha-text-muted)]"}>
               {hasDigitOrSymbol ? "✓" : "•"} Number or symbol
             </span>
-            <span className={passwordsMatch ? "text-[#20C997]" : "text-[#A9B8CC]"}>
+            <span className={passwordsMatch ? "font-medium text-[var(--artha-success)]" : "text-[var(--artha-text-muted)]"}>
               {passwordsMatch ? "✓" : "•"} Passwords match
             </span>
           </div>
@@ -344,7 +344,7 @@ export function ForgotPasswordFlow({
           {error ? (
             <div
               role="alert"
-              className="rounded-xl border border-[#FF2E4D]/40 bg-[#FF2E4D]/10 px-3 py-2 text-xs text-[#FF8FA0]"
+              className="rounded-xl border border-[var(--artha-critical-border)] bg-[var(--artha-critical-bg)] px-3 py-2 text-xs text-[#9E262E]"
             >
               {error}
             </div>
@@ -353,7 +353,7 @@ export function ForgotPasswordFlow({
           <button
             type="submit"
             disabled={submitting}
-            className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#FF2E4D] px-4 py-3 text-sm font-semibold text-white shadow-[0_10px_25px_-6px_rgba(255,46,77,0.5)] transition hover:bg-[#E02441] disabled:cursor-not-allowed disabled:opacity-60"
+            className="flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--artha-accent)] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[var(--artha-accent-hover)] disabled:cursor-not-allowed disabled:opacity-60"
           >
             {submitting ? (
               <Loader2 className="h-4 w-4 animate-spin" />
@@ -363,14 +363,14 @@ export function ForgotPasswordFlow({
             <span>{submitting ? "Updating Password..." : "Reset Password"}</span>
           </button>
 
-          <div className="flex items-center justify-between text-xs text-[#A9B8CC]">
+          <div className="flex items-center justify-between text-xs text-[var(--artha-text-muted)]">
             <button
               type="button"
               onClick={() => {
                 setStage("request");
                 setError(null);
               }}
-              className="hover:text-[#F4F7FC]"
+              className="hover:text-[var(--artha-navy)]"
             >
               Change email
             </button>
@@ -378,7 +378,7 @@ export function ForgotPasswordFlow({
               type="button"
               disabled={cooldown > 0 || resending}
               onClick={() => void handleResend()}
-              className="inline-flex items-center gap-1 font-semibold text-[#F4F7FC] disabled:cursor-not-allowed disabled:text-[#A9B8CC]/60"
+              className="inline-flex items-center gap-1 font-semibold text-[var(--artha-accent)] disabled:cursor-not-allowed disabled:text-[var(--artha-text-muted)]"
             >
               <RefreshCw className={`h-3 w-3 ${resending ? "animate-spin" : ""}`} />
               <span>{cooldown > 0 ? `Resend in ${cooldown}s` : "Resend OTP"}</span>
