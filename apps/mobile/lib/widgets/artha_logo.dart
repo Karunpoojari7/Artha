@@ -16,9 +16,9 @@ class ArthaLogo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final wordColor = darkBackground ? Colors.white : ArthaColors.primary;
+    final wordColor = darkBackground ? Colors.white : ArthaColors.navy;
     final subColor =
-        darkBackground ? const Color(0xFFCFE9FF) : ArthaColors.textPrimary;
+        darkBackground ? const Color(0xFFDCE9F8) : ArthaColors.slateBlue;
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -69,11 +69,11 @@ class _ArthaLogoPainter extends CustomPainter {
     canvas.save();
     canvas.scale(sx, sy);
 
-    final obGrad = const LinearGradient(
+    final v2Grad = const LinearGradient(
       begin: Alignment.bottomLeft,
       end: Alignment.topRight,
       colors: [ArthaColors.primary, ArthaColors.secondary, ArthaColors.accent],
-      stops: [0.0, 0.6, 1.0],
+      stops: [0.0, 0.58, 1.0],
     ).createShader(const Rect.fromLTWH(10, 10, 100, 90));
 
     // Outer A silhouette
@@ -87,7 +87,7 @@ class _ArthaLogoPainter extends CustomPainter {
       ..lineTo(31, 96)
       ..lineTo(16, 96)
       ..close();
-    canvas.drawPath(aPath, Paint()..shader = obGrad);
+    canvas.drawPath(aPath, Paint()..shader = v2Grad);
 
     // Inner apex cutout
     final cutout = Path()
@@ -97,25 +97,25 @@ class _ArthaLogoPainter extends CustomPainter {
       ..close();
     canvas.drawPath(
       cutout,
-      Paint()..color = darkBackground ? ArthaColors.primary : Colors.white,
+      Paint()..color = darkBackground ? ArthaColors.navy : Colors.white,
     );
 
-    // Ascending 3-node financial line chart inside A
-    final lineColor = darkBackground ? ArthaColors.accent : ArthaColors.primary;
-    final linePaint = Paint()
-      ..color = lineColor
-      ..strokeWidth = 4.0
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round
-      ..style = PaintingStyle.stroke;
-
-    final chartPath = Path()
+    // Ascending line chart
+    final line = Path()
       ..moveTo(32, 76)
       ..lineTo(48, 60)
       ..lineTo(58, 64)
       ..lineTo(70, 48)
       ..lineTo(82, 56);
-    canvas.drawPath(chartPath, linePaint);
+    canvas.drawPath(
+      line,
+      Paint()
+        ..color = darkBackground ? ArthaColors.background : ArthaColors.primary
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 4
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round,
+    );
 
     void drawNode(double cx, double cy, double r, Color fill) {
       canvas.drawCircle(Offset(cx, cy), r, Paint()..color = fill);
@@ -124,16 +124,16 @@ class _ArthaLogoPainter extends CustomPainter {
         r,
         Paint()
           ..color = ArthaColors.primary
-          ..strokeWidth = 2.5
-          ..style = PaintingStyle.stroke,
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2.4,
       );
     }
 
-    drawNode(48, 60, 4.0, Colors.white);
+    drawNode(48, 60, 4, Colors.white);
     drawNode(58, 64, 3.5, Colors.white);
-    drawNode(70, 48, 4.5, ArthaColors.accent);
+    drawNode(70, 48, 4.5, ArthaColors.background);
 
-    // 3 ascending vertical bars at bottom-right
+    // 3 ascending bars
     canvas.drawRRect(
       RRect.fromRectAndRadius(
           const Rect.fromLTWH(64, 82, 6, 14), const Radius.circular(1.5)),
@@ -147,22 +147,21 @@ class _ArthaLogoPainter extends CustomPainter {
     canvas.drawRRect(
       RRect.fromRectAndRadius(
           const Rect.fromLTWH(82, 69, 6, 27), const Radius.circular(1.5)),
-      Paint()..color = ArthaColors.accent,
+      Paint()..color = ArthaColors.background,
     );
 
-    // Sweeping diagonal Ocean Breeze arc
-    final arcGrad = const LinearGradient(
-      begin: Alignment.bottomLeft,
-      end: Alignment.topRight,
-      colors: [ArthaColors.secondary, ArthaColors.accent],
-    ).createShader(const Rect.fromLTWH(5, 26, 103, 76));
-
-    final arcPath = Path()
+    // Diagonal arc
+    final arc = Path()
       ..moveTo(6, 102)
       ..cubicTo(36, 74, 72, 52, 92, 26)
       ..cubicTo(84, 56, 46, 82, 6, 102)
       ..close();
-    canvas.drawPath(arcPath, Paint()..shader = arcGrad);
+    final arcGrad = const LinearGradient(
+      begin: Alignment.bottomLeft,
+      end: Alignment.topRight,
+      colors: [ArthaColors.secondary, ArthaColors.accent],
+    ).createShader(const Rect.fromLTWH(6, 26, 86, 76));
+    canvas.drawPath(arc, Paint()..shader = arcGrad);
 
     canvas.restore();
   }

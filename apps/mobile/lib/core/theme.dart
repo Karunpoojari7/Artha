@@ -1,23 +1,32 @@
 import 'package:material_ui/material_ui.dart';
 
 class ArthaColors {
-  // Approved ARTHA Ocean Breeze Design System
-  static const primary = Color(0xFF0B3D91);
-  static const secondary = Color(0xFF3BA7F2);
-  static const accent = Color(0xFF7FE7D6);
-  static const background = Color(0xFFE8F6FF);
+  // ARTHA Design System v2.0 — Light Intelligence Blue (60 / 30 / 10)
+  // 60% Primary: Ice Blue (#EAF3FF) & Supporting (#F4F8FF)
+  // 30% Secondary: Clean White (#FFFFFF) & Supporting Slate (#DCE9F8)
+  // 10% Accent: Electric Royal Blue (#0757D5) & Interactive (#1265E8)
+  static const background = Color(0xFFEAF3FF);
+  static const backgroundSupporting = Color(0xFFF4F8FF);
   static const surface = Color(0xFFFFFFFF);
-  static const textPrimary = Color(0xFF102344);
+  static const surfaceSlate = Color(0xFFDCE9F8);
+
+  static const primary = Color(0xFF0757D5);
+  static const secondary = Color(0xFF1265E8);
+  static const accent = Color(0xFF3985D9);
 
   // Supporting semantic & neutral tokens
-  static const navy = primary;
+  static const navy = Color(0xFF102B50);
+  static const slateBlue = Color(0xFF4773A8);
+  static const textPrimary = Color(0xFF102B50);
+  static const textSecondary = Color(0xFF64748B);
+  static const border = Color(0xFFD5E3F4);
+
   static const blue = secondary;
   static const canvas = background;
-  static const border = Color(0xFFD6E6F5);
-  static const textSecondary = Color(0xFF476085);
-  static const danger = Color(0xFFB91C1C);
-  static const warning = Color(0xFFB45309);
-  static const success = Color(0xFF047857);
+  static const info = Color(0xFF3985D9);
+  static const danger = Color(0xFFDC4C55);
+  static const warning = Color(0xFFE6A23C);
+  static const success = Color(0xFF16A085);
 }
 
 ThemeData buildArthaTheme() {
@@ -57,10 +66,11 @@ ThemeData buildArthaTheme() {
       ),
     ),
     appBarTheme: const AppBarTheme(
-      backgroundColor: ArthaColors.primary,
-      foregroundColor: Colors.white,
+      backgroundColor: ArthaColors.surface,
+      foregroundColor: ArthaColors.navy,
       elevation: 0,
       centerTitle: false,
+      surfaceTintColor: Colors.transparent,
     ),
     cardTheme: CardThemeData(
       color: ArthaColors.surface,
@@ -76,33 +86,34 @@ ThemeData buildArthaTheme() {
         foregroundColor: Colors.white,
         elevation: 0,
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
-        foregroundColor: ArthaColors.primary,
+        foregroundColor: ArthaColors.navy,
+        backgroundColor: ArthaColors.surface,
         side: const BorderSide(color: ArthaColors.border),
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: ArthaColors.surface,
+      fillColor: ArthaColors.backgroundSupporting,
       labelStyle: const TextStyle(color: ArthaColors.textSecondary),
       border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(12),
         borderSide: const BorderSide(color: ArthaColors.border),
       ),
       enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(12),
         borderSide: const BorderSide(color: ArthaColors.border),
       ),
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(10),
-        borderSide: const BorderSide(color: ArthaColors.secondary, width: 1.8),
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: ArthaColors.primary, width: 1.8),
       ),
       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
     ),
