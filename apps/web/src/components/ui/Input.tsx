@@ -15,16 +15,21 @@ export function TextInput({
   return (
     <div className="space-y-1">
       {label ? (
-        <label htmlFor={id} className="block text-xs font-medium text-slate-700">
+        <label
+          htmlFor={id}
+          className="block text-xs font-medium text-[var(--artha-navy)]"
+        >
           {label}
         </label>
       ) : null}
       <input
         id={id}
-        className={`block w-full rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-700 focus:outline-none focus:ring-1 focus:ring-blue-700 ${className}`}
+        className={`block w-full rounded-lg border border-[var(--artha-border)] bg-[var(--artha-surface)] px-3 py-2 text-sm text-[var(--artha-navy)] placeholder:text-[var(--artha-text-muted)] focus:border-[var(--artha-accent)] focus:outline-none focus:ring-2 focus:ring-[var(--artha-accent)]/20 ${className}`}
         {...props}
       />
-      {helper ? <p className="text-[11px] text-slate-500">{helper}</p> : null}
+      {helper ? (
+        <p className="text-[11px] text-[var(--artha-text-muted)]">{helper}</p>
+      ) : null}
     </div>
   );
 }
@@ -41,13 +46,16 @@ export function SelectInput({
   return (
     <div className="space-y-1">
       {label ? (
-        <label htmlFor={id} className="block text-xs font-medium text-slate-700">
+        <label
+          htmlFor={id}
+          className="block text-xs font-medium text-[var(--artha-navy)]"
+        >
           {label}
         </label>
       ) : null}
       <select
         id={id}
-        className={`block w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-900 focus:border-blue-700 focus:outline-none focus:ring-1 focus:ring-blue-700 ${className}`}
+        className={`block w-full rounded-lg border border-[var(--artha-border)] bg-[var(--artha-surface)] px-2.5 py-2 text-sm text-[var(--artha-navy)] focus:border-[var(--artha-accent)] focus:outline-none focus:ring-2 focus:ring-[var(--artha-accent)]/20 ${className}`}
         {...props}
       >
         {children}
