@@ -11,9 +11,9 @@ export function DataTableShell({
 }) {
   return (
     <div
-      className={`overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-xs ${className}`}
+      className={`overflow-x-auto rounded-xl border border-[var(--artha-border)] bg-[var(--artha-surface)] shadow-xs ${className}`}
     >
-      <table className="min-w-full divide-y divide-slate-200 text-left text-sm">
+      <table className="min-w-full divide-y divide-[var(--artha-border)] text-left text-sm">
         {children}
       </table>
     </div>

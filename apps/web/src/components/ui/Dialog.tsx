@@ -31,31 +31,31 @@ export function ModalDialog({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#102B50]/40 p-4 backdrop-blur-[1px]"
       role="dialog"
       aria-modal="true"
       aria-label={title}
     >
-      <div className="w-full max-w-lg rounded-xl border border-slate-200 bg-white shadow-xl">
-        <div className="flex items-start justify-between border-b border-slate-200 px-5 py-3.5">
+      <div className="w-full max-w-lg rounded-2xl border border-[var(--artha-border)] bg-[var(--artha-surface)] shadow-xl">
+        <div className="flex items-start justify-between border-b border-[var(--artha-border)] px-5 py-3.5">
           <div>
-            <h3 className="text-sm font-semibold text-slate-900">{title}</h3>
+            <h3 className="text-sm font-semibold text-[var(--artha-navy)]">{title}</h3>
             {subtitle ? (
-              <p className="mt-0.5 text-xs text-slate-500">{subtitle}</p>
+              <p className="mt-0.5 text-xs text-[var(--artha-text-muted)]">{subtitle}</p>
             ) : null}
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close dialog"
-            className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+            className="rounded-lg p-1 text-[var(--artha-text-muted)] hover:bg-[var(--artha-bg-primary)] hover:text-[var(--artha-navy)]"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
         <div className="p-5">{children}</div>
         {footer ? (
-          <div className="flex justify-end gap-2 border-t border-slate-100 bg-slate-50/70 px-5 py-3 rounded-b-xl">
+          <div className="flex justify-end gap-2 rounded-b-2xl border-t border-[var(--artha-border)] bg-[var(--artha-bg-supporting)] px-5 py-3">
             {footer}
           </div>
         ) : null}
