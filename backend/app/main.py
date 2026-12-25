@@ -25,6 +25,10 @@ from app.modules.artha_guard.dependencies import require_roles
 from app.modules.artha_guard.router import auth_router, users_router
 from app.modules.artha_intel.router import intel_router
 from app.modules.artha_response.router import cases_router
+from app.modules.artha_scam_detection.router import (
+    scam_analysis_router,
+    scam_detection_router,
+)
 from app.modules.artha_sentinel.router import risk_router
 from app.modules.artha_trace.router import trace_router
 
@@ -134,6 +138,8 @@ def create_app() -> FastAPI:
     v1_router.include_router(notifications_router)
     v1_router.include_router(cases_router)
     v1_router.include_router(intel_router)
+    v1_router.include_router(scam_detection_router)
+    v1_router.include_router(scam_analysis_router)
     app.include_router(v1_router)
     return app
 

@@ -20,6 +20,7 @@ import {
   Radar,
   Receipt,
   Settings,
+  ShieldAlert,
   User as UserIcon,
   X,
 } from "lucide-react";
@@ -46,6 +47,7 @@ const NAV_ITEMS = [
   { href: "/sentinel", label: "SENTINEL Risk", group: "Intelligence", icon: Activity, roles: ["customer", "analyst", "admin"] },
   { href: "/trace", label: "TRACE Graph", group: "Intelligence", icon: GitFork, roles: ["customer", "analyst", "admin"] },
   { href: "/intel", label: "INTEL Analytics", group: "Intelligence", icon: Radar, roles: ["customer", "analyst", "admin"] },
+  { href: "/scam-detector", label: "Scam Detector", group: "Intelligence", icon: ShieldAlert, roles: ["customer", "analyst", "admin"] },
   { href: "/settings", label: "Settings", group: "System", icon: Settings, roles: ["customer", "analyst", "admin"] },
 ];
 

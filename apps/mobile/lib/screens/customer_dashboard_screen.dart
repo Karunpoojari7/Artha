@@ -5,6 +5,7 @@ import '../core/format.dart';
 import '../core/theme.dart';
 import '../widgets/artha_logo.dart';
 import '../widgets/artha_widgets.dart';
+import 'scam_detector_screen.dart';
 import 'security_settings_screen.dart';
 
 class CustomerDashboardScreen extends StatefulWidget {
@@ -90,6 +91,17 @@ class _CustomerDashboardScreenState extends State<CustomerDashboardScreen> {
           ],
         ),
         actions: [
+          IconButton(
+            icon: const Icon(Icons.radar_outlined),
+            tooltip: 'Scam Detector',
+            onPressed: () {
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => ScamDetectorScreen(auth: widget.auth),
+                ),
+              );
+            },
+          ),
           IconButton(
             icon: const Icon(Icons.security_outlined),
             tooltip: 'Security & MFA',
