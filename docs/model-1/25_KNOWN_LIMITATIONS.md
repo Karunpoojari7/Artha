@@ -1,0 +1,7 @@
+# Model 1 — Known Limitations & Unresolved Risks (Stage 09)
+
+1. **Synthetic Training & Evaluation Data Only:** ML baselines (`m1-url-tfidf-v1`, `m1-msg-tfidf-v1`) were trained and evaluated on small synthetic corpora (`40` URLs, `32` messages). Real-world phishing/smishing precision and recall are **not yet established** on independent external datasets.
+2. **Mock Threat-Intelligence Provider Active:** `ARTHA_SCAM_THREAT_INTEL_PROVIDER` defaults to `"mock"`. Live commercial Google Web Risk / OpenPhish integration is not claimed as tested until credentials and allowlisted endpoints are configured.
+3. **English-Only Message Classification:** Kannada (`kn`), Hindi (`hi`), and other non-Latin scripts return `analysis_status="unsupported_language"` and `risk_level="inconclusive"` until language-specific models are trained and independently evaluated.
+4. **Offline URL Inspection:** Model 1 intentionally does not fetch arbitrary user-submitted URLs or follow redirects; therefore, newly registered zero-day phishing pages on legitimate hosting without lexical/intel signals may score `low` (`"No known suspicious indicators detected"`).
+5. **Production Readiness Status:** Model 1 is **NOT** marked production-ready for external institutional deployment until live threat-intel credentials, independent real-world dataset benchmarking, and Docker PostgreSQL `0015`/`0016` migration rollout are completed.
