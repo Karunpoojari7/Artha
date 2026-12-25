@@ -1,0 +1,32 @@
+{"text": "Your OTP is 482910 for Rs 500 at Amazon. Do not share OTP with anyone.", "label": 0, "label_name": "legitimate_message", "source": "synthetic_msg_v1", "collected_at": "2026-12-25"}
+{"text": "A/c XX1234 debited by Rs 1,250.00 via UPI Ref 123456. Call 1800112211 if not you.", "label": 0, "label_name": "legitimate_message", "source": "synthetic_msg_v1", "collected_at": "2026-12-25"}
+{"text": "Your parcel has been dispatched and will be delivered today. Track in official app.", "label": 0, "label_name": "legitimate_message", "source": "synthetic_msg_v1", "collected_at": "2026-12-25"}
+{"text": "Paid Rs 450 to Grocery Store via UPI. Available balance is Rs 12,400.", "label": 0, "label_name": "legitimate_message", "source": "synthetic_msg_v1", "collected_at": "2026-12-25"}
+{"text": "Reminder: team standup meeting tomorrow at 10 AM IST on calendar.", "label": 0, "label_name": "legitimate_message", "source": "synthetic_msg_v1", "collected_at": "2026-12-25"}
+{"text": "Your electricity bill payment of Rs 1,200 is received. Thank you.", "label": 0, "label_name": "legitimate_message", "source": "synthetic_msg_v1", "collected_at": "2026-12-25"}
+{"text": "Your train ticket PNR 4512345678 is confirmed for Friday departure.", "label": 0, "label_name": "legitimate_message", "source": "synthetic_msg_v1", "collected_at": "2026-12-25"}
+{"text": "Monthly bank statement for December is ready in your official mobile banking app.", "label": 0, "label_name": "legitimate_message", "source": "synthetic_msg_v1", "collected_at": "2026-12-25"}
+{"text": "Your order from BookStore was delivered at 4:15 PM today.", "label": 0, "label_name": "legitimate_message", "source": "synthetic_msg_v1", "collected_at": "2026-12-25"}
+{"text": "Welcome to ARTHA security notifications. Manage alerts in Settings.", "label": 0, "label_name": "legitimate_message", "source": "synthetic_msg_v1", "collected_at": "2026-12-25"}
+{"text": "Please review the quarterly budget spreadsheet before Monday morning.", "label": 0, "label_name": "legitimate_message", "source": "synthetic_msg_v1", "collected_at": "2026-12-25"}
+{"text": "Happy birthday! Let us meet for dinner this weekend at 7 PM.", "label": 0, "label_name": "legitimate_message", "source": "synthetic_msg_v1", "collected_at": "2026-12-25"}
+{"text": "Your SIP installment of Rs 5,000 has been processed successfully.", "label": 0, "label_name": "legitimate_message", "source": "synthetic_msg_v1", "collected_at": "2026-12-25"}
+{"text": "Salary of Rs 75,000 credited to your savings account on 25-Dec.", "label": 0, "label_name": "legitimate_message", "source": "synthetic_msg_v1", "collected_at": "2026-12-25"}
+{"text": "Your broadband bill for December is generated. View it inside your account portal.", "label": 0, "label_name": "legitimate_message", "source": "synthetic_msg_v1", "collected_at": "2026-12-25"}
+{"text": "Doctor appointment confirmed for Wednesday 11:30 AM at City Clinic.", "label": 0, "label_name": "legitimate_message", "source": "synthetic_msg_v1", "collected_at": "2026-12-25"}
+{"text": "URGENT: Your SBI KYC is expired! Update immediately at sbi-kyc-update.example or account blocked.", "label": 1, "label_name": "scam_message", "source": "synthetic_msg_v1", "collected_at": "2026-12-25"}
+{"text": "Share your 6 digit OTP and UPI PIN immediately to claim Rs 5,000 cashback refund.", "label": 1, "label_name": "scam_message", "source": "synthetic_msg_v1", "collected_at": "2026-12-25"}
+{"text": "Your electricity bijli will be disconnected tonight. Call officer and install AnyDesk.", "label": 1, "label_name": "scam_message", "source": "synthetic_msg_v1", "collected_at": "2026-12-25"}
+{"text": "CBI customs warrant issued for digital arrest due to parcel seized. Stay on video call.", "label": 1, "label_name": "scam_message", "source": "synthetic_msg_v1", "collected_at": "2026-12-25"}
+{"text": "Part-time work from home job: earn Rs 5000 daily by liking YouTube videos prepaid task.", "label": 1, "label_name": "scam_message", "source": "synthetic_msg_v1", "collected_at": "2026-12-25"}
+{"text": "Approve the UPI collect request and enter your MPIN to receive your cashback credit.", "label": 1, "label_name": "scam_message", "source": "synthetic_msg_v1", "collected_at": "2026-12-25"}
+{"text": "Download bank_update.apk urgently to prevent your PAN card khata from being suspended.", "label": 1, "label_name": "scam_message", "source": "synthetic_msg_v1", "collected_at": "2026-12-25"}
+{"text": "India Post parcel held at customs due to incomplete address. Pay Rs 45 fee to release.", "label": 1, "label_name": "scam_message", "source": "synthetic_msg_v1", "collected_at": "2026-12-25"}
+{"text": "You won Rs 25 lakh in KBC lottery! Pay registration fee to claim prize money.", "label": 1, "label_name": "scam_message", "source": "synthetic_msg_v1", "collected_at": "2026-12-25"}
+{"text": "Contact refund department customer care on WhatsApp immediately for callback.", "label": 1, "label_name": "scam_message", "source": "synthetic_msg_v1", "collected_at": "2026-12-25"}
+{"text": "VIP trading group guaranteed return: double your money in 7 days join now.", "label": 1, "label_name": "scam_message", "source": "synthetic_msg_v1", "collected_at": "2026-12-25"}
+{"text": "TRAI notice: your mobile number will be deactivated in 2 hours verify KYC now.", "label": 1, "label_name": "scam_message", "source": "synthetic_msg_v1", "collected_at": "2026-12-25"}
+{"text": "FASTag account blocked due to unpaid challan. Pay Rs 500 immediately to avoid freeze.", "label": 1, "label_name": "scam_message", "source": "synthetic_msg_v1", "collected_at": "2026-12-25"}
+{"text": "Install TeamViewer QuickSupport to complete your HDFC credit card reward redemption.", "label": 1, "label_name": "scam_message", "source": "synthetic_msg_v1", "collected_at": "2026-12-25"}
+{"text": "Send CVV and password to verify your netbanking profile before midnight.", "label": 1, "label_name": "scam_message", "source": "synthetic_msg_v1", "collected_at": "2026-12-25"}
+{"text": "FedEx consignment seized by narcotics customs. Transfer processing fee to avoid arrest.", "label": 1, "label_name": "scam_message", "source": "synthetic_msg_v1", "collected_at": "2026-12-25"}
