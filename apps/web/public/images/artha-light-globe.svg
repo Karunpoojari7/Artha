@@ -1,0 +1,108 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 900" fill="none">
+  <defs>
+    <linearGradient id="bgSky" x1="0" y1="0" x2="1440" y2="900" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#EAF3FF" />
+      <stop offset="50%" stop-color="#F4F8FF" />
+      <stop offset="100%" stop-color="#DCE9F8" />
+    </linearGradient>
+
+    <radialGradient id="globeSphere" cx="50%" cy="46%" r="50%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.92" />
+      <stop offset="58%" stop-color="#DCE9F8" stop-opacity="0.82" />
+      <stop offset="88%" stop-color="#B9D3F5" stop-opacity="0.65" />
+      <stop offset="100%" stop-color="#0757D5" stop-opacity="0.22" />
+    </radialGradient>
+
+    <radialGradient id="globeRimGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="72%" stop-color="#3985D9" stop-opacity="0" />
+      <stop offset="94%" stop-color="#1265E8" stop-opacity="0.22" />
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0" />
+    </radialGradient>
+
+    <radialGradient id="nodeGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#0757D5" stop-opacity="0.95" />
+      <stop offset="45%" stop-color="#3985D9" stop-opacity="0.38" />
+      <stop offset="100%" stop-color="#3985D9" stop-opacity="0" />
+    </radialGradient>
+
+    <linearGradient id="arcLine" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#0757D5" stop-opacity="0.95" />
+      <stop offset="100%" stop-color="#3985D9" stop-opacity="0.35" />
+    </linearGradient>
+
+    <linearGradient id="waveLine" x1="0" y1="740" x2="1440" y2="850" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.85" />
+      <stop offset="45%" stop-color="#3985D9" stop-opacity="0.35" />
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.7" />
+    </linearGradient>
+
+    <pattern id="dotMatrix" width="9" height="9" patternUnits="userSpaceOnUse">
+      <circle cx="3" cy="3" r="1.45" fill="#1265E8" fill-opacity="0.36" />
+    </pattern>
+
+    <pattern id="denseMatrix" width="7" height="7" patternUnits="userSpaceOnUse">
+      <circle cx="2.5" cy="2.5" r="1.5" fill="#0757D5" fill-opacity="0.58" />
+    </pattern>
+
+    <clipPath id="globeClip">
+      <circle cx="670" cy="370" r="245" />
+    </clipPath>
+  </defs>
+
+  <!-- Base Ice Blue Canvas -->
+  <rect width="1440" height="900" fill="url(#bgSky)" />
+
+  <!-- Subtle atmospheric soft white highlights -->
+  <ellipse cx="420" cy="240" rx="380" ry="260" fill="#FFFFFF" fill-opacity="0.55" />
+  <ellipse cx="960" cy="540" rx="420" ry="300" fill="#FFFFFF" fill-opacity="0.4" />
+
+  <!-- Digital Intelligence Globe -->
+  <g>
+    <circle cx="670" cy="370" r="268" fill="url(#globeRimGlow)" />
+    <circle cx="670" cy="370" r="245" fill="url(#globeSphere)" stroke="#9CC2F2" stroke-width="1.4" />
+
+    <g clip-path="url(#globeClip)">
+      <!-- Latitude / Longitude Grid -->
+      <ellipse cx="670" cy="370" rx="245" ry="70" stroke="#7FB1EC" stroke-opacity="0.35" stroke-width="1" />
+      <ellipse cx="670" cy="370" rx="245" ry="145" stroke="#7FB1EC" stroke-opacity="0.3" stroke-width="1" />
+      <ellipse cx="670" cy="370" rx="140" ry="245" stroke="#7FB1EC" stroke-opacity="0.3" stroke-width="1" />
+      <ellipse cx="670" cy="370" rx="65" ry="245" stroke="#7FB1EC" stroke-opacity="0.28" stroke-width="1" />
+
+      <!-- Dotted Continent Silhouettes -->
+      <path d="M475 245 C520 205, 595 190, 645 215 C685 235, 675 290, 635 318 C595 345, 560 405, 520 420 C485 432, 460 390, 470 340 Z" fill="url(#dotMatrix)" />
+      <path d="M625 180 C680 165, 765 185, 815 225 C860 262, 872 328, 845 362 C805 390, 755 375, 718 355 C685 335, 650 300, 622 260 Z" fill="url(#denseMatrix)" />
+      <path d="M750 415 C785 405, 830 430, 840 468 C848 500, 800 520, 765 505 C738 492, 730 440, 750 415 Z" fill="url(#dotMatrix)" />
+
+      <!-- India Subcontinent Highlighted in Electric Royal Blue -->
+      <path d="M612 318 L638 308 L660 326 L675 352 L652 396 L634 422 L618 392 L606 355 Z" fill="#0757D5" fill-opacity="0.22" stroke="#0757D5" stroke-width="1.5" stroke-dasharray="4 3" />
+
+      <!-- Target Reticle around India -->
+      <path d="M594 334 V316 H612 M672 316 H690 V334 M594 398 V416 H612 M672 416 H690 V398" stroke="#0757D5" stroke-width="2" stroke-linecap="round" />
+
+      <!-- Curved Intelligence Network Arcs -->
+      <path d="M642 356 Q705 268 788 264" stroke="url(#arcLine)" stroke-width="2.2" fill="none" />
+      <path d="M642 356 Q725 322 818 354" stroke="url(#arcLine)" stroke-width="2" fill="none" />
+      <path d="M642 356 Q565 320 520 385" stroke="url(#arcLine)" stroke-width="1.8" fill="none" />
+      <path d="M642 356 Q620 265 575 238" stroke="url(#arcLine)" stroke-width="1.6" fill="none" />
+
+      <!-- Primary Node & Satellite Nodes -->
+      <circle cx="642" cy="356" r="28" fill="url(#nodeGlow)" />
+      <circle cx="642" cy="356" r="7" fill="#0757D5" stroke="#FFFFFF" stroke-width="2.5" />
+
+      <circle cx="788" cy="264" r="4.5" fill="#1265E8" stroke="#FFFFFF" stroke-width="1.8" />
+      <circle cx="818" cy="354" r="4.5" fill="#1265E8" stroke="#FFFFFF" stroke-width="1.8" />
+      <circle cx="520" cy="385" r="4" fill="#3985D9" stroke="#FFFFFF" stroke-width="1.5" />
+      <circle cx="575" cy="238" r="4" fill="#3985D9" stroke="#FFFFFF" stroke-width="1.5" />
+    </g>
+  </g>
+
+  <!-- Bottom Soft Intelligence Wave -->
+  <path d="M0 785 C220 715, 420 840, 720 770 C980 710, 1210 815, 1440 740 L1440 900 L0 900 Z" fill="#FFFFFF" fill-opacity="0.45" />
+  <path d="M0 805 C260 735, 500 865, 780 790 C1040 725, 1240 830, 1440 770" stroke="url(#waveLine)" stroke-width="2" fill="none" />
+  <path d="M0 835 C300 775, 540 885, 840 815 C1100 755, 1270 845, 1440 795" stroke="#FFFFFF" stroke-opacity="0.7" stroke-width="1.5" fill="none" />
+
+  <!-- Subtle Wave Nodes -->
+  <circle cx="290" cy="788" r="3.5" fill="#3985D9" fill-opacity="0.65" />
+  <circle cx="620" cy="808" r="3" fill="#0757D5" fill-opacity="0.55" />
+  <circle cx="960" cy="772" r="3.5" fill="#3985D9" fill-opacity="0.65" />
+</svg>
