@@ -11,7 +11,7 @@ export function Card({
 }) {
   return (
     <section
-      className={`rounded-lg border border-slate-200 bg-white shadow-xs ${className}`}
+      className={`rounded-xl border border-[var(--artha-border)] bg-[var(--artha-surface)] shadow-xs ${className}`}
     >
       {children}
     </section>
@@ -28,11 +28,11 @@ export function CardHeader({
   action?: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-wrap items-start justify-between gap-2 border-b border-slate-100 px-4 py-3">
+    <div className="flex flex-wrap items-start justify-between gap-2 border-b border-[var(--artha-border)]/70 px-4 py-3">
       <div>
-        <h2 className="text-sm font-semibold text-slate-900">{title}</h2>
+        <h2 className="text-sm font-semibold text-[var(--artha-navy)]">{title}</h2>
         {subtitle ? (
-          <p className="mt-0.5 text-xs text-slate-500">{subtitle}</p>
+          <p className="mt-0.5 text-xs text-[var(--artha-text-muted)]">{subtitle}</p>
         ) : null}
       </div>
       {action ? <div className="shrink-0">{action}</div> : null}
