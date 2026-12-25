@@ -12,7 +12,7 @@ const inter = Inter({
 export const metadata: Metadata = {
   title: "ARTHA | Financial Crime Intelligence Platform",
   description:
-    "Your Money. Your Intelligence. AI-powered financial security and financial crime intelligence platform.",
+    "Your Money. Your Intelligence. Unified financial crime intelligence, money-trail tracing, and fraud investigation platform.",
 };
 
 export default function RootLayout({
@@ -22,7 +22,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className={inter.variable}>
-      <body className="min-h-screen bg-[#F8FAFC] text-[#102344] antialiased">
+      <body className="min-h-screen bg-[var(--artha-bg-primary)] text-[var(--artha-text-primary)] antialiased">
         <AuthProvider>{children}</AuthProvider>
       </body>
     </html>
