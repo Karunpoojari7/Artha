@@ -3,29 +3,29 @@
 import React from "react";
 
 const VARIANT_STYLES: Record<string, string> = {
-  CRITICAL: "bg-red-50 text-red-800 border-red-200",
-  HIGH: "bg-orange-50 text-orange-800 border-orange-200",
-  MEDIUM: "bg-amber-50 text-amber-800 border-amber-200",
-  LOW: "bg-sky-50 text-sky-800 border-sky-200",
-  INFORMATIONAL: "bg-slate-100 text-slate-700 border-slate-200",
-  NEW: "bg-blue-50 text-blue-800 border-blue-200",
-  OPEN: "bg-blue-50 text-blue-800 border-blue-200",
-  ACKNOWLEDGED: "bg-indigo-50 text-indigo-800 border-indigo-200",
-  ASSIGNED: "bg-indigo-50 text-indigo-800 border-indigo-200",
-  IN_REVIEW: "bg-amber-50 text-amber-800 border-amber-200",
-  IN_PROGRESS: "bg-amber-50 text-amber-800 border-amber-200",
-  PENDING_REVIEW: "bg-purple-50 text-purple-800 border-purple-200",
-  ESCALATED: "bg-red-50 text-red-800 border-red-200",
-  RESOLVED: "bg-emerald-50 text-emerald-800 border-emerald-200",
-  CLOSED: "bg-slate-100 text-slate-700 border-slate-200",
-  DISMISSED: "bg-slate-100 text-slate-600 border-slate-200",
-  REOPENED: "bg-orange-50 text-orange-800 border-orange-200",
-  ACTIVE: "bg-emerald-50 text-emerald-800 border-emerald-200",
-  REVOKED: "bg-red-50 text-red-800 border-red-200",
-  DISCONNECTED: "bg-slate-100 text-slate-600 border-slate-200",
-  EXPIRED: "bg-amber-50 text-amber-800 border-amber-200",
-  DEBIT: "bg-rose-50 text-rose-800 border-rose-200",
-  CREDIT: "bg-emerald-50 text-emerald-800 border-emerald-200",
+  CRITICAL: "bg-[#FDF0F1] text-[#A52931] border-[#F3C1C4]",
+  HIGH: "bg-[#FEF3EC] text-[#B44B1A] border-[#F7D1BA]",
+  MEDIUM: "bg-[#FEF7EB] text-[#9B6615] border-[#F5D7A1]",
+  LOW: "bg-[#EEF5FC] text-[#1D5EA8] border-[#C1DAF5]",
+  INFORMATIONAL: "bg-[#F4F8FF] text-[#4773A8] border-[#D5E3F4]",
+  NEW: "bg-[#EAF3FF] text-[#0757D5] border-[#C1DAF5]",
+  OPEN: "bg-[#EAF3FF] text-[#0757D5] border-[#C1DAF5]",
+  ACKNOWLEDGED: "bg-[#DCE9F8] text-[#102B50] border-[#B9D0EC]",
+  ASSIGNED: "bg-[#DCE9F8] text-[#102B50] border-[#B9D0EC]",
+  IN_REVIEW: "bg-[#FEF7EB] text-[#9B6615] border-[#F5D7A1]",
+  IN_PROGRESS: "bg-[#FEF7EB] text-[#9B6615] border-[#F5D7A1]",
+  PENDING_REVIEW: "bg-[#EEF5FC] text-[#3985D9] border-[#C1DAF5]",
+  ESCALATED: "bg-[#FDF0F1] text-[#A52931] border-[#F3C1C4]",
+  RESOLVED: "bg-[#E8F8F5] text-[#0E6F5C] border-[#A3E4D7]",
+  CLOSED: "bg-[#F4F8FF] text-[#4773A8] border-[#D5E3F4]",
+  DISMISSED: "bg-[#F4F8FF] text-[#64748B] border-[#D5E3F4]",
+  REOPENED: "bg-[#FEF3EC] text-[#B44B1A] border-[#F7D1BA]",
+  ACTIVE: "bg-[#E8F8F5] text-[#0E6F5C] border-[#A3E4D7]",
+  REVOKED: "bg-[#FDF0F1] text-[#A52931] border-[#F3C1C4]",
+  DISCONNECTED: "bg-[#F4F8FF] text-[#64748B] border-[#D5E3F4]",
+  EXPIRED: "bg-[#FEF7EB] text-[#9B6615] border-[#F5D7A1]",
+  DEBIT: "bg-[#FDF0F1] text-[#A52931] border-[#F3C1C4]",
+  CREDIT: "bg-[#E8F8F5] text-[#0E6F5C] border-[#A3E4D7]",
 };
 
 export function StatusBadge({
@@ -37,7 +37,7 @@ export function StatusBadge({
 }) {
   const key = (value || "").toUpperCase();
   const style =
-    VARIANT_STYLES[key] ?? "bg-slate-100 text-slate-700 border-slate-200";
+    VARIANT_STYLES[key] ?? "bg-[#F4F8FF] text-[#4773A8] border-[#D5E3F4]";
   return (
     <span
       className={`inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-medium tracking-wide ${style}`}
