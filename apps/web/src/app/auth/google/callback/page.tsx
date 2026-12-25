@@ -81,15 +81,15 @@ export default function GoogleCallbackPage() {
   }, [completeTokenLogin, router]);
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[#0B1A33] px-4 text-[#F4F7FC]">
-      <div className="w-full max-w-md rounded-3xl border border-[#405777] bg-[#132645]/90 p-8 shadow-2xl backdrop-blur-xl">
+    <div className="flex min-h-screen items-center justify-center bg-[var(--artha-bg-primary)] px-4 text-[var(--artha-navy)]">
+      <div className="w-full max-w-md rounded-3xl border border-[var(--artha-border)] bg-[var(--artha-surface)] p-8 shadow-[var(--artha-shadow-card)]">
         <div className="flex justify-center">
-          <ArthaLogo variant="horizontal" size="sm" theme="dark" />
+          <ArthaLogo variant="horizontal" size="sm" theme="light" />
         </div>
         {mfaStep ? (
           <div className="mt-6">
             <MfaChallengeStep
-              variant="dark"
+              variant="light"
               availableMethods={mfaStep.methods}
               onVerify={async (factor) => {
                 const profile = await completeMfaLogin(mfaStep.token, factor);
@@ -107,24 +107,24 @@ export default function GoogleCallbackPage() {
           </div>
         ) : error ? (
           <div className="mt-6 space-y-4 text-center">
-            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#DC4545]/10 text-[#DC4545]">
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[var(--artha-critical-bg)] text-[var(--artha-critical)]">
               <ShieldAlert className="h-6 w-6" />
             </div>
-            <p className="text-sm font-semibold text-[#102344]">
+            <p className="text-sm font-semibold text-[var(--artha-navy)]">
               Sign-In Failed
             </p>
-            <p className="text-xs text-[#63748B]">{error}</p>
+            <p className="text-xs text-[var(--artha-text-muted)]">{error}</p>
             <Link
               href="/login"
-              className="inline-block rounded-xl bg-[#0B3D91] px-4 py-2 text-xs font-semibold text-white hover:bg-[#093277]"
+              className="inline-block rounded-xl bg-[var(--artha-accent)] px-4 py-2 text-xs font-semibold text-white hover:bg-[var(--artha-accent-hover)]"
             >
               Return to Sign In
             </Link>
           </div>
         ) : (
           <div className="mt-6 flex flex-col items-center gap-3 text-center">
-            <Loader2 className="h-7 w-7 animate-spin text-[#0B3D91]" />
-            <p className="text-sm font-medium text-[#102344]">
+            <Loader2 className="h-7 w-7 animate-spin text-[var(--artha-accent)]" />
+            <p className="text-sm font-medium text-[var(--artha-navy)]">
               Verifying Google OIDC identity...
             </p>
           </div>

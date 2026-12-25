@@ -668,7 +668,7 @@ export default function SettingsPage() {
             <CardBody className="space-y-4 text-xs">
               <div className="flex items-center justify-between rounded-md border border-slate-200 bg-slate-50 p-3">
                 <div className="flex items-center gap-2">
-                  <Smartphone className="h-4 w-4 text-[#0B3D91]" />
+                  <Smartphone className="h-4 w-4 text-[var(--artha-accent)]" />
                   <span className="font-semibold text-slate-900">
                     Status: {totpStatus?.enabled ? "Enabled" : "Not Enabled"}
                   </span>
@@ -710,7 +710,7 @@ export default function SettingsPage() {
               {totpEnroll ? (
                 <form
                   onSubmit={(e) => void handleConfirmTotp(e)}
-                  className="space-y-3 rounded-md border border-[#D9E8F5] bg-[#E8F6FF]/40 p-4"
+                  className="space-y-3 rounded-xl border border-[var(--artha-border)] bg-[var(--artha-bg-primary)]/50 p-4"
                 >
                   <p className="font-semibold text-slate-900">
                     Scan QR Code (Shown Once During Enrollment)
@@ -728,7 +728,7 @@ export default function SettingsPage() {
                       <p className="text-slate-600">
                         Manual setup key (never shown again after confirmation):
                       </p>
-                      <code className="block break-all rounded bg-white px-2.5 py-1.5 font-mono text-xs font-bold text-[#0B3D91]">
+                      <code className="block break-all rounded bg-white px-2.5 py-1.5 font-mono text-xs font-bold text-[var(--artha-accent)]">
                         {totpEnroll.manual_entry_key}
                       </code>
                     </div>
@@ -818,7 +818,7 @@ export default function SettingsPage() {
             <CardBody className="space-y-4 text-xs">
               <div className="flex items-center justify-between rounded-md border border-slate-200 bg-slate-50 p-3">
                 <div className="flex items-center gap-2">
-                  <KeyRound className="h-4 w-4 text-[#0B3D91]" />
+                  <KeyRound className="h-4 w-4 text-[var(--artha-accent)]" />
                   <span className="font-semibold text-slate-900">
                     Remaining Unused Codes:{" "}
                     {recoveryStatus?.remaining_count ?? 0}
@@ -887,8 +887,8 @@ export default function SettingsPage() {
               ) : null}
 
               {generatedCodes ? (
-                <div className="space-y-3 rounded-md border border-[#0B3D91]/30 bg-[#E8F6FF]/50 p-4">
-                  <p className="font-semibold text-[#102344]">
+                <div className="space-y-3 rounded-xl border border-[var(--artha-accent)]/30 bg-[var(--artha-bg-primary)]/60 p-4">
+                  <p className="font-semibold text-[var(--artha-navy)]">
                     Save these recovery codes now. They are shown only once and
                     never stored in your browser.
                   </p>
@@ -896,7 +896,7 @@ export default function SettingsPage() {
                     {generatedCodes.map((c) => (
                       <code
                         key={c}
-                        className="rounded border border-[#D9E8F5] bg-white px-2.5 py-1.5 text-center font-mono text-xs font-semibold text-[#102344]"
+                        className="rounded-lg border border-[var(--artha-border)] bg-white px-2.5 py-1.5 text-center font-mono text-xs font-semibold text-[var(--artha-navy)]"
                       >
                         {c}
                       </code>

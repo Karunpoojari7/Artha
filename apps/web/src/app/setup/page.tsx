@@ -73,25 +73,21 @@ export default function AccountSetupPage() {
   };
 
   return (
-    <div
-      className="flex min-h-screen items-center justify-center px-4 py-8"
-      style={{
-        background:
-          "linear-gradient(160deg, #E8F6FF 0%, #F8FAFC 55%, #E6FCF7 100%)",
-      }}
-    >
-      <div className="w-full max-w-lg rounded-3xl border border-[#D9E8F5] bg-white p-8 shadow-lg">
+      <div
+        className="flex min-h-screen items-center justify-center bg-[var(--artha-bg-primary)] px-4 py-8"
+      >
+      <div className="w-full max-w-lg rounded-3xl border border-[var(--artha-border)] bg-[var(--artha-surface)] p-8 shadow-lg">
         <ArthaLogo variant="horizontal" size="sm" />
 
         {completed ? (
           <div className="py-10 text-center">
-            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#16A879]/15 text-[#16A879]">
+            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[var(--artha-success-bg)] text-[var(--artha-success)]">
               <CheckCircle2 className="h-9 w-9" />
             </div>
-            <h1 className="font-display mt-4 text-2xl font-bold text-[#102344]">
+            <h1 className="font-display mt-4 text-2xl font-bold text-[var(--artha-navy)]">
               Account Ready
             </h1>
-            <p className="mt-1.5 text-sm text-[#63748B]">
+            <p className="mt-1.5 text-sm text-[var(--artha-text-muted)]">
               Your ARTHA security profile and consent preferences are confirmed.
               Redirecting to your dashboard...
             </p>
@@ -99,25 +95,25 @@ export default function AccountSetupPage() {
         ) : (
           <>
             <div className="mt-6">
-              <h1 className="font-display text-2xl font-bold text-[#102344]">
+              <h1 className="font-display text-2xl font-bold text-[var(--artha-navy)]">
                 Complete Your ARTHA Profile
               </h1>
-              <p className="mt-1 text-xs text-[#63748B]">
+              <p className="mt-1 text-xs text-[var(--artha-text-muted)]">
                 Only essential profile details are requested. We never collect bank
                 passwords during onboarding.
               </p>
             </div>
 
-            <div className="mt-4 flex items-center justify-between rounded-xl border border-[#D9E8F5] bg-[#E8F6FF]/60 px-3.5 py-2.5 text-xs">
+            <div className="mt-4 flex items-center justify-between rounded-xl border border-[var(--artha-border)] bg-[var(--artha-bg-primary)]/70 px-3.5 py-2.5 text-xs">
               <div>
-                <span className="block text-[11px] text-[#63748B]">
+                <span className="block text-[11px] text-[var(--artha-text-muted)]">
                   Authenticated Identity
                 </span>
-                <strong className="text-[#102344]">
+                <strong className="text-[var(--artha-navy)]">
                   {user.email || user.phone || user.id}
                 </strong>
               </div>
-              <span className="inline-flex items-center gap-1 rounded-full bg-[#16A879]/15 px-2.5 py-0.5 text-[11px] font-semibold text-[#16A879]">
+              <span className="inline-flex items-center gap-1 rounded-full bg-[var(--artha-success-bg)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--artha-success)]">
                 <ShieldCheck className="h-3.5 w-3.5" />
                 Verified
               </span>
@@ -127,7 +123,7 @@ export default function AccountSetupPage() {
               <div>
                 <label
                   htmlFor="setup-display-name"
-                  className="block text-xs font-medium text-[#102344]"
+                  className="block text-xs font-medium text-[var(--artha-navy)]"
                 >
                   Full Name or Display Name
                 </label>
@@ -137,45 +133,45 @@ export default function AccountSetupPage() {
                   value={displayName}
                   onChange={(e) => setDisplayName(e.target.value)}
                   placeholder="Karun Poojari"
-                  className="mt-1 block w-full rounded-xl border border-[#D9E8F5] px-3 py-2 text-sm text-[#102344] focus:border-[#0B3D91] focus:outline-none focus:ring-2 focus:ring-[#3BA7F2]/30"
+                  className="mt-1 block w-full rounded-xl border border-[var(--artha-border)] px-3 py-2 text-sm text-[var(--artha-navy)] focus:border-[var(--artha-accent)] focus:outline-none focus:ring-2 focus:ring-[var(--artha-accent)]/20"
                   required
                 />
               </div>
 
-              <div className="space-y-2.5 rounded-xl border border-[#D9E8F5] bg-slate-50/70 p-3.5 text-xs">
-                <p className="font-semibold text-[#102344]">
+              <div className="space-y-2.5 rounded-xl border border-[var(--artha-border)] bg-[var(--artha-bg-supporting)] p-3.5 text-xs">
+                <p className="font-semibold text-[var(--artha-navy)]">
                   Security Preferences
                 </p>
-                <label className="flex items-center justify-between gap-2 text-[#102344]">
+                <label className="flex items-center justify-between gap-2 text-[var(--artha-navy)]">
                   <span>Enable suspicious activity alerts</span>
                   <input
                     type="checkbox"
                     checked={securityAlerts}
                     onChange={(e) => setSecurityAlerts(e.target.checked)}
-                    className="h-4 w-4 accent-[#0B3D91]"
+                    className="h-4 w-4 accent-[var(--artha-accent)]"
                   />
                 </label>
-                <label className="flex items-center justify-between gap-2 text-[#102344]">
+                <label className="flex items-center justify-between gap-2 text-[var(--artha-navy)]">
                   <span>Prefer device biometric unlock (mobile)</span>
                   <input
                     type="checkbox"
                     checked={biometricPref}
                     onChange={(e) => setBiometricPref(e.target.checked)}
-                    className="h-4 w-4 accent-[#0B3D91]"
+                    className="h-4 w-4 accent-[var(--artha-accent)]"
                   />
                 </label>
               </div>
 
-              <label className="flex items-start gap-2.5 text-xs text-[#63748B]">
+              <label className="flex items-start gap-2.5 text-xs text-[var(--artha-text-muted)]">
                 <input
                   type="checkbox"
                   checked={acceptTerms}
                   onChange={(e) => setAcceptTerms(e.target.checked)}
-                  className="mt-0.5 h-4 w-4 accent-[#0B3D91]"
+                  className="mt-0.5 h-4 w-4 accent-[var(--artha-accent)]"
                 />
                 <span>
                   I accept the ARTHA Privacy Notice and Terms of Service (version{" "}
-                  <code className="text-[#102344]">2026-v1</code>). Consent timestamp
+                  <code className="text-[var(--artha-navy)]">2026-v1</code>). Consent timestamp
                   is recorded for auditability.
                 </span>
               </label>
@@ -183,7 +179,7 @@ export default function AccountSetupPage() {
               {error ? (
                 <div
                   role="alert"
-                  className="rounded-xl border border-[#DC4545]/30 bg-[#DC4545]/10 px-3 py-2 text-xs text-[#DC4545]"
+                  className="rounded-xl border border-[var(--artha-critical-border)] bg-[var(--artha-critical-bg)] px-3 py-2 text-xs text-[#9E262E]"
                 >
                   {error}
                 </div>
@@ -192,7 +188,7 @@ export default function AccountSetupPage() {
               <button
                 type="submit"
                 disabled={submitting}
-                className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#0B3D91] px-4 py-3 text-sm font-semibold text-white shadow-sm hover:bg-[#093277] disabled:opacity-60"
+                className="flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--artha-accent)] px-4 py-3 text-sm font-semibold text-white shadow-sm hover:bg-[var(--artha-accent-hover)] disabled:opacity-60"
               >
                 <Lock className="h-4 w-4" />
                 <span>

@@ -25,11 +25,11 @@ export interface GraphEdgeItem {
 }
 
 const NODE_COLORS: Record<string, { fill: string; stroke: string }> = {
-  ACCOUNT: { fill: "#EFF6FF", stroke: "#1D4ED8" },
-  COUNTERPARTY: { fill: "#F8FAFC", stroke: "#475569" },
-  BENEFICIARY: { fill: "#FEF3C7", stroke: "#B45309" },
-  MERCHANT: { fill: "#ECFDF5", stroke: "#047857" },
-  TRANSACTION: { fill: "#F1F5F9", stroke: "#64748B" },
+  ACCOUNT: { fill: "#EAF3FF", stroke: "#0757D5" },
+  COUNTERPARTY: { fill: "#F4F8FF", stroke: "#4773A8" },
+  BENEFICIARY: { fill: "#FEF7EB", stroke: "#E6A23C" },
+  MERCHANT: { fill: "#E8F8F5", stroke: "#16A085" },
+  TRANSACTION: { fill: "#DCE9F8", stroke: "#3985D9" },
 };
 
 export function TraceGraphSvg({

@@ -47,19 +47,19 @@ export function InvestigationContextBar({
   const effectiveCaseId = caseId ?? null;
 
   return (
-    <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 text-xs">
+    <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--artha-border)] bg-[var(--artha-surface)] px-3.5 py-2.5 text-xs shadow-xs">
       <nav aria-label="Investigation Workflow" className="flex flex-wrap items-center gap-1">
         {STEPS.map((step, idx) => {
           const isActive = step.key === activeStep;
           return (
             <React.Fragment key={step.key}>
-              {idx > 0 ? <ChevronRight className="h-3 w-3 text-slate-300" /> : null}
+              {idx > 0 ? <ChevronRight className="h-3 w-3 text-[var(--artha-border-strong)]" /> : null}
               <Link
                 href={step.href(effectiveCaseId)}
-                className={`rounded px-2 py-1 font-medium tracking-wide transition-colors ${
+                className={`rounded-lg px-2.5 py-1 font-medium tracking-wide transition-colors ${
                   isActive
-                    ? "bg-[#1D4ED8] text-white"
-                    : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                    ? "bg-[var(--artha-accent)] text-white"
+                    : "text-[var(--artha-slate-blue)] hover:bg-[var(--artha-bg-primary)] hover:text-[var(--artha-navy)]"
                 }`}
               >
                 {step.label}
@@ -69,11 +69,11 @@ export function InvestigationContextBar({
         })}
       </nav>
       {effectiveCaseId ? (
-        <span className="rounded border border-blue-200 bg-blue-50 px-2 py-0.5 font-mono text-[11px] text-blue-800">
+        <span className="rounded-md border border-[var(--artha-info-border)] bg-[var(--artha-bg-primary)] px-2 py-0.5 font-mono text-[11px] text-[var(--artha-accent)]">
           Context: {caseLabel || `${effectiveCaseId.slice(0, 8)}...`}
         </span>
       ) : (
-        <span className="text-[11px] text-slate-400">
+        <span className="text-[11px] text-[var(--artha-text-muted)]">
           Select or open a case to retain case context across modules
         </span>
       )}
