@@ -10,6 +10,7 @@ from sqlalchemy import (
     Boolean,
     CheckConstraint,
     DateTime,
+    Float,
     ForeignKey,
     Index,
     Integer,
@@ -1422,5 +1423,105 @@ class ProcessedEvent(Base):
     event_id: Mapped[str] = mapped_column(String(128), nullable=False)
     idempotency_key: Mapped[str] = mapped_column(String(256), nullable=False)
     processed_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utc_now
+    )
+
+
+class ScamScan(Base):
+    __tablename__ = "scam_scans"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    scan_type: Mapped[str] = mapped_column(String(24), nullable=False, index=True)
+    input_fingerprint: Mapped[str] = mapped_column(String(128), nullable=False, index=True)
+    normalized_host: Mapped[str | None] = mapped_column(String(255), nullable=True, index=True)
+    redacted_preview: Mapped[str | None] = mapped_column(String(256), nullable=True)
+    channel: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    risk_score: Mapped[int] = mapped_column(Integer, nullable=False)
+    risk_level: Mapped[str] = mapped_column(String(24), nullable=False, index=True)
+    analysis_status: Mapped[str] = mapped_column(
+        String(32), nullable=False, default="completed"
+    )
+    confidence: Mapped[float] = mapped_column(Float, nullable=False)
+    uncertainty_state: Mapped[str] = mapped_column(String(32), nullable=False)
+    scam_category: Mapped[str] = mapped_column(String(64), nullable=False)
+    model_version: Mapped[str] = mapped_column(String(64), nullable=False, default="m1-1.0.0")
+    ruleset_version: Mapped[str] = mapped_column(
+        String(64), nullable=False, default="m1-rules-2026.12"
+    )
+    summary_explanation: Mapped[str] = mapped_column(Text, nullable=False)
+    recommended_actions_json: Mapped[list[dict[str, object]]] = mapped_column(
+        JSONType, nullable=False, default=list
+    )
+    model_info_json: Mapped[dict[str, object]] = mapped_column(
+        JSONType, nullable=False, default=dict
+    )
+    threat_intel_json: Mapped[dict[str, object]] = mapped_column(
+        JSONType, nullable=False, default=dict
+    )
+    retention_expires_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True, index=True
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utc_now, index=True
+    )
+
+
+class ScamScanIndicator(Base):
+    __tablename__ = "scam_scan_indicators"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    scan_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("scam_scans.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    code: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    category: Mapped[str] = mapped_column(String(32), nullable=False)
+    severity: Mapped[str] = mapped_column(String(24), nullable=False)
+    title: Mapped[str] = mapped_column(String(160), nullable=False)
+    evidence: Mapped[str] = mapped_column(String(512), nullable=False)
+    weight: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+
+
+class ScamScanFeedback(Base):
+    __tablename__ = "scam_scan_feedback"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    scan_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("scam_scans.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    label: Mapped[str] = mapped_column(String(32), nullable=False, index=True)
+    reason_code: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    notes_redacted: Mapped[str | None] = mapped_column(String(1000), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utc_now
+    )
+
+
+class ScamModelVersion(Base):
+    __tablename__ = "scam_model_versions"
+    __table_args__ = (
+        UniqueConstraint(
+            "engine_version", "ruleset_version", name="uq_scam_model_ruleset_version"
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    engine_version: Mapped[str] = mapped_column(String(64), nullable=False)
+    ruleset_version: Mapped[str] = mapped_column(String(64), nullable=False)
+    url_model_version: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    message_model_version: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    status: Mapped[str] = mapped_column(String(24), nullable=False, default="active")
+    created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=utc_now
     )

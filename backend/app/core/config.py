@@ -154,6 +154,29 @@ class Settings(BaseSettings):
             h.strip().lower() for h in self.otp_webhook_allowed_hosts.split(",") if h.strip()
         )
 
+    # Model 1: Scam Detection Engine Configuration
+    scam_max_url_length: int = 2048
+    scam_max_message_length: int = 10000
+    scam_max_urls_per_message: int = 10
+    scam_scan_retention_days: int = 90
+    scam_threat_intel_enabled: bool = True
+    scam_threat_intel_provider: Literal["mock", "http", "disabled"] = "mock"
+    scam_threat_intel_endpoint: str = ""
+    scam_threat_intel_api_key: SecretStr = Field(default=SecretStr(""), repr=False)
+    scam_threat_intel_allowed_hosts: str = ""
+    scam_threat_intel_timeout_seconds: float = 2.0
+    scam_threat_intel_cache_ttl_seconds: int = 300
+    scam_threat_intel_rate_limit_per_min: int = 60
+    scam_threat_intel_max_retries: int = 1
+
+    @property
+    def scam_threat_intel_allowed_host_set(self) -> frozenset[str]:
+        return frozenset(
+            h.strip().lower()
+            for h in self.scam_threat_intel_allowed_hosts.split(",")
+            if h.strip()
+        )
+
     @model_validator(mode="after")
     def validate_production_security(self) -> "Settings":
         secret = self.jwt_secret_key.get_secret_value()
