@@ -1,0 +1,91 @@
+/*
+ * ARTHA Design System v2.0 — Light Intelligence Blue
+ * 60–30–10 Colour Architecture (CSS Variables Source of Truth)
+ *
+ * 60% Primary:   Ice Blue (#EAF3FF), Supporting Background (#F4F8FF)
+ * 30% Secondary: Clean White (#FFFFFF), Supporting Slate (#DCE9F8)
+ * 10% Accent:    Electric Royal Blue (#0757D5), Interactive Blue (#1265E8)
+ */
+
+:root {
+  /* 60% Primary Backgrounds */
+  --artha-bg-primary: #eaf3ff;
+  --artha-bg-supporting: #f4f8ff;
+
+  /* 30% Secondary Surfaces */
+  --artha-surface: #ffffff;
+  --artha-surface-slate: #dce9f8;
+  --artha-surface-hover: #f4f8ff;
+
+  /* 10% Accent Interactive */
+  --artha-accent: #0a58ca;
+  --artha-accent-hover: #084298;
+  --artha-accent-electric: #1565d8;
+  --artha-accent-soft: #eef5ff;
+
+  /* Supporting Typography & Borders */
+  --artha-navy: #0b1b3b;
+  --artha-ink-secondary: #334155;
+  --artha-slate-blue: #475569;
+  --artha-text-primary: #0b1b3b;
+  --artha-text-secondary: #334155;
+  --artha-text-muted: #64748b;
+  --artha-border: #dbeafe;
+  --artha-border-input: #cbd5e1;
+  --artha-border-strong: #bfdbfe;
+
+  /* Semantic Status (Accessible & Distinct) */
+  --artha-success: #16a085;
+  --artha-success-bg: #e8f8f5;
+  --artha-success-border: #a3e4d7;
+
+  --artha-warning: #e6a23c;
+  --artha-warning-bg: #fef7eb;
+  --artha-warning-border: #f5d7a1;
+
+  --artha-critical: #dc4c55;
+  --artha-critical-bg: #fdf0f1;
+  --artha-critical-border: #f3c1c4;
+
+  --artha-info: #3985d9;
+  --artha-info-bg: #eef5fc;
+  --artha-info-border: #c1daf5;
+
+  /* Typography */
+  --artha-font-sans: var(--font-inter), "Manrope", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --artha-font-weight-regular: 400;
+  --artha-font-weight-medium: 500;
+  --artha-font-weight-semibold: 600;
+  --artha-font-weight-bold: 700;
+  --artha-font-weight-extrabold: 800;
+
+  /* Spacing Scale */
+  --artha-space-1: 0.25rem;
+  --artha-space-2: 0.5rem;
+  --artha-space-3: 0.75rem;
+  --artha-space-4: 1rem;
+  --artha-space-5: 1.25rem;
+  --artha-space-6: 1.5rem;
+  --artha-space-8: 2rem;
+
+  /* Border Radius */
+  --artha-radius-sm: 0.375rem;
+  --artha-radius-md: 0.5rem;
+  --artha-radius-lg: 0.75rem;
+  --artha-radius-xl: 1rem;
+  --artha-radius-2xl: 1.25rem;
+  --artha-radius-full: 9999px;
+
+  /* Subtle Restrained Shadows */
+  --artha-shadow-xs: 0 1px 2px rgba(16, 43, 80, 0.04);
+  --artha-shadow-sm: 0 2px 6px rgba(16, 43, 80, 0.06);
+  --artha-shadow-md: 0 8px 24px rgba(16, 43, 80, 0.08);
+  --artha-shadow-card: 0 14px 40px rgba(16, 43, 80, 0.09);
+
+  /* Focus Ring */
+  --artha-focus-ring: 0 0 0 3px rgba(7, 87, 213, 0.2);
+
+  /* Responsive Breakpoints (Reference)
+   * sm: 640px | md: 768px | lg: 1024px | xl: 1280px | 2xl: 1440px
+   */
+}
