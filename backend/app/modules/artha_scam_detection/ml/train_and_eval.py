@@ -15,14 +15,16 @@ from sklearn.ensemble import RandomForestClassifier
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import (
+    accuracy_score,
     average_precision_score,
+    brier_score_loss,
     confusion_matrix,
     f1_score,
     matthews_corrcoef,
     precision_score,
     recall_score,
 )
-from sklearn.model_selection import train_test_split
+from sklearn.model_selection import GroupShuffleSplit, train_test_split
 from sklearn.pipeline import Pipeline
 from sklearn.svm import LinearSVC
 
@@ -52,11 +54,13 @@ def _compute_metrics(
     fpr = float(fp / max(fp + tn, 1))
     fnr = float(fn / max(fn + tp, 1))
     return {
+        "accuracy": round(float(accuracy_score(y_true, y_pred)), 4),
         "precision": round(float(precision_score(y_true, y_pred, zero_division=0)), 4),
         "recall": round(float(recall_score(y_true, y_pred, zero_division=0)), 4),
         "f1": round(float(f1_score(y_true, y_pred, zero_division=0)), 4),
         "mcc": round(float(matthews_corrcoef(y_true, y_pred)), 4),
         "pr_auc": round(float(average_precision_score(y_true, y_prob)), 4),
+        "brier_score": round(float(brier_score_loss(y_true, y_prob)), 4),
         "fpr": round(fpr, 4),
         "fnr": round(fnr, 4),
         "confusion_matrix": {"tn": int(tn), "fp": int(fp), "fn": int(fn), "tp": int(tp)},
