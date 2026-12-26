@@ -1,140 +1,49 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import {
-  AlertTriangle,
-  CheckCircle2,
-  Link2,
-  MessageSquareWarning,
-  ShieldAlert,
-  ShieldCheck,
-  ThumbsDown,
-  ThumbsUp,
-} from "lucide-react";
+import { Cpu, GraduationCap, ShieldCheck } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
-import { PageHeader } from "@/components/layout/PageHeader";
-import { Alert } from "@/components/ui/Alert";
-import { Badge, type BadgeTone } from "@/components/ui/Badge";
-import { Button } from "@/components/ui/Button";
-import { Card, CardBody, CardHeader } from "@/components/ui/Card";
-import { SelectInput, TextInput } from "@/components/ui/Input";
-import { DataTableShell } from "@/components/ui/Table";
-import { Tabs } from "@/components/ui/Tabs";
+import { AboutResultCard } from "@/components/scam-detector/AboutResultCard";
+import { AnalysisLoadingState } from "@/components/scam-detector/AnalysisLoadingState";
+import { AnalysisResultCard } from "@/components/scam-detector/AnalysisResultCard";
+import { RecentScanList } from "@/components/scam-detector/RecentScanList";
+import { ScamCheckerInput } from "@/components/scam-detector/ScamCheckerInput";
+import type {
+  CheckerTab,
+  ScamHistoryItem,
+  ScamScanResult,
+} from "@/components/scam-detector/types";
 import { apiRequest, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
-import { formatTimestamp } from "@/lib/format";
 
-interface ScamIndicator {
-  code: string;
-  category: string;
-  severity: string;
-  title: string;
-  evidence: string;
-  weight: number;
-}
-
-interface RecommendedAction {
-  priority: number;
-  action_code: string;
-  label: string;
-  details: string;
-}
-
-interface ScamScanResult {
-  scan_id: string;
-  scan_type: "url" | "message" | "combined";
-  created_at: string;
-  normalized_url?: {
-    scheme: string;
-    ascii_host: string;
-    unicode_host: string;
-    is_idn: boolean;
-    path_redacted: string;
-    url_fingerprint: string;
-  } | null;
-  redacted_preview?: string | null;
-  risk_score: number;
-  risk_level: "low" | "medium" | "high" | "critical" | "inconclusive";
-  confidence: number;
-  uncertainty_state: string;
-  uncertainty_statement?: string;
-  scam_category: string;
-  indicators: ScamIndicator[];
-  extracted_observables: {
-    indicator_type: string;
-    masked_value: string;
-    fingerprint: string;
-  }[];
-  threat_intel_summary: {
-    checked: boolean;
-    status: string;
-    matches: number;
-    provider_ids: string[];
-    is_synthetic: boolean;
-  };
-  summary_explanation: string;
-  recommended_actions: RecommendedAction[];
-  model_info: {
-    engine_version: string;
-    ruleset_version: string;
-    url_model_version?: string | null;
-    message_model_version?: string | null;
-    ml_status: string;
-  };
-}
-
-interface HistoryItem {
-  scan_id: string;
-  scan_type: string;
-  normalized_host?: string | null;
-  redacted_preview?: string | null;
-  risk_score: number;
-  risk_level: string;
-  confidence: number;
-  uncertainty_state: string;
-  scam_category: string;
-  created_at: string;
-}
-
-function levelTone(level: string): BadgeTone {
-  switch (level.toLowerCase()) {
-    case "critical":
-    case "high":
-      return "critical";
-    case "medium":
-    case "inconclusive":
-      return "warning";
-    case "low":
-      return "info";
-    default:
-      return "neutral";
-  }
-}
-
-function levelLabel(level: string): string {
-  if (level.toLowerCase() === "low") {
-    return "NO KNOWN INDICATORS";
-  }
-  return level.toUpperCase();
+interface ModuleHealth {
+  status: string;
+  engine_version: string;
+  ruleset_version: string;
+  ml_status: string;
+  threat_intel_enabled: boolean;
+  retention_days: number;
 }
 
 export default function ScamDetectorPage() {
   const { accessToken } = useAuth();
-  const [mode, setMode] = useState<"url" | "message">("url");
+  const [activeTab, setActiveTab] = useState<CheckerTab>("message");
   const [urlInput, setUrlInput] = useState("");
   const [messageInput, setMessageInput] = useState("");
-  const [channel, setChannel] = useState("sms");
+  const [emailInput, setEmailInput] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<ScamScanResult | null>(null);
-  const [history, setHistory] = useState<HistoryItem[]>([]);
+  const [history, setHistory] = useState<ScamHistoryItem[]>([]);
+  const [showAllHistory, setShowAllHistory] = useState(false);
   const [feedbackNotice, setFeedbackNotice] = useState<string | null>(null);
+  const [health, setHealth] = useState<ModuleHealth | null>(null);
 
   const loadHistory = useCallback(async () => {
     if (!accessToken) return;
     try {
-      const res = await apiRequest<{ items: HistoryItem[] }>(
-        "/scam-analysis/history?limit=10",
+      const res = await apiRequest<{ items: ScamHistoryItem[] }>(
+        "/scam-analysis/history?limit=15",
         { token: accessToken }
       );
       setHistory(res.items ?? []);
@@ -146,7 +55,7 @@ export default function ScamDetectorPage() {
   useEffect(() => {
     if (!accessToken) return;
     let cancelled = false;
-    apiRequest<{ items: HistoryItem[] }>("/scam-analysis/history?limit=10", {
+    apiRequest<{ items: ScamHistoryItem[] }>("/scam-analysis/history?limit=15", {
       token: accessToken,
     })
       .then((res) => {
@@ -154,6 +63,13 @@ export default function ScamDetectorPage() {
       })
       .catch(() => {
         // Non-blocking history load
+      });
+    apiRequest<ModuleHealth>("/scam-analysis/health", { token: accessToken })
+      .then((h) => {
+        if (!cancelled) setHealth(h);
+      })
+      .catch(() => {
+        // Non-blocking health load
       });
     return () => {
       cancelled = true;
@@ -168,17 +84,26 @@ export default function ScamDetectorPage() {
     setSubmitting(true);
     try {
       let res: ScamScanResult;
-      if (mode === "url") {
+      if (activeTab === "url") {
         res = await apiRequest<ScamScanResult>("/scam-analysis/url", {
           method: "POST",
           token: accessToken,
-          body: { url: urlInput.trim(), context_source: "manual_input", include_threat_intel: true },
+          body: {
+            url: urlInput.trim(),
+            context_source: "manual_input",
+            include_threat_intel: true,
+          },
         });
       } else {
+        const text = activeTab === "message" ? messageInput.trim() : emailInput.trim();
         res = await apiRequest<ScamScanResult>("/scam-analysis/message", {
           method: "POST",
           token: accessToken,
-          body: { message_text: messageInput.trim(), channel, include_threat_intel: true },
+          body: {
+            message_text: text,
+            channel: activeTab === "email" ? "email" : "sms",
+            include_threat_intel: true,
+          },
         });
       }
       setResult(res);
@@ -192,7 +117,25 @@ export default function ScamDetectorPage() {
     }
   };
 
-  const handleFeedback = async (label: "confirmed_scam" | "confirmed_safe" | "false_positive") => {
+  const handleSelectHistory = async (scanId: string) => {
+    if (!accessToken) return;
+    setError(null);
+    setFeedbackNotice(null);
+    try {
+      const detail = await apiRequest<ScamScanResult>(`/scam-analysis/scans/${scanId}`, {
+        token: accessToken,
+      });
+      setResult(detail);
+    } catch (err) {
+      setError(
+        err instanceof ApiError ? err.message : "Unable to load selected scan details."
+      );
+    }
+  };
+
+  const handleFeedback = async (
+    label: "confirmed_scam" | "confirmed_safe" | "false_positive"
+  ) => {
     if (!accessToken || !result) return;
     setFeedbackNotice(null);
     try {
@@ -207,300 +150,147 @@ export default function ScamDetectorPage() {
     }
   };
 
+  const modeLabel =
+    activeTab === "url"
+      ? "website URL"
+      : activeTab === "message"
+        ? "message / SMS"
+        : "email content";
+
   return (
-    <AppShell title="Scam Detector (Model 1)" breadcrumb="Scam Detection">
-      <PageHeader
-        title="URL & Digital Message Scam Detection"
-        description="Analyse suspicious links, SMS, WhatsApp, and emails offline without fetching untrusted URLs or storing raw OTPs/PINs."
-      />
-
-      <div className="grid gap-6 lg:grid-cols-12">
-        {/* Left: Input Form */}
-        <div className="space-y-4 lg:col-span-5">
-          <Card>
-            <CardHeader
-              title="Submit Content for Inspection"
-              subtitle="URLs are parsed offline; sensitive OTPs/PAN/account numbers are masked automatically."
-            />
-            <CardBody className="space-y-4">
-              <Tabs
-                activeId={mode}
-                onChange={(id) => {
-                  setMode(id as "url" | "message");
-                  setError(null);
-                }}
-                items={[
-                  { id: "url", label: "Suspicious URL", icon: <Link2 className="h-3.5 w-3.5" /> },
-                  {
-                    id: "message",
-                    label: "Message / SMS",
-                    icon: <MessageSquareWarning className="h-3.5 w-3.5" />,
-                  },
-                ]}
-              />
-
-              <form onSubmit={(e) => void handleAnalyze(e)} className="space-y-4">
-                {mode === "url" ? (
-                  <TextInput
-                    id="scam-url-input"
-                    label="Suspicious URL"
-                    placeholder="https://example-kyc-verify.com/login"
-                    value={urlInput}
-                    onChange={(e) => setUrlInput(e.target.value)}
-                    helper="Never share passwords or banking PINs inside URLs."
-                    required
-                  />
-                ) : (
-                  <>
-                    <SelectInput
-                      id="scam-channel-select"
-                      label="Message Channel"
-                      value={channel}
-                      onChange={(e) => setChannel(e.target.value)}
-                    >
-                      <option value="sms">SMS</option>
-                      <option value="whatsapp">WhatsApp</option>
-                      <option value="email">Email</option>
-                      <option value="telegram">Telegram</option>
-                      <option value="other">Other</option>
-                    </SelectInput>
-                    <div className="space-y-1">
-                      <label
-                        htmlFor="scam-message-input"
-                        className="block text-xs font-medium text-[var(--artha-navy)]"
-                      >
-                        Suspicious Message Text
-                      </label>
-                      <textarea
-                        id="scam-message-input"
-                        rows={5}
-                        value={messageInput}
-                        onChange={(e) => setMessageInput(e.target.value)}
-                        placeholder="Paste the suspicious SMS, WhatsApp message, or email text..."
-                        className="block w-full rounded-lg border border-[var(--artha-border)] bg-[var(--artha-surface)] px-3 py-2 text-sm text-[var(--artha-navy)] placeholder:text-[var(--artha-text-muted)] focus:border-[var(--artha-accent)] focus:outline-none focus:ring-2 focus:ring-[var(--artha-accent)]/20"
-                        required
-                      />
-                    </div>
-                  </>
-                )}
-
-                {error ? (
-                  <Alert variant="critical" title="Analysis Error">
-                    {error}
-                  </Alert>
-                ) : null}
-
-                <Button type="submit" loading={submitting} className="w-full">
-                  {submitting ? "Analysing..." : "Run Scam Analysis"}
-                </Button>
-              </form>
-            </CardBody>
-          </Card>
-        </div>
-
-        {/* Right: Evidence-Based Result */}
-        <div className="space-y-4 lg:col-span-7">
-          {result ? (
-            <Card>
-              <CardHeader
-                title="Evidence-Based Risk Assessment"
-                subtitle={`Engine ${result.model_info.engine_version} • Confidence ${Math.round(result.confidence * 100)}%`}
-                action={
-                  <Badge tone={levelTone(result.risk_level)}>
-                    {levelLabel(result.risk_level)} ({result.risk_score}/100)
-                  </Badge>
-                }
-              />
-              <CardBody className="space-y-4 text-xs">
-                <Alert
-                  variant={
-                    result.risk_level === "critical" || result.risk_level === "high"
-                      ? "critical"
-                      : result.risk_level === "medium" || result.risk_level === "inconclusive"
-                        ? "warning"
-                        : "info"
-                  }
-                  title={
-                    result.uncertainty_state === "insufficient_evidence"
-                      ? "Inconclusive Result — Insufficient Evidence"
-                      : result.risk_level === "low"
-                        ? "No known suspicious indicators detected"
-                        : `Category: ${result.scam_category}`
-                  }
-                >
-                  {result.summary_explanation}
-                </Alert>
-
-                {result.uncertainty_statement ? (
-                  <div className="rounded-xl border border-[var(--artha-border)] bg-[var(--artha-bg-supporting)] p-3 text-[11px] text-[var(--artha-slate-blue)]">
-                    <span className="font-semibold text-[var(--artha-navy)]">
-                      Limitations &amp; Uncertainty:{" "}
-                    </span>
-                    {result.uncertainty_statement}
-                  </div>
-                ) : null}
-
-                {result.normalized_url ? (
-                  <div className="rounded-xl border border-[var(--artha-border)] bg-[var(--artha-bg-supporting)] p-3">
-                    <p className="font-semibold text-[var(--artha-navy)]">
-                      Canonical Host: <code className="font-mono">{result.normalized_url.ascii_host}</code>
-                    </p>
-                    <p className="mt-0.5 text-[11px] text-[var(--artha-text-muted)]">
-                      Threat Intel: {result.threat_intel_summary.status} ({result.threat_intel_summary.matches} matches
-                      {result.threat_intel_summary.is_synthetic ? ", synthetic feed" : ""})
-                    </p>
-                  </div>
-                ) : null}
-
-                <div>
-                  <h3 className="mb-2 font-semibold text-[var(--artha-navy)]">
-                    Detected Indicators ({result.indicators.length})
-                  </h3>
-                  {result.indicators.length === 0 ? (
-                    <p className="text-[var(--artha-text-muted)]">
-                      No deterministic scam indicators matched.
-                    </p>
-                  ) : (
-                    <ul className="space-y-2">
-                      {result.indicators.map((ind, idx) => (
-                        <li
-                          key={`${ind.code}-${idx}`}
-                          className="rounded-xl border border-[var(--artha-border)] bg-[var(--artha-surface)] p-2.5"
-                        >
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="font-semibold text-[var(--artha-navy)]">
-                              {ind.title}
-                            </span>
-                            <Badge tone={levelTone(ind.severity)}>{ind.severity.toUpperCase()}</Badge>
-                          </div>
-                          <p className="mt-1 text-[11px] text-[var(--artha-text-muted)]">
-                            {ind.evidence}
-                          </p>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </div>
-
-                <div>
-                  <h3 className="mb-2 font-semibold text-[var(--artha-navy)]">
-                    Recommended Safe Next Actions
-                  </h3>
-                  <ul className="space-y-2">
-                    {result.recommended_actions.map((act) => (
-                      <li
-                        key={act.action_code}
-                        className="flex items-start gap-2 rounded-xl border border-[var(--artha-border)] bg-[var(--artha-bg-primary)]/40 p-2.5"
-                      >
-                        {result.risk_level === "critical" || result.risk_level === "high" ? (
-                          <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-[var(--artha-critical)]" />
-                        ) : result.risk_level === "inconclusive" ? (
-                          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[var(--artha-warning)]" />
-                        ) : (
-                          <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[var(--artha-accent)]" />
-                        )}
-                        <div>
-                          <p className="font-semibold text-[var(--artha-navy)]">{act.label}</p>
-                          <p className="mt-0.5 text-[11px] text-[var(--artha-text-muted)]">
-                            {act.details}
-                          </p>
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-
-                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--artha-border)] pt-3">
-                  <span className="text-[11px] text-[var(--artha-text-muted)]">
-                    Was this assessment accurate?
-                  </span>
-                  <div className="flex flex-wrap gap-2">
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      onClick={() => void handleFeedback("confirmed_scam")}
-                    >
-                      <ThumbsUp className="h-3 w-3" />
-                      Confirm Scam
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      onClick={() => void handleFeedback("false_positive")}
-                    >
-                      <ThumbsDown className="h-3 w-3" />
-                      False Positive
-                    </Button>
-                  </div>
-                </div>
-                {feedbackNotice ? (
-                  <div className="flex items-center gap-1.5 text-xs font-medium text-[var(--artha-success)]">
-                    <CheckCircle2 className="h-4 w-4" />
-                    <span>{feedbackNotice}</span>
-                  </div>
-                ) : null}
-              </CardBody>
-            </Card>
-          ) : (
-            <Card>
-              <CardHeader
-                title="How ARTHA Model 1 Protects You"
-                subtitle="Offline lexical, indicator, and ML inspection with honest uncertainty."
-              />
-              <CardBody className="space-y-2 text-xs text-[var(--artha-text-muted)]">
-                <p>• Submitted URLs are never blindly fetched from the server.</p>
-                <p>• Sensitive OTPs, PANs, Aadhaar numbers, and account numbers are redacted before storage.</p>
-                <p>• Every warning cites concrete indicators and safe next steps.</p>
-              </CardBody>
-            </Card>
-          )}
-        </div>
+    <AppShell title="Scam Checker" breadcrumb="Model 1">
+      <div className="mb-5">
+        <h2 className="text-2xl font-extrabold tracking-tight text-[#0B1B3B]">
+          Scam Checker
+        </h2>
+        <p className="mt-1 text-sm text-[#475569]">
+          Analyse a website URL, message, or email content for potential financial fraud.
+        </p>
       </div>
 
-      {/* Recent User Scan History */}
-      <div className="mt-6">
-        <Card>
-          <CardHeader
-            title="Your Recent Scam Scans"
-            subtitle="Scoped strictly to your authenticated ARTHA account."
+      {/* Main 12-col Reference Layout: 8-col Primary Workspace + 4-col Right Sidebar */}
+      <div className="grid gap-5 xl:grid-cols-12">
+        <div className="space-y-5 xl:col-span-8">
+          <ScamCheckerInput
+            activeTab={activeTab}
+            onTabChange={(t) => {
+              setActiveTab(t);
+              setError(null);
+            }}
+            urlInput={urlInput}
+            onUrlChange={setUrlInput}
+            messageInput={messageInput}
+            onMessageChange={setMessageInput}
+            emailInput={emailInput}
+            onEmailChange={setEmailInput}
+            submitting={submitting}
+            error={error}
+            onSubmit={(e) => void handleAnalyze(e)}
           />
-          <CardBody>
-            {history.length === 0 ? (
-              <p className="text-xs text-[var(--artha-text-muted)]">No scans recorded yet.</p>
-            ) : (
-              <DataTableShell>
-                <thead className="bg-[var(--artha-bg-supporting)] text-xs text-[var(--artha-navy)]">
-                  <tr>
-                    <th className="px-4 py-2.5 font-semibold">Type</th>
-                    <th className="px-4 py-2.5 font-semibold">Target / Redacted Preview</th>
-                    <th className="px-4 py-2.5 font-semibold">Risk</th>
-                    <th className="px-4 py-2.5 font-semibold">Category</th>
-                    <th className="px-4 py-2.5 font-semibold">Scanned</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[var(--artha-border)] text-xs">
-                  {history.map((item) => (
-                    <tr key={item.scan_id} className="hover:bg-[var(--artha-bg-supporting)]/60">
-                      <td className="px-4 py-2.5 font-medium uppercase">{item.scan_type}</td>
-                      <td className="max-w-xs truncate px-4 py-2.5 text-[var(--artha-slate-blue)]">
-                        {item.normalized_host || item.redacted_preview || "—"}
-                      </td>
-                      <td className="px-4 py-2.5">
-                        <Badge tone={levelTone(item.risk_level)}>
-                          {levelLabel(item.risk_level)} ({item.risk_score})
-                        </Badge>
-                      </td>
-                      <td className="px-4 py-2.5">{item.scam_category}</td>
-                      <td className="px-4 py-2.5 text-[var(--artha-text-muted)]">
-                        {formatTimestamp(item.created_at)}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </DataTableShell>
-            )}
-          </CardBody>
-        </Card>
+
+          {submitting ? (
+            <AnalysisLoadingState modeLabel={modeLabel} />
+          ) : result ? (
+            <AnalysisResultCard
+              result={result}
+              feedbackNotice={feedbackNotice}
+              onFeedback={(lbl) => void handleFeedback(lbl)}
+            />
+          ) : (
+            <section className="rounded-2xl border border-[#DBEAFE] bg-white p-5 shadow-sm">
+              <div className="flex items-start gap-3">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#EEF5FF] text-[#0A58CA]">
+                  <ShieldCheck className="h-5 w-5" />
+                </span>
+                <div>
+                  <h3 className="text-sm font-bold text-[#0B1B3B]">
+                    Ready to Inspect Links &amp; Messages
+                  </h3>
+                  <p className="mt-1 text-xs leading-relaxed text-[#475569]">
+                    Paste a suspicious URL, SMS, WhatsApp text, or email above—or choose one of
+                    the synthetic examples—to inspect indicators, risk category, and safe next
+                    actions.
+                  </p>
+                </div>
+              </div>
+              <div className="mt-4 grid gap-3 sm:grid-cols-3">
+                <div className="rounded-xl border border-[#DBEAFE] bg-[#F4F8FF] p-3 text-xs">
+                  <p className="font-semibold text-[#0B1B3B]">Offline URL Analysis</p>
+                  <p className="mt-0.5 text-[11px] text-[#475569]">
+                    Links are never fetched from the server.
+                  </p>
+                </div>
+                <div className="rounded-xl border border-[#DBEAFE] bg-[#F4F8FF] p-3 text-xs">
+                  <p className="font-semibold text-[#0B1B3B]">Automatic Redaction</p>
+                  <p className="mt-0.5 text-[11px] text-[#475569]">
+                    OTPs, PANs, and account numbers are masked before storage.
+                  </p>
+                </div>
+                <div className="rounded-xl border border-[#DBEAFE] bg-[#F4F8FF] p-3 text-xs">
+                  <p className="font-semibold text-[#0B1B3B]">Explainable Evidence</p>
+                  <p className="mt-0.5 text-[11px] text-[#475569]">
+                    Every warning cites concrete rules and uncertainty.
+                  </p>
+                </div>
+              </div>
+            </section>
+          )}
+        </div>
+
+        {/* Right Sidebar */}
+        <aside className="space-y-5 xl:col-span-4">
+          <RecentScanList
+            items={history}
+            selectedScanId={result?.scan_id}
+            onSelectScan={(id) => void handleSelectHistory(id)}
+            showAll={showAllHistory}
+            onToggleShowAll={() => setShowAllHistory((v) => !v)}
+          />
+
+          <AboutResultCard />
+
+          {/* Live Model Status + Fraud Education summary cards */}
+          <section className="rounded-2xl border border-[#DBEAFE] bg-white p-4 shadow-sm">
+            <div className="flex items-center gap-2">
+              <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#EEF5FF] text-[#0A58CA]">
+                <Cpu className="h-4 w-4" />
+              </span>
+              <h3 className="text-sm font-bold text-[#0B1B3B]">Model Status</h3>
+            </div>
+            <div className="mt-2.5 space-y-1 text-xs text-[#475569]">
+              <p>
+                Engine:{" "}
+                <strong className="text-[#0B1B3B]">
+                  {health?.engine_version ?? "model1-v1"}
+                </strong>
+              </p>
+              <p>
+                ML Classifiers:{" "}
+                <strong className="text-[#16A085]">{health?.ml_status ?? "ready"}</strong>
+              </p>
+              <p>
+                Retention:{" "}
+                <strong className="text-[#0B1B3B]">
+                  {health?.retention_days ?? 30} days
+                </strong>
+              </p>
+            </div>
+          </section>
+
+          <section className="rounded-2xl border border-[#DBEAFE] bg-white p-4 shadow-sm">
+            <div className="flex items-center gap-2">
+              <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#E8F8F5] text-[#16A085]">
+                <GraduationCap className="h-4 w-4" />
+              </span>
+              <h3 className="text-sm font-bold text-[#0B1B3B]">Fraud Awareness</h3>
+            </div>
+            <p className="mt-2 text-xs leading-relaxed text-[#475569]">
+              Banks never ask for OTPs, UPI PINs, or KYC updates via unverified links. Call{" "}
+              <strong className="text-[#0B1B3B]">1930</strong> or visit{" "}
+              <strong className="text-[#0B1B3B]">cybercrime.gov.in</strong> to report fraud.
+            </p>
+          </section>
+        </aside>
       </div>
     </AppShell>
   );
