@@ -689,7 +689,7 @@ class AuthController extends ChangeNotifier {
 
   static const String defaultGoogleMobileRedirectUri = String.fromEnvironment(
     'ARTHA_GOOGLE_MOBILE_REDIRECT_URI',
-    defaultValue: 'in.artha.mobile://auth/google/callback',
+    defaultValue: 'http://127.0.0.1:3000/auth/google/callback',
   );
 
   Future<Map<String, dynamic>> startGoogleOidc({
