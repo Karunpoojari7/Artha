@@ -94,6 +94,30 @@ def create_app() -> FastAPI:
 
     register_exception_handlers(app)
 
+    @app.get("/.well-known/assetlinks.json", include_in_schema=False)
+    def android_assetlinks() -> list[dict[str, object]]:
+        """Digital Asset Links manifest for Android Credential Manager passkeys."""
+        fingerprints = [
+            fp.strip()
+            for fp in settings.android_sha256_fingerprints.split(",")
+            if fp.strip()
+        ]
+        if not fingerprints:
+            return []
+        return [
+            {
+                "relation": [
+                    "delegate_permission/common.handle_all_urls",
+                    "delegate_permission/common.get_login_creds",
+                ],
+                "target": {
+                    "namespace": "android_app",
+                    "package_name": settings.android_package_name,
+                    "sha256_cert_fingerprints": fingerprints,
+                },
+            }
+        ]
+
     v1_router = APIRouter(prefix=settings.api_prefix)
 
     @v1_router.get("/health", tags=["Health"])
