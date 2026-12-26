@@ -167,3 +167,14 @@ def score_message_ml(normalized_text: str) -> MlScoreResult:
             status="fallback_model_error",
             model_version=MESSAGE_MODEL_VERSION,
         )
+
+
+def check_ml_health() -> str:
+    """Inspect serialized Model 1 artefacts on disk without fabricating readiness."""
+    url_art = load_model_artifact(_DEFAULT_ARTIFACT_DIR / "url_logreg_v1.pkl")
+    msg_art = load_model_artifact(_DEFAULT_ARTIFACT_DIR / "msg_logreg_v1.pkl")
+    if url_art is not None and msg_art is not None:
+        return "ready"
+    if url_art is not None or msg_art is not None:
+        return "partial_artifact"
+    return "synthetic_fallback"
