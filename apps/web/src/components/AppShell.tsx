@@ -10,8 +10,12 @@ import {
   Briefcase,
   ChevronDown,
   ChevronRight,
+  Cpu,
   Database,
+  FileText,
   GitFork,
+  GraduationCap,
+  History,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -19,6 +23,7 @@ import {
   PanelLeftOpen,
   Radar,
   Receipt,
+  Search,
   Settings,
   ShieldAlert,
   User as UserIcon,
@@ -40,14 +45,17 @@ interface NotificationItem {
 
 const NAV_ITEMS = [
   { href: "/", label: "Overview", group: "Workspace", icon: LayoutDashboard, roles: ["customer", "analyst", "admin"] },
+  { href: "/scam-detector", label: "Scam Checker", group: "Model 1", icon: ShieldAlert, roles: ["customer", "analyst", "admin"] },
+  { href: "/scam-detector?view=history", label: "Scan History", group: "Model 1", icon: History, roles: ["customer", "analyst", "admin"] },
   { href: "/alerts", label: "Alerts", group: "Operations", icon: AlertOctagon, roles: ["customer", "analyst", "admin"] },
-  { href: "/cases", label: "Investigations", group: "Operations", icon: Briefcase, roles: ["customer", "analyst", "admin"] },
+  { href: "/intel", label: "Threat Insights", group: "Intelligence", icon: Radar, roles: ["customer", "analyst", "admin"] },
+  { href: "/scam-detector?view=education", label: "Fraud Education", group: "Model 1", icon: GraduationCap, roles: ["customer", "analyst", "admin"] },
+  { href: "/scam-detector?view=status", label: "Model Status", group: "Model 1", icon: Cpu, roles: ["customer", "analyst", "admin"] },
+  { href: "/cases", label: "Reports & Cases", group: "Operations", icon: FileText, roles: ["customer", "analyst", "admin"] },
   { href: "/transactions", label: "Transactions", group: "Data", icon: Receipt, roles: ["customer", "analyst", "admin"] },
   { href: "/connect", label: "CONNECT Data", group: "Data", icon: Database, roles: ["customer", "analyst", "admin"] },
   { href: "/sentinel", label: "SENTINEL Risk", group: "Intelligence", icon: Activity, roles: ["customer", "analyst", "admin"] },
   { href: "/trace", label: "TRACE Graph", group: "Intelligence", icon: GitFork, roles: ["customer", "analyst", "admin"] },
-  { href: "/intel", label: "INTEL Analytics", group: "Intelligence", icon: Radar, roles: ["customer", "analyst", "admin"] },
-  { href: "/scam-detector", label: "Scam Detector", group: "Intelligence", icon: ShieldAlert, roles: ["customer", "analyst", "admin"] },
   { href: "/settings", label: "Settings", group: "System", icon: Settings, roles: ["customer", "analyst", "admin"] },
 ];
 
@@ -67,6 +75,8 @@ export function AppShell({
   const [collapsed, setCollapsed] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [searchFocused, setSearchFocused] = useState(false);
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
 
   useEffect(() => {
@@ -129,7 +139,7 @@ export function AppShell({
   });
 
   return (
-    <div className="flex min-h-screen bg-[var(--artha-bg-primary)] text-[var(--artha-navy)]">
+    <div className="flex min-h-screen overflow-x-hidden bg-[var(--artha-bg-primary)] text-[var(--artha-navy)]">
       {/* Sidebar — Secondary Clean White Surface */}
       <aside
         className={`fixed inset-y-0 left-0 z-40 flex flex-col border-r border-[var(--artha-border)] bg-[var(--artha-surface)] text-[var(--artha-navy)] transition-all duration-200 lg:static lg:translate-x-0 ${
@@ -181,23 +191,24 @@ export function AppShell({
         >
           {visibleNav.map((item) => {
             const Icon = item.icon;
+            const baseHref = item.href.split("?")[0];
             const active =
               item.href === "/"
                 ? pathname === "/"
-                : pathname.startsWith(item.href);
+                : !item.href.includes("?") && pathname.startsWith(baseHref);
             return (
               <Link
                 key={item.href}
                 href={item.href}
                 onClick={() => setSidebarOpen(false)}
                 title={collapsed ? item.label : undefined}
-                className={`flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
+                className={`flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition-colors ${
                   active
-                    ? "border-l-2 border-[var(--artha-accent)] bg-[var(--artha-bg-primary)] font-semibold text-[var(--artha-accent)]"
+                    ? "bg-gradient-to-r from-[#0A58CA] to-[#1565D8] font-semibold text-white shadow-xs"
                     : "text-[var(--artha-slate-blue)] hover:bg-[var(--artha-bg-supporting)] hover:text-[var(--artha-navy)]"
                 }`}
               >
-                <Icon className={`h-4 w-4 shrink-0 ${active ? "text-[var(--artha-accent)]" : ""}`} />
+                <Icon className={`h-4 w-4 shrink-0 ${active ? "text-white" : ""}`} />
                 {!collapsed ? <span className="truncate">{item.label}</span> : null}
               </Link>
             );
@@ -206,13 +217,13 @@ export function AppShell({
 
         <div className="border-t border-[var(--artha-border)] p-3 text-xs">
           {!collapsed ? (
-            <div className="mb-2.5 rounded-xl border border-[var(--artha-border)] bg-[var(--artha-bg-supporting)] px-2.5 py-2">
-              <p className="truncate font-semibold text-[var(--artha-navy)]">
-                {user.display_name || user.email || user.phone || "Analyst"}
+            <div className="mb-2.5 rounded-xl border border-[#DBEAFE] bg-[#F4F8FF] px-3 py-2.5">
+              <p className="font-bold text-[#0B1B3B]">ARTHA Guard</p>
+              <p className="mt-0.5 flex items-center gap-1.5 text-[11px] font-semibold text-[#16A085]">
+                <span className="h-2 w-2 rounded-full bg-[#16A085]" />
+                Model 1 Active
               </p>
-              <p className="mt-0.5 text-[11px] font-semibold uppercase tracking-wider text-[var(--artha-accent)]">
-                Role: {user.role}
-              </p>
+              <p className="mt-0.5 text-[10px] text-[#64748B]">URL • Message • Threat Scan</p>
             </div>
           ) : null}
           <button
@@ -258,6 +269,43 @@ export function AppShell({
               <h1 className="truncate text-base font-semibold text-[var(--artha-navy)]">
                 {title}
               </h1>
+            </div>
+          </div>
+
+          <div className="hidden max-w-md flex-1 px-4 md:block">
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#64748B]" />
+              <input
+                type="search"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                onFocus={() => setSearchFocused(true)}
+                onBlur={() => setTimeout(() => setSearchFocused(false), 150)}
+                placeholder="Search anything in ARTHA..."
+                aria-label="Search anything in ARTHA"
+                className="w-full rounded-xl border border-[#DBEAFE] bg-[#F4F8FF] py-1.5 pl-9 pr-16 text-xs text-[#0B1B3B] placeholder:text-[#64748B] focus:border-[#0A58CA] focus:bg-white focus:outline-none"
+              />
+              <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 rounded border border-[#CBD5E1] bg-white px-1.5 py-0.5 text-[10px] font-medium text-[#64748B]">
+                Ctrl + K
+              </span>
+              {searchFocused && searchQuery.trim().length > 0 ? (
+                <div className="absolute left-0 right-0 top-full z-30 mt-1 rounded-xl border border-[#DBEAFE] bg-white p-1.5 shadow-lg">
+                  {visibleNav
+                    .filter((n) => n.label.toLowerCase().includes(searchQuery.trim().toLowerCase()))
+                    .slice(0, 6)
+                    .map((n) => (
+                      <Link
+                        key={n.href}
+                        href={n.href}
+                        onClick={() => setSearchQuery("")}
+                        className="flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs text-[#0B1B3B] hover:bg-[#EEF5FF]"
+                      >
+                        <n.icon className="h-3.5 w-3.5 text-[#0A58CA]" />
+                        <span>{n.label}</span>
+                      </Link>
+                    ))}
+                </div>
+              ) : null}
             </div>
           </div>
 
@@ -388,7 +436,7 @@ export function AppShell({
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-7xl flex-1 p-4 lg:p-6">
+        <main className="mx-auto w-full min-w-0 max-w-7xl flex-1 p-4 lg:p-6">
           {mfaEnrollmentRequired ? (
             <div
               role="alert"
