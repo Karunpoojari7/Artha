@@ -9,6 +9,7 @@ import httpx
 import pytest
 from app.core.config import get_settings
 from app.modules.artha_scam_detection.threat_intel_adapter import (
+    GoogleWebRiskProvider,
     HttpThreatIntelProvider,
     check_url_threat_intel,
     reset_threat_intel_cache,
@@ -189,3 +190,72 @@ def test_provider_rate_limit_and_disabled_state(monkeypatch: pytest.MonkeyPatch)
         assert disabled.status == "skipped"
     finally:
         get_settings.cache_clear()
+
+
+def test_google_web_risk_provider_states_and_header_key(monkeypatch: pytest.MonkeyPatch):
+    reset_threat_intel_cache()
+    _mock_public_dns(monkeypatch)
+
+    seen_headers: dict[str, str] = {}
+    seen_url: str = ""
+
+    def threat_handler(req: httpx.Request) -> httpx.Response:
+        nonlocal seen_url
+        seen_url = str(req.url)
+        seen_headers.update({k.lower(): v for k, v in req.headers.items()})
+        return httpx.Response(200, json={"threat": {"threatTypes": ["SOCIAL_ENGINEERING"]}})
+
+    wr_threat = GoogleWebRiskProvider(
+        api_key="test-wr-secret",
+        transport=httpx.MockTransport(threat_handler),
+    )
+    res_hit = check_url_threat_intel(
+        ascii_host="phish.example",
+        url_fingerprint="fp-wr-1",
+        canonical_url="https://phish.example/login",
+        provider_override=wr_threat,
+    )
+    assert res_hit.checked is True
+    assert res_hit.status == "completed"
+    assert res_hit.matches == 1
+    assert res_hit.is_synthetic is False
+    assert "SOCIAL_ENGINEERING" in res_hit.matched_reasons[0]
+    assert seen_headers.get("x-goog-api-key") == "test-wr-secret"
+    assert "test-wr-secret" not in seen_url
+
+    # Clean lookup ({} response)
+    wr_clean = GoogleWebRiskProvider(
+        api_key="test-wr-secret",
+        transport=httpx.MockTransport(lambda _: httpx.Response(200, json={})),
+    )
+    res_clean = check_url_threat_intel(
+        ascii_host="clean.example",
+        url_fingerprint="fp-wr-2",
+        provider_override=wr_clean,
+    )
+    assert res_clean.checked is True
+    assert res_clean.status == "completed"
+    assert res_clean.matches == 0
+
+    # Quota exceeded (HTTP 429) -> degraded, not clean
+    wr_quota = GoogleWebRiskProvider(
+        api_key="test-wr-secret",
+        transport=httpx.MockTransport(lambda _: httpx.Response(429, json={"error": {"code": 429}})),
+    )
+    res_quota = check_url_threat_intel(
+        ascii_host="quota.example",
+        url_fingerprint="fp-wr-3",
+        provider_override=wr_quota,
+    )
+    assert res_quota.checked is False
+    assert res_quota.status == "degraded"
+
+    # Missing key -> unavailable, not clean
+    wr_missing = GoogleWebRiskProvider(api_key="")
+    res_missing = check_url_threat_intel(
+        ascii_host="missing.example",
+        url_fingerprint="fp-wr-4",
+        provider_override=wr_missing,
+    )
+    assert res_missing.checked is False
+    assert res_missing.status == "unavailable"

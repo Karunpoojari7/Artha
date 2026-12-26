@@ -409,3 +409,31 @@ def test_live_redis_challenge_store_single_use() -> None:
             os.environ.pop("ARTHA_REDIS_URL", None)
         else:
             os.environ["ARTHA_REDIS_URL"] = old_url
+
+
+def test_android_assetlinks_and_apk_key_hash_origin(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    empty_resp = client.get("/.well-known/assetlinks.json")
+    assert empty_resp.status_code == 200
+    assert empty_resp.json() == []
+
+    monkeypatch.setenv("ARTHA_ANDROID_PACKAGE_NAME", "in.artha.mobile.artha_mobile")
+    monkeypatch.setenv(
+        "ARTHA_ANDROID_SHA256_FINGERPRINTS",
+        "A4:F3:B9:99:BF:C1:AF:CE:6F:9C:6D:D6:15:E6:E7:0C:53:C1:B7:90:36:F2:06:D2:52:F0:FB:40:60:B1:C8:D5",
+    )
+    get_settings.cache_clear()
+    try:
+        configured = client.get("/.well-known/assetlinks.json")
+        assert configured.status_code == 200
+        body = configured.json()
+        assert len(body) == 1
+        assert "delegate_permission/common.get_login_creds" in body[0]["relation"]
+        assert body[0]["target"]["namespace"] == "android_app"
+        assert body[0]["target"]["package_name"] == "in.artha.mobile.artha_mobile"
+        assert body[0]["target"]["sha256_cert_fingerprints"] == [
+            "A4:F3:B9:99:BF:C1:AF:CE:6F:9C:6D:D6:15:E6:E7:0C:53:C1:B7:90:36:F2:06:D2:52:F0:FB:40:60:B1:C8:D5"
+        ]
+    finally:
+        get_settings.cache_clear()
