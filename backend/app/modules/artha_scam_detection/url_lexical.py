@@ -58,6 +58,9 @@ _SENSITIVE_PATH_TOKENS = (
 )
 
 _CREDENTIAL_QUERY_KEYS = frozenset({"otp", "pin", "mpin", "cvv", "password", "passcode", "pan"})
+_REDIRECT_QUERY_KEYS = frozenset(
+    {"redirect", "redirect_uri", "next", "url", "target", "dest", "continue", "return_to", "goto"}
+)
 
 
 @dataclass(frozen=True)
@@ -272,6 +275,23 @@ def analyze_url_lexical(norm: NormalizedUrl) -> UrlLexicalResult:
                 title="Sensitive credential parameter names in URL query",
                 evidence=f"Query parameters reference: {', '.join(cred_params[:4])}",
                 weight=22,
+            )
+        )
+
+    redirect_params = [k for k in norm.query_param_keys if k in _REDIRECT_QUERY_KEYS]
+    if redirect_params and (
+        "http://" in path_lower
+        or "https://" in path_lower
+        or "//" in path_lower
+        or not is_official_domain
+    ):
+        signals.append(
+            UrlSignal(
+                code="REDIRECT_PARAM_MANIPULATION",
+                severity="medium",
+                title="Redirect parameter may forward user to another destination",
+                evidence=f"Query includes redirect-style parameter(s): {', '.join(redirect_params[:3])}",
+                weight=18,
             )
         )
 
