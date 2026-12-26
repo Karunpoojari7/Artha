@@ -31,7 +31,11 @@ from app.modules.artha_scam_detection.ml_classifier import (
     score_message_ml,
     score_url_ml,
 )
-from app.modules.artha_scam_detection.risk_aggregator import EvidenceItem, aggregate_risk
+from app.modules.artha_scam_detection.risk_aggregator import (
+    EvidenceItem,
+    aggregate_risk,
+    derive_classification,
+)
 from app.modules.artha_scam_detection.schemas import (
     EmbeddedUrlSummaryResponse,
     ExtractedObservableResponse,
@@ -248,6 +252,7 @@ def _persist_and_build_response(
         language_supported=language_supported,
         risk_score=scan.risk_score,
         risk_level=scan.risk_level,  # type: ignore[arg-type]
+        classification=assessment.classification,  # type: ignore[arg-type]
         analysis_status=scan.analysis_status,
         confidence=scan.confidence,
         uncertainty_state=scan.uncertainty_state,
@@ -289,6 +294,7 @@ def analyze_url_scan(
     intel = check_url_threat_intel(
         ascii_host=norm.ascii_host,
         url_fingerprint=norm.url_fingerprint,
+        canonical_url=f"{norm.scheme or 'https'}://{norm.ascii_host}{norm.path or '/'}",
         include_threat_intel=include_threat_intel,
     )
     ml = score_url_ml(f"{norm.ascii_host}{norm.path}")
@@ -451,6 +457,7 @@ def analyze_message_scan(
         intel = check_url_threat_intel(
             ascii_host=norm.ascii_host,
             url_fingerprint=norm.url_fingerprint,
+            canonical_url=f"{norm.scheme or 'https'}://{norm.ascii_host}{norm.path or '/'}",
             include_threat_intel=include_threat_intel,
         )
         if intel.checked:
@@ -655,6 +662,7 @@ def get_scan_detail(db: Session, *, user: User, scan_id: uuid.UUID) -> ScamScanR
         redacted_preview=scan.redacted_preview,
         risk_score=scan.risk_score,
         risk_level=scan.risk_level,  # type: ignore[arg-type]
+        classification=derive_classification(scan.risk_level, scan.uncertainty_state),  # type: ignore[arg-type]
         analysis_status=scan.analysis_status,
         confidence=scan.confidence,
         uncertainty_state=scan.uncertainty_state,
