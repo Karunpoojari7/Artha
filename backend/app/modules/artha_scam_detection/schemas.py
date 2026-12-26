@@ -12,6 +12,7 @@ ContextSource = Literal["manual_input", "sms", "whatsapp", "email", "qr_code", "
 MessageChannel = Literal["sms", "whatsapp", "email", "telegram", "voice_transcript", "other"]
 FeedbackLabel = Literal["confirmed_scam", "confirmed_safe", "false_positive", "false_negative", "unsure"]
 RiskLevel = Literal["low", "medium", "high", "critical", "inconclusive"]
+ClassificationLevel = Literal["MALICIOUS", "SUSPICIOUS", "NO_KNOWN_THREATS_DETECTED", "INCONCLUSIVE"]
 
 
 class UrlScanRequest(BaseModel):
@@ -138,6 +139,7 @@ class ScamScanResponse(BaseModel):
     language_supported: bool = True
     risk_score: int
     risk_level: RiskLevel
+    classification: ClassificationLevel = "INCONCLUSIVE"
     analysis_status: str = "completed"
     confidence: float
     uncertainty_state: str
