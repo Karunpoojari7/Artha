@@ -36,11 +36,24 @@ class EvidenceItem:
 class AggregatedRisk:
     risk_score: int
     risk_level: str  # low | medium | high | critical | inconclusive
+    classification: str  # MALICIOUS | SUSPICIOUS | NO_KNOWN_THREATS_DETECTED | INCONCLUSIVE
     confidence: float
     uncertainty_state: str  # sufficient_evidence | insufficient_evidence | conflicting_signals | provider_degraded
     scam_category: str
     reason_codes: tuple[str, ...]
     prioritized_evidence: tuple[EvidenceItem, ...]
+
+
+def derive_classification(risk_level: str, uncertainty_state: str) -> str:
+    """Map risk level and uncertainty state to the four explicit ARTHA classifications."""
+    lvl = risk_level.lower()
+    if lvl in {"critical", "high"}:
+        return "MALICIOUS"
+    if lvl == "medium" or uncertainty_state == "conflicting_signals":
+        return "SUSPICIOUS"
+    if lvl == "inconclusive" or uncertainty_state == "provider_degraded":
+        return "INCONCLUSIVE"
+    return "NO_KNOWN_THREATS_DETECTED"
 
 
 def deduplicate_and_prioritize(evidence_items: list[EvidenceItem]) -> list[EvidenceItem]:
@@ -103,6 +116,7 @@ def aggregate_risk(
         return AggregatedRisk(
             risk_score=raw_score,
             risk_level="inconclusive",
+            classification="INCONCLUSIVE",
             confidence=0.35,
             uncertainty_state="insufficient_evidence",
             scam_category=scam_category,
@@ -141,6 +155,7 @@ def aggregate_risk(
     return AggregatedRisk(
         risk_score=raw_score,
         risk_level=level,
+        classification=derive_classification(level, uncertainty),
         confidence=round(conf, 2),
         uncertainty_state=uncertainty,
         scam_category=scam_category,
