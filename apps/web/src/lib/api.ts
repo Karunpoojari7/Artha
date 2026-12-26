@@ -7,8 +7,25 @@ export const API_BASE_URL =
   process.env.NEXT_PUBLIC_ARTHA_API_URL?.replace(/\/$/, "") || "http://127.0.0.1:8001/v1";
 
 function resolveApiBaseUrl(): string {
-  const configured = process.env.NEXT_PUBLIC_ARTHA_API_URL?.replace(/\/$/, "");
-  return configured || "http://127.0.0.1:8001/v1";
+  const configured =
+    process.env.NEXT_PUBLIC_ARTHA_API_URL?.replace(/\/$/, "") || "http://127.0.0.1:8001/v1";
+  if (typeof window === "undefined") {
+    return configured;
+  }
+  try {
+    const url = new URL(configured);
+    const pageHost = window.location.hostname;
+    if (
+      (pageHost === "localhost" && url.hostname === "127.0.0.1") ||
+      (pageHost === "127.0.0.1" && url.hostname === "localhost")
+    ) {
+      url.hostname = pageHost;
+      return url.toString().replace(/\/$/, "");
+    }
+  } catch {
+    // Keep configured value when it is a relative path or non-standard URL.
+  }
+  return configured;
 }
 
 export class ApiError extends Error {
