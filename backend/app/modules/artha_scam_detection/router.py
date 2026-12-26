@@ -12,6 +12,7 @@ from app.core.database import get_db
 from app.core.rate_limit import DistributedRateLimiter
 from app.models import User
 from app.modules.artha_guard.dependencies import get_current_user
+from app.modules.artha_scam_detection.ml_classifier import check_ml_health
 from app.modules.artha_scam_detection.schemas import (
     CombinedScanRequest,
     FeedbackCreateRequest,
@@ -95,7 +96,7 @@ def scam_detection_health() -> ScamModuleHealthResponse:
         module="artha_scam_detection",
         engine_version=ENGINE_VERSION,
         ruleset_version=RULESET_VERSION,
-        ml_status="ready",
+        ml_status=check_ml_health(),
         threat_intel_enabled=settings.scam_threat_intel_enabled,
         retention_days=settings.scam_scan_retention_days,
     )
@@ -174,6 +175,22 @@ def create_scan_feedback(
 ) -> FeedbackResponse:
     """Submit user or analyst feedback on a scan owned by the authenticated user."""
     return _run_feedback(db, current_user, scan_id, payload)
+
+
+@scam_analysis_router.get("/health", response_model=ScamModuleHealthResponse)
+def analyze_health_endpoint() -> ScamModuleHealthResponse:
+    """Module health check on /v1/scam-analysis/health."""
+    return scam_detection_health()
+
+
+@scam_analysis_router.get("/scans/{scan_id}", response_model=ScamScanResponse)
+def analyze_scan_detail_endpoint(
+    scan_id: uuid.UUID,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> ScamScanResponse:
+    """Retrieve a single scan assessment owned by the authenticated user."""
+    return get_scan_detail(db, user=current_user, scan_id=scan_id)
 
 
 @scam_analysis_router.post("/url", response_model=ScamScanResponse)
