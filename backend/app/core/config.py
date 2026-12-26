@@ -174,6 +174,17 @@ class Settings(BaseSettings):
     web_risk_api_key: SecretStr = Field(default=SecretStr(""), repr=False)
     web_risk_endpoint: str = "https://webrisk.googleapis.com/v1/uris:search"
     web_risk_timeout_seconds: float = 3.0
+    urlhaus_enabled: bool = Field(
+        default=False,
+        validation_alias=AliasChoices("URLHAUS_ENABLED", "ARTHA_URLHAUS_ENABLED"),
+    )
+    urlhaus_auth_key: SecretStr = Field(
+        default=SecretStr(""),
+        repr=False,
+        validation_alias=AliasChoices("URLHAUS_AUTH_KEY", "ARTHA_URLHAUS_AUTH_KEY"),
+    )
+    urlhaus_endpoint: str = "https://urlhaus-api.abuse.ch/v1/url/"
+    urlhaus_timeout_seconds: float = 3.0
 
     @property
     def scam_threat_intel_allowed_host_set(self) -> frozenset[str]:

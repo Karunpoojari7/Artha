@@ -7,10 +7,12 @@ import time
 
 import httpx
 import pytest
+
 from app.core.config import get_settings
 from app.modules.artha_scam_detection.threat_intel_adapter import (
     GoogleWebRiskProvider,
     HttpThreatIntelProvider,
+    UrlhausProvider,
     check_url_threat_intel,
     reset_threat_intel_cache,
 )
@@ -259,3 +261,95 @@ def test_google_web_risk_provider_states_and_header_key(monkeypatch: pytest.Monk
     )
     assert res_missing.checked is False
     assert res_missing.status == "unavailable"
+
+
+def test_urlhaus_provider_all_states_and_auth_header(monkeypatch: pytest.MonkeyPatch):
+    reset_threat_intel_cache()
+    _mock_public_dns(monkeypatch)
+
+    seen_headers: dict[str, str] = {}
+    seen_body: str = ""
+
+    def ok_handler(req: httpx.Request) -> httpx.Response:
+        nonlocal seen_body
+        seen_headers.update({k.lower(): v for k, v in req.headers.items()})
+        seen_body = req.content.decode("utf-8", errors="replace")
+        return httpx.Response(
+            200,
+            json={"query_status": "ok", "threat": "malware_download", "url_status": "online"},
+        )
+
+    uh_hit = UrlhausProvider(
+        auth_key="test-uh-secret",
+        transport=httpx.MockTransport(ok_handler),
+    )
+    res_hit = check_url_threat_intel(
+        ascii_host="malware.example",
+        url_fingerprint="fp-uh-1",
+        canonical_url="http://malware.example/payload.exe",
+        provider_override=uh_hit,
+    )
+    assert res_hit.checked is True
+    assert res_hit.status == "completed"
+    assert res_hit.matches == 1
+    assert res_hit.is_synthetic is False
+    assert "URLhaus confirmed malware URL" in res_hit.matched_reasons[0]
+    assert seen_headers.get("auth-key") == "test-uh-secret"
+    assert "url=" in seen_body
+
+    # no_results -> clean lookup (not malicious)
+    uh_clean = UrlhausProvider(
+        auth_key="test-uh-secret",
+        transport=httpx.MockTransport(lambda _: httpx.Response(200, json={"query_status": "no_results"})),
+    )
+    res_clean = check_url_threat_intel(
+        ascii_host="clean.example",
+        url_fingerprint="fp-uh-2",
+        provider_override=uh_clean,
+    )
+    assert res_clean.checked is True
+    assert res_clean.status == "completed"
+    assert res_clean.matches == 0
+
+    # Auth failure (401) -> unavailable
+    uh_auth = UrlhausProvider(
+        auth_key="bad-key",
+        transport=httpx.MockTransport(lambda _: httpx.Response(401, json={"query_status": "unauthorized"})),
+    )
+    res_auth = check_url_threat_intel(
+        ascii_host="auth.example",
+        url_fingerprint="fp-uh-3",
+        provider_override=uh_auth,
+    )
+    assert res_auth.checked is False
+    assert res_auth.status == "unavailable"
+
+    # Rate limit (429) -> degraded
+    uh_rl = UrlhausProvider(
+        auth_key="test-uh-secret",
+        transport=httpx.MockTransport(lambda _: httpx.Response(429, json={})),
+    )
+    res_rl = check_url_threat_intel(
+        ascii_host="rl.example",
+        url_fingerprint="fp-uh-4",
+        provider_override=uh_rl,
+    )
+    assert res_rl.checked is False
+    assert res_rl.status == "degraded"
+
+    # Timeout -> unavailable
+    def uh_timeout(_: httpx.Request) -> httpx.Response:
+        raise httpx.ReadTimeout("timed out")
+
+    uh_to = UrlhausProvider(
+        auth_key="test-uh-secret",
+        max_retries=0,
+        transport=httpx.MockTransport(uh_timeout),
+    )
+    res_to = check_url_threat_intel(
+        ascii_host="to.example",
+        url_fingerprint="fp-uh-5",
+        provider_override=uh_to,
+    )
+    assert res_to.checked is False
+    assert res_to.status == "unavailable"

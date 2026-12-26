@@ -339,6 +339,166 @@ class GoogleWebRiskProvider(ScamThreatIntelProvider):
         )
 
 
+class UrlhausProvider(ScamThreatIntelProvider):
+    """abuse.ch URLhaus Community API (POST /v1/url/) using Auth-Key header and form data."""
+
+    provider_id = "urlhaus_community"
+    is_synthetic = False
+
+    def __init__(
+        self,
+        *,
+        auth_key: str,
+        endpoint_url: str = "https://urlhaus-api.abuse.ch/v1/url/",
+        timeout_seconds: float = 3.0,
+        max_retries: int = 1,
+        transport: httpx.BaseTransport | None = None,
+    ) -> None:
+        self.auth_key = auth_key.strip()
+        self.endpoint_url = endpoint_url.strip()
+        self.timeout_seconds = timeout_seconds
+        self.max_retries = max_retries
+        self.transport = transport
+
+    def lookup(
+        self, *, ascii_host: str, url_fingerprint: str, canonical_url: str | None = None
+    ) -> ThreatIntelSummary:
+        _ = url_fingerprint[:16]
+        now = datetime.now(UTC)
+        if not self.auth_key or not self.endpoint_url:
+            return ThreatIntelSummary(
+                checked=False,
+                status="unavailable",
+                matches=0,
+                provider_ids=(self.provider_id,),
+                matched_reasons=(),
+                is_synthetic=False,
+                checked_at=now,
+            )
+
+        validate_outbound_endpoint(
+            self.endpoint_url,
+            allowed_hosts=frozenset({"urlhaus-api.abuse.ch"}),
+        )
+        target_uri = canonical_url or f"https://{ascii_host}/"
+        headers = {
+            "Auth-Key": self.auth_key,
+            "Accept": "application/json",
+        }
+
+        last_exc: Exception | None = None
+        for _ in range(self.max_retries + 1):
+            try:
+                with httpx.Client(
+                    timeout=self.timeout_seconds,
+                    follow_redirects=False,
+                    transport=self.transport,
+                ) as client:
+                    resp = client.post(
+                        self.endpoint_url,
+                        data={"url": target_uri},
+                        headers=headers,
+                    )
+                if resp.status_code in {401, 403}:
+                    logger.warning("URLhaus authentication failed status=%s", resp.status_code)
+                    return ThreatIntelSummary(
+                        checked=False,
+                        status="unavailable",
+                        matches=0,
+                        provider_ids=(self.provider_id,),
+                        matched_reasons=(),
+                        is_synthetic=False,
+                        checked_at=now,
+                    )
+                if resp.status_code == 429:
+                    logger.warning("URLhaus rate limit hit (HTTP 429)")
+                    return ThreatIntelSummary(
+                        checked=False,
+                        status="degraded",
+                        matches=0,
+                        provider_ids=(self.provider_id,),
+                        matched_reasons=(),
+                        is_synthetic=False,
+                        checked_at=now,
+                    )
+                if resp.status_code >= 400:
+                    logger.warning("URLhaus lookup error status=%s", resp.status_code)
+                    return ThreatIntelSummary(
+                        checked=False,
+                        status="unavailable",
+                        matches=0,
+                        provider_ids=(self.provider_id,),
+                        matched_reasons=(),
+                        is_synthetic=False,
+                        checked_at=now,
+                    )
+                data = resp.json()
+                if not isinstance(data, dict) or "query_status" not in data:
+                    return ThreatIntelSummary(
+                        checked=False,
+                        status="unavailable",
+                        matches=0,
+                        provider_ids=(self.provider_id,),
+                        matched_reasons=(),
+                        is_synthetic=False,
+                        checked_at=now,
+                    )
+                q_status = str(data.get("query_status") or "").lower()
+                if q_status == "ok":
+                    threat = str(data.get("threat") or "malware_download")
+                    url_status = str(data.get("url_status") or "unknown")
+                    return ThreatIntelSummary(
+                        checked=True,
+                        status="completed",
+                        matches=1,
+                        provider_ids=(self.provider_id,),
+                        matched_reasons=(
+                            f"URLhaus confirmed malware URL (threat={threat}, status={url_status}).",
+                        ),
+                        is_synthetic=False,
+                        cache_hit=False,
+                        checked_at=now,
+                        freshness_seconds=0,
+                    )
+                if q_status == "no_results":
+                    return ThreatIntelSummary(
+                        checked=True,
+                        status="completed",
+                        matches=0,
+                        provider_ids=(self.provider_id,),
+                        matched_reasons=(),
+                        is_synthetic=False,
+                        cache_hit=False,
+                        checked_at=now,
+                        freshness_seconds=0,
+                    )
+                return ThreatIntelSummary(
+                    checked=False,
+                    status="unavailable",
+                    matches=0,
+                    provider_ids=(self.provider_id,),
+                    matched_reasons=(),
+                    is_synthetic=False,
+                    checked_at=now,
+                )
+            except (httpx.TimeoutException, httpx.HTTPError, ValueError) as exc:
+                last_exc = exc
+
+        logger.warning(
+            "URLhaus lookup failed (%s)",
+            type(last_exc).__name__ if last_exc else "UnknownError",
+        )
+        return ThreatIntelSummary(
+            checked=False,
+            status="unavailable",
+            matches=0,
+            provider_ids=(self.provider_id,),
+            matched_reasons=(),
+            is_synthetic=False,
+            checked_at=now,
+        )
+
+
 class _ThreatIntelCacheAndLimiter:
     def __init__(self) -> None:
         self._lock = threading.Lock()
@@ -425,7 +585,14 @@ def check_url_threat_intel(
 
     if provider_override is not None:
         provider = provider_override
-    elif settings.web_risk_enabled:
+    elif settings.urlhaus_enabled and settings.env != "test":
+        provider = UrlhausProvider(
+            auth_key=settings.urlhaus_auth_key.get_secret_value(),
+            endpoint_url=settings.urlhaus_endpoint,
+            timeout_seconds=settings.urlhaus_timeout_seconds,
+            max_retries=settings.scam_threat_intel_max_retries,
+        )
+    elif settings.web_risk_enabled and settings.env != "test":
         provider = GoogleWebRiskProvider(
             api_key=settings.web_risk_api_key.get_secret_value(),
             endpoint_url=settings.web_risk_endpoint,

@@ -97,9 +97,10 @@ def create_app() -> FastAPI:
     @app.get("/.well-known/assetlinks.json", include_in_schema=False)
     def android_assetlinks() -> list[dict[str, object]]:
         """Digital Asset Links manifest for Android Credential Manager passkeys."""
+        current_settings = get_settings()
         fingerprints = [
             fp.strip()
-            for fp in settings.android_sha256_fingerprints.split(",")
+            for fp in current_settings.android_sha256_fingerprints.split(",")
             if fp.strip()
         ]
         if not fingerprints:
@@ -112,7 +113,7 @@ def create_app() -> FastAPI:
                 ],
                 "target": {
                     "namespace": "android_app",
-                    "package_name": settings.android_package_name,
+                    "package_name": current_settings.android_package_name,
                     "sha256_cert_fingerprints": fingerprints,
                 },
             }

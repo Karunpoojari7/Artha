@@ -312,12 +312,17 @@ def analyze_url_scan(
         for s in lex.signals
     ]
     for reason in intel.matched_reasons:
+        is_malware_feed = "urlhaus" in reason.lower() or "malware" in reason.lower()
         evidence.append(
             EvidenceItem(
                 code="THREAT_INTEL_MATCH",
                 category="threat_intel",
                 severity="critical",
-                title="Matched threat-intelligence phishing feed",
+                title=(
+                    "Matched URLhaus malware-distribution intelligence"
+                    if is_malware_feed
+                    else "Matched threat-intelligence feed"
+                ),
                 evidence=reason,
                 weight=45,
                 rule_version=RULESET_VERSION,
@@ -343,7 +348,13 @@ def analyze_url_scan(
         cache_hit=intel.cache_hit,
         freshness_seconds=intel.freshness_seconds,
     )
-    scam_cat = "credential_phishing" if (evidence or intel.matches > 0) else "unclassified"
+    has_urlhaus_match = intel.matches > 0 and any("urlhaus" in r.lower() for r in intel.matched_reasons)
+    if has_urlhaus_match and not lex.signals:
+        scam_cat = "malware_distribution"
+    elif evidence or intel.matches > 0:
+        scam_cat = "credential_phishing"
+    else:
+        scam_cat = "unclassified"
     return _persist_and_build_response(
         db,
         user=user,
@@ -466,12 +477,17 @@ def analyze_message_scan(
             intel_providers.update(intel.provider_ids)
         total_intel_matches += intel.matches
         for reason in intel.matched_reasons:
+            is_malware_feed = "urlhaus" in reason.lower() or "malware" in reason.lower()
             evidence.append(
                 EvidenceItem(
                     code="THREAT_INTEL_MATCH",
                     category="threat_intel",
                     severity="critical",
-                    title="Embedded URL matched threat-intelligence feed",
+                    title=(
+                        "Embedded URL matched URLhaus malware-distribution intelligence"
+                        if is_malware_feed
+                        else "Embedded URL matched threat-intelligence feed"
+                    ),
                     evidence=reason,
                     weight=45,
                 )
