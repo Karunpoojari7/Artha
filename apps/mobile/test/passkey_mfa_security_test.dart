@@ -529,7 +529,7 @@ void main() {
       }
       if (req.url.path.endsWith('/auth/mobile/google/callback')) {
         final body = jsonDecode(req.body) as Map<String, dynamic>;
-        expect(body['redirect_uri'], 'in.artha.mobile://auth/google/callback');
+        expect(body['redirect_uri'], 'http://127.0.0.1:3000/auth/google/callback');
         expect(body['binding_secret'], 'bind-sec-1234567890');
         return http.Response(
           jsonEncode({
@@ -555,7 +555,7 @@ void main() {
     );
 
     final startRes = await auth.startGoogleOidc();
-    expect(requestedRedirectUri, 'in.artha.mobile://auth/google/callback');
+    expect(requestedRedirectUri, 'http://127.0.0.1:3000/auth/google/callback');
     expect(startRes['binding_secret'], 'bind-sec-1234567890');
 
     final mfa = await auth.completeGoogleOidc(

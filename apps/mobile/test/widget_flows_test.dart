@@ -94,8 +94,9 @@ void main() {
     await tester.pumpAndSettle();
 
     // Google OIDC unconfigured check
-    await tester.ensureVisible(find.text('Continue with Google (PKCE)'));
-    await tester.tap(find.text('Continue with Google (PKCE)'));
+    expect(find.text('Mobile OTP'), findsNothing);
+    await tester.ensureVisible(find.text('Continue with Google'));
+    await tester.tap(find.text('Continue with Google'));
     await tester.pumpAndSettle();
     expect(find.text('Google sign-in is not configured on this server.'), findsOneWidget);
 
