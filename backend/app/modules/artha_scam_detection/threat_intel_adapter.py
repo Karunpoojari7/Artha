@@ -47,15 +47,19 @@ class ScamThreatIntelProvider(ABC):
     is_synthetic: bool
 
     @abstractmethod
-    def lookup(self, *, ascii_host: str, url_fingerprint: str) -> ThreatIntelSummary:
-        """Query threat intelligence using minimal host/fingerprint data."""
+    def lookup(
+        self, *, ascii_host: str, url_fingerprint: str, canonical_url: str | None = None
+    ) -> ThreatIntelSummary:
+        """Query threat intelligence using minimal host/fingerprint or canonical URL."""
 
 
 class SyntheticMockThreatIntelProvider(ScamThreatIntelProvider):
     provider_id = "artha_synthetic_url_rep"
     is_synthetic = True
 
-    def lookup(self, *, ascii_host: str, url_fingerprint: str) -> ThreatIntelSummary:
+    def lookup(
+        self, *, ascii_host: str, url_fingerprint: str, canonical_url: str | None = None
+    ) -> ThreatIntelSummary:
         _ = url_fingerprint[:16]
         now = datetime.now(UTC)
         if ascii_host in _SYNTHETIC_MALICIOUS_HOSTS:
@@ -106,7 +110,9 @@ class HttpThreatIntelProvider(ScamThreatIntelProvider):
         self.max_retries = max_retries
         self.transport = transport
 
-    def lookup(self, *, ascii_host: str, url_fingerprint: str) -> ThreatIntelSummary:
+    def lookup(
+        self, *, ascii_host: str, url_fingerprint: str, canonical_url: str | None = None
+    ) -> ThreatIntelSummary:
         now = datetime.now(UTC)
         if not self.api_key or not self.endpoint_url:
             return ThreatIntelSummary(
@@ -197,6 +203,142 @@ class HttpThreatIntelProvider(ScamThreatIntelProvider):
         )
 
 
+class GoogleWebRiskProvider(ScamThreatIntelProvider):
+    """Google Web Risk Lookup API (uris:search) provider using X-Goog-Api-Key header."""
+
+    provider_id = "google_web_risk"
+    is_synthetic = False
+    _DEFAULT_THREAT_TYPES = ("MALWARE", "SOCIAL_ENGINEERING", "UNWANTED_SOFTWARE")
+
+    def __init__(
+        self,
+        *,
+        api_key: str,
+        endpoint_url: str = "https://webrisk.googleapis.com/v1/uris:search",
+        timeout_seconds: float = 3.0,
+        max_retries: int = 1,
+        transport: httpx.BaseTransport | None = None,
+    ) -> None:
+        self.api_key = api_key.strip()
+        self.endpoint_url = endpoint_url.strip()
+        self.timeout_seconds = timeout_seconds
+        self.max_retries = max_retries
+        self.transport = transport
+
+    def lookup(
+        self, *, ascii_host: str, url_fingerprint: str, canonical_url: str | None = None
+    ) -> ThreatIntelSummary:
+        _ = url_fingerprint[:16]
+        now = datetime.now(UTC)
+        if not self.api_key or not self.endpoint_url:
+            return ThreatIntelSummary(
+                checked=False,
+                status="unavailable",
+                matches=0,
+                provider_ids=(self.provider_id,),
+                matched_reasons=(),
+                is_synthetic=False,
+                checked_at=now,
+            )
+
+        validate_outbound_endpoint(
+            self.endpoint_url,
+            allowed_hosts=frozenset({"webrisk.googleapis.com"}),
+        )
+        target_uri = canonical_url or f"https://{ascii_host}/"
+        params: list[tuple[str, str]] = [("uri", target_uri)]
+        for tt in self._DEFAULT_THREAT_TYPES:
+            params.append(("threatTypes", tt))
+        headers = {
+            "X-Goog-Api-Key": self.api_key,
+            "Accept": "application/json",
+        }
+
+        last_exc: Exception | None = None
+        for _ in range(self.max_retries + 1):
+            try:
+                with httpx.Client(
+                    timeout=self.timeout_seconds,
+                    follow_redirects=False,
+                    transport=self.transport,
+                ) as client:
+                    resp = client.get(self.endpoint_url, params=params, headers=headers)
+                if resp.status_code == 429:
+                    logger.warning("Google Web Risk quota/rate-limit hit (HTTP 429)")
+                    return ThreatIntelSummary(
+                        checked=False,
+                        status="degraded",
+                        matches=0,
+                        provider_ids=(self.provider_id,),
+                        matched_reasons=(),
+                        is_synthetic=False,
+                        checked_at=now,
+                    )
+                if resp.status_code >= 400:
+                    logger.warning("Google Web Risk lookup error status=%s", resp.status_code)
+                    return ThreatIntelSummary(
+                        checked=False,
+                        status="unavailable",
+                        matches=0,
+                        provider_ids=(self.provider_id,),
+                        matched_reasons=(),
+                        is_synthetic=False,
+                        checked_at=now,
+                    )
+                data = resp.json()
+                if not isinstance(data, dict):
+                    return ThreatIntelSummary(
+                        checked=False,
+                        status="unavailable",
+                        matches=0,
+                        provider_ids=(self.provider_id,),
+                        matched_reasons=(),
+                        is_synthetic=False,
+                        checked_at=now,
+                    )
+                threat = data.get("threat")
+                if isinstance(threat, dict) and threat.get("threatTypes"):
+                    types = ", ".join(str(t) for t in threat["threatTypes"])
+                    return ThreatIntelSummary(
+                        checked=True,
+                        status="completed",
+                        matches=1,
+                        provider_ids=(self.provider_id,),
+                        matched_reasons=(f"Google Web Risk confirmed threat: {types}",),
+                        is_synthetic=False,
+                        cache_hit=False,
+                        checked_at=now,
+                        freshness_seconds=0,
+                    )
+                return ThreatIntelSummary(
+                    checked=True,
+                    status="completed",
+                    matches=0,
+                    provider_ids=(self.provider_id,),
+                    matched_reasons=(),
+                    is_synthetic=False,
+                    cache_hit=False,
+                    checked_at=now,
+                    freshness_seconds=0,
+                )
+            except (httpx.TimeoutException, httpx.HTTPError, ValueError) as exc:
+                last_exc = exc
+
+        logger.warning(
+            "Google Web Risk lookup failed (%s)",
+            type(last_exc).__name__ if last_exc else "UnknownError",
+        )
+        return ThreatIntelSummary(
+            checked=False,
+            status="unavailable",
+            matches=0,
+            provider_ids=(self.provider_id,),
+            matched_reasons=(),
+            is_synthetic=False,
+            checked_at=now,
+        )
+
+
 class _ThreatIntelCacheAndLimiter:
     def __init__(self) -> None:
         self._lock = threading.Lock()
@@ -251,6 +393,7 @@ def check_url_threat_intel(
     *,
     ascii_host: str,
     url_fingerprint: str,
+    canonical_url: str | None = None,
     include_threat_intel: bool = True,
     external_endpoint: str | None = None,
     provider_override: ScamThreatIntelProvider | None = None,
@@ -282,6 +425,13 @@ def check_url_threat_intel(
 
     if provider_override is not None:
         provider = provider_override
+    elif settings.web_risk_enabled:
+        provider = GoogleWebRiskProvider(
+            api_key=settings.web_risk_api_key.get_secret_value(),
+            endpoint_url=settings.web_risk_endpoint,
+            timeout_seconds=settings.web_risk_timeout_seconds,
+            max_retries=settings.scam_threat_intel_max_retries,
+        )
     elif settings.scam_threat_intel_provider == "http":
         provider = HttpThreatIntelProvider(
             endpoint_url=settings.scam_threat_intel_endpoint,
@@ -319,7 +469,11 @@ def check_url_threat_intel(
             checked_at=datetime.now(UTC),
         )
 
-    result = provider.lookup(ascii_host=ascii_host, url_fingerprint=url_fingerprint)
+    result = provider.lookup(
+        ascii_host=ascii_host,
+        url_fingerprint=url_fingerprint,
+        canonical_url=canonical_url,
+    )
 
     if result.status == "completed":
         _provider_cache.set_cached(cache_key, result)
