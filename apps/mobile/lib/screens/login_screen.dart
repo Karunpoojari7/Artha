@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/auth_controller.dart';
@@ -6,7 +7,7 @@ import '../widgets/artha_logo.dart';
 import 'mfa_challenge_screen.dart';
 import 'otp_verification_screen.dart';
 
-enum _AuthMethod { password, emailOtp, mobileOtp }
+enum _AuthMethod { password, emailOtp }
 
 class LoginScreen extends StatefulWidget {
   final AuthController auth;
@@ -22,22 +23,87 @@ class _LoginScreenState extends State<LoginScreen> {
   final _identifierCtrl = TextEditingController();
   final _passwordCtrl = TextEditingController();
   final _emailOtpCtrl = TextEditingController();
-  final _mobileOtpCtrl = TextEditingController();
   final _recoveryCodeCtrl = TextEditingController();
 
   bool _submitting = false;
   bool _passkeyLoading = false;
   bool _googleLoading = false;
   bool _showRecovery = false;
+  bool _obscurePassword = true;
   String? _error;
   String? _googleStatus;
+  String? _pendingGoogleBindingSecret;
+
+  static const _oauthChannel = MethodChannel('in.artha.mobile/oauth');
+
+  @override
+  void initState() {
+    super.initState();
+    _oauthChannel.setMethodCallHandler((call) async {
+      if (call.method == 'onOAuthCallback') {
+        final uriStr = call.arguments?.toString() ?? '';
+        await _handleGoogleCallbackUri(uriStr);
+      }
+    });
+  }
+
+  Future<void> _handleGoogleCallbackUri(String uriStr) async {
+    final uri = Uri.tryParse(uriStr);
+    if (uri == null || !mounted) return;
+    final oauthError = uri.queryParameters['error'];
+    if (oauthError != null && oauthError.isNotEmpty) {
+      setState(() {
+        _googleLoading = false;
+        _googleStatus = null;
+        _error = 'Google sign-in was cancelled or denied.';
+      });
+      return;
+    }
+    final code = uri.queryParameters['code'];
+    final state = uri.queryParameters['state'];
+    final bindingSecret = _pendingGoogleBindingSecret;
+    if (code == null || state == null || bindingSecret == null) {
+      setState(() {
+        _googleLoading = false;
+        _googleStatus = null;
+        _error = 'Missing Google authorization code or binding secret.';
+      });
+      return;
+    }
+    setState(() {
+      _googleLoading = true;
+      _error = null;
+      _googleStatus = 'Completing Google sign-in...';
+    });
+    try {
+      final mfa = await widget.auth.completeGoogleOidc(
+        code: code,
+        state: state,
+        bindingSecret: bindingSecret,
+      );
+      _pendingGoogleBindingSecret = null;
+      if (!mounted) return;
+      if (mfa != null) {
+        await _openMfaChallenge(mfa, null);
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _googleStatus = null;
+          _error = mapMobileAuthError(e);
+        });
+      }
+    } finally {
+      if (mounted) setState(() => _googleLoading = false);
+    }
+  }
 
   @override
   void dispose() {
+    _oauthChannel.setMethodCallHandler(null);
     _identifierCtrl.dispose();
     _passwordCtrl.dispose();
     _emailOtpCtrl.dispose();
-    _mobileOtpCtrl.dispose();
     _recoveryCodeCtrl.dispose();
     super.dispose();
   }
@@ -82,7 +148,7 @@ class _LoginScreenState extends State<LoginScreen> {
     final id = _identifierCtrl.text.trim();
     final pw = _passwordCtrl.text;
     if (id.isEmpty || pw.isEmpty) {
-      setState(() => _error = 'Enter both your email/phone identifier and password.');
+      setState(() => _error = 'Enter both your email address and password.');
       return;
     }
     setState(() {
@@ -166,39 +232,6 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
-  Future<void> _submitMobileOtp() async {
-    final phone = _mobileOtpCtrl.text.trim();
-    if (phone.length < 10) {
-      setState(() => _error = 'Enter a valid 10-digit mobile number.');
-      return;
-    }
-    setState(() {
-      _submitting = true;
-      _error = null;
-    });
-    try {
-      final res = await widget.auth.requestPhoneOtp(phone);
-      if (!mounted) return;
-      final cooldown = (res['resend_cooldown_seconds'] as num?)?.toInt() ?? 45;
-      await Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          builder: (_) => OtpVerificationScreen(
-            auth: widget.auth,
-            channel: OtpChannel.phone,
-            identifier: phone,
-            initialCooldownSeconds: cooldown,
-          ),
-        ),
-      );
-    } catch (e) {
-      if (mounted) {
-        setState(() => _error = mapMobileAuthError(e));
-      }
-    } finally {
-      if (mounted) setState(() => _submitting = false);
-    }
-  }
-
   Future<void> _handleGoogleSignIn() async {
     setState(() {
       _googleLoading = true;
@@ -209,11 +242,25 @@ class _LoginScreenState extends State<LoginScreen> {
       final res = await widget.auth.startGoogleOidc();
       if (!mounted) return;
       final url = res['authorization_url']?.toString() ?? '';
-      setState(() {
-        _googleStatus = url.isNotEmpty
-            ? 'Google PKCE session initialized. Complete sign-in in browser: $url'
-            : 'Google OIDC authorization ready.';
-      });
+      _pendingGoogleBindingSecret = res['binding_secret']?.toString();
+      if (url.isNotEmpty) {
+        try {
+          await _oauthChannel.invokeMethod('launchUrl', url);
+          if (!mounted) return;
+          setState(() {
+            _googleStatus = 'Opening Google sign-in in your browser...';
+          });
+        } on MissingPluginException {
+          if (!mounted) return;
+          setState(() {
+            _googleStatus = 'Google sign-in ready.';
+          });
+        }
+      } else {
+        setState(() {
+          _googleStatus = 'Google OIDC authorization ready.';
+        });
+      }
     } catch (e) {
       if (mounted) {
         setState(() => _error = mapMobileAuthError(e));
@@ -294,21 +341,14 @@ class _LoginScreenState extends State<LoginScreen> {
                             label: Text('Password',
                                 maxLines: 1,
                                 softWrap: false,
-                                style: TextStyle(fontSize: 12)),
+                                style: TextStyle(fontSize: 13)),
                           ),
                           ButtonSegment(
                             value: _AuthMethod.emailOtp,
                             label: Text('Email OTP',
                                 maxLines: 1,
                                 softWrap: false,
-                                style: TextStyle(fontSize: 12)),
-                          ),
-                          ButtonSegment(
-                            value: _AuthMethod.mobileOtp,
-                            label: Text('Mobile OTP',
-                                maxLines: 1,
-                                softWrap: false,
-                                style: TextStyle(fontSize: 12)),
+                                style: TextStyle(fontSize: 13)),
                           ),
                         ],
                         selected: {_method},
@@ -325,16 +365,28 @@ class _LoginScreenState extends State<LoginScreen> {
                         TextField(
                           controller: _identifierCtrl,
                           decoration: const InputDecoration(
-                            labelText: 'Email or Phone Identifier',
-                            hintText: 'analyst@artha.in',
+                            labelText: 'Email Address',
+                            hintText: 'you@example.com',
                           ),
                           keyboardType: TextInputType.emailAddress,
                         ),
                         const SizedBox(height: 12),
                         TextField(
                           controller: _passwordCtrl,
-                          decoration: const InputDecoration(labelText: 'Password'),
-                          obscureText: true,
+                          decoration: InputDecoration(
+                            labelText: 'Password',
+                            suffixIcon: IconButton(
+                              icon: Icon(
+                                _obscurePassword
+                                    ? Icons.visibility_outlined
+                                    : Icons.visibility_off_outlined,
+                              ),
+                              tooltip: _obscurePassword ? 'Show password' : 'Hide password',
+                              onPressed: () =>
+                                  setState(() => _obscurePassword = !_obscurePassword),
+                            ),
+                          ),
+                          obscureText: _obscurePassword,
                         ),
                         const SizedBox(height: 16),
                         ElevatedButton(
@@ -377,7 +429,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             label: const Text('Recover Account & Revoke Lost Passkeys'),
                           ),
                         ],
-                      ] else if (_method == _AuthMethod.emailOtp) ...[
+                      ] else ...[
                         TextField(
                           controller: _emailOtpCtrl,
                           decoration: const InputDecoration(
@@ -390,20 +442,6 @@ class _LoginScreenState extends State<LoginScreen> {
                         ElevatedButton(
                           onPressed: _submitting ? null : _submitEmailOtp,
                           child: Text(_submitting ? 'Sending...' : 'Send Email OTP'),
-                        ),
-                      ] else ...[
-                        TextField(
-                          controller: _mobileOtpCtrl,
-                          decoration: const InputDecoration(
-                            labelText: 'Mobile Number (+91)',
-                            hintText: '9876543210',
-                          ),
-                          keyboardType: TextInputType.phone,
-                        ),
-                        const SizedBox(height: 16),
-                        ElevatedButton(
-                          onPressed: _submitting ? null : _submitMobileOtp,
-                          child: Text(_submitting ? 'Sending...' : 'Send Mobile OTP'),
                         ),
                       ],
                       if (_error != null) ...[
@@ -460,13 +498,42 @@ class _LoginScreenState extends State<LoginScreen> {
                         ],
                       ),
                       const SizedBox(height: 14),
-                      OutlinedButton.icon(
+                      OutlinedButton(
+                        style: OutlinedButton.styleFrom(
+                          backgroundColor: const Color(0xFFF4F8FF),
+                          side: const BorderSide(color: Color(0xFF93C5FD), width: 1.4),
+                          padding: const EdgeInsets.symmetric(vertical: 13, horizontal: 16),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
                         onPressed: _googleLoading ? null : _handleGoogleSignIn,
-                        icon: const Icon(Icons.account_circle_outlined),
-                        label: Text(
-                          _googleLoading
-                              ? 'Checking Google OIDC...'
-                              : 'Continue with Google (PKCE)',
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Container(
+                              width: 24,
+                              height: 24,
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                shape: BoxShape.circle,
+                                border: Border.all(color: const Color(0xFFDBEAFE)),
+                              ),
+                              padding: const EdgeInsets.all(4),
+                              child: const _GoogleGIcon(),
+                            ),
+                            const SizedBox(width: 10),
+                            Text(
+                              _googleLoading
+                                  ? 'Connecting to Google...'
+                                  : 'Continue with Google',
+                              style: const TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w700,
+                                color: ArthaColors.navy,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                       const SizedBox(height: 14),
@@ -488,4 +555,60 @@ class _LoginScreenState extends State<LoginScreen> {
       ),
     );
   }
+}
+
+class _GoogleGIcon extends StatelessWidget {
+  const _GoogleGIcon();
+
+  @override
+  Widget build(BuildContext context) {
+    return CustomPaint(
+      painter: _GoogleGPainter(),
+      size: const Size(16, 16),
+    );
+  }
+}
+
+class _GoogleGPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final stroke = size.width * 0.22;
+    final rect = Rect.fromLTWH(
+      stroke / 2,
+      stroke / 2,
+      size.width - stroke,
+      size.height - stroke,
+    );
+    final paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = stroke
+      ..strokeCap = StrokeCap.butt;
+
+    // Red top arc
+    paint.color = const Color(0xFFEA4335);
+    canvas.drawArc(rect, -2.55, 1.85, false, paint);
+    // Yellow left arc
+    paint.color = const Color(0xFFFBBC05);
+    canvas.drawArc(rect, 2.35, 1.38, false, paint);
+    // Green bottom arc
+    paint.color = const Color(0xFF34A853);
+    canvas.drawArc(rect, 0.72, 1.65, false, paint);
+    // Blue right arc
+    paint.color = const Color(0xFF4285F4);
+    canvas.drawArc(rect, -0.1, 0.85, false, paint);
+
+    // Blue horizontal bar
+    final barPaint = Paint()
+      ..color = const Color(0xFF4285F4)
+      ..strokeWidth = stroke
+      ..strokeCap = StrokeCap.round;
+    canvas.drawLine(
+      Offset(size.width * 0.52, size.height * 0.5),
+      Offset(size.width * 0.9, size.height * 0.5),
+      barPaint,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
