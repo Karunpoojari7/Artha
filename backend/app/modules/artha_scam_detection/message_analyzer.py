@@ -64,6 +64,8 @@ def detect_message_language(text: str) -> tuple[str, bool]:
     total = latin + devanagari + kannada + other_alpha
     if total == 0:
         return "unknown", True
+    if latin >= 5 and (devanagari >= 3 or kannada >= 3):
+        return "mixed", False
     if kannada > latin and kannada >= devanagari:
         return "kn", False
     if devanagari > latin and devanagari >= kannada:
