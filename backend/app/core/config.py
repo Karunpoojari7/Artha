@@ -128,6 +128,8 @@ class Settings(BaseSettings):
     webauthn_rp_name: str = "ARTHA"
     webauthn_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
     webauthn_challenge_ttl_seconds: int = 300
+    android_package_name: str = "in.artha.mobile.artha_mobile"
+    android_sha256_fingerprints: str = ""
     totp_encryption_key: SecretStr = Field(
         default=SecretStr("CHANGE_ME_LOCAL_DEV_ONLY_TOTP_AES_KEY_32"),
         repr=False,
@@ -168,6 +170,10 @@ class Settings(BaseSettings):
     scam_threat_intel_cache_ttl_seconds: int = 300
     scam_threat_intel_rate_limit_per_min: int = 60
     scam_threat_intel_max_retries: int = 1
+    web_risk_enabled: bool = False
+    web_risk_api_key: SecretStr = Field(default=SecretStr(""), repr=False)
+    web_risk_endpoint: str = "https://webrisk.googleapis.com/v1/uris:search"
+    web_risk_timeout_seconds: float = 3.0
 
     @property
     def scam_threat_intel_allowed_host_set(self) -> frozenset[str]:
