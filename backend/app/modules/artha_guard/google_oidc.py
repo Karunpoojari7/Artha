@@ -36,7 +36,11 @@ def _pkce_challenge(verifier: str) -> str:
 
 
 def start_google_oidc(
-    db: Session, *, redirect_uri: str, browser_binding_hash: str | None = None
+    db: Session,
+    *,
+    redirect_uri: str,
+    browser_binding_hash: str | None = None,
+    state_prefix: str = "",
 ) -> dict[str, str]:
     """Initiate Google OIDC Authorization Code Flow with PKCE, state, and nonce."""
     settings = get_settings()
@@ -53,7 +57,7 @@ def start_google_oidc(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
         )
 
-    state = secrets.token_urlsafe(32)
+    state = f"{state_prefix}{secrets.token_urlsafe(32)}"
     nonce = secrets.token_urlsafe(32)
     verifier = secrets.token_urlsafe(64)
     now = datetime.now(UTC)
