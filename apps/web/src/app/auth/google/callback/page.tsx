@@ -9,6 +9,8 @@ import { MfaChallengeStep } from "@/components/MfaChallengeStep";
 import { useAuth } from "@/lib/auth-context";
 import { apiRequest, ApiError } from "@/lib/api";
 
+const processedOAuthCallbacks = new Set<string>();
+
 export default function GoogleCallbackPage() {
   const { completeTokenLogin, completeMfaLogin } = useAuth();
   const router = useRouter();
@@ -34,6 +36,12 @@ export default function GoogleCallbackPage() {
       );
       return;
     }
+
+    const callbackKey = `${state}:${code}`;
+    if (processedOAuthCallbacks.has(callbackKey)) {
+      return;
+    }
+    processedOAuthCallbacks.add(callbackKey);
 
     const redirectUri = `${window.location.origin}/auth/google/callback`;
     apiRequest<{
@@ -72,6 +80,15 @@ export default function GoogleCallbackPage() {
         }
       })
       .catch((err) => {
+        if (
+          err instanceof ApiError &&
+          err.code === "OIDC_BROWSER_BINDING_MISSING" &&
+          state.startsWith("mob_")
+        ) {
+          const mobileDeepLink = `in.artha.mobile://auth/google/callback?code=${encodeURIComponent(code)}&state=${encodeURIComponent(state)}`;
+          window.location.replace(mobileDeepLink);
+          return;
+        }
         setError(
           err instanceof ApiError
             ? err.message
