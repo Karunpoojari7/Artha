@@ -396,6 +396,13 @@ def google_oidc_callback(
     return _finalize_browser_token_response(response, outcome)
 
 
+_ALLOWED_MOBILE_REDIRECT_PREFIXES = (
+    "in.artha.mobile://",
+    "http://127.0.0.1:3000/auth/google/callback",
+    "http://localhost:3000/auth/google/callback",
+)
+
+
 @auth_router.get("/mobile/google/start", response_model=MobileGoogleStartResponse)
 def mobile_google_oidc_start(
     request: Request,
@@ -404,15 +411,18 @@ def mobile_google_oidc_start(
 ) -> MobileGoogleStartResponse:
     client_ip = request.client.host if request.client else "unknown"
     auth_rate_limiter.check(f"google_start:{client_ip}")
-    if not redirect_uri.startswith("in.artha.mobile://"):
+    if not redirect_uri.startswith(_ALLOWED_MOBILE_REDIRECT_PREFIXES):
         raise ArthaError(
             code="INVALID_REDIRECT_URI",
-            message="Mobile Google sign-in requires the ARTHA Android custom-scheme redirect URI.",
+            message="Mobile Google sign-in requires an allowlisted mobile or localhost redirect URI.",
             status_code=status.HTTP_400_BAD_REQUEST,
         )
     bind_secret = secrets.token_urlsafe(32)
     res = start_google_oidc(
-        db, redirect_uri=redirect_uri, browser_binding_hash=_hash_oidc_bind(bind_secret)
+        db,
+        redirect_uri=redirect_uri,
+        browser_binding_hash=_hash_oidc_bind(bind_secret),
+        state_prefix="mob_",
     )
     return MobileGoogleStartResponse(**res, binding_secret=bind_secret)
 
@@ -428,10 +438,10 @@ def mobile_google_oidc_callback(
 ) -> TokenResponse | MfaChallengeResponse:
     client_ip = request.client.host if request.client else "unknown"
     auth_rate_limiter.check(f"google_callback:{client_ip}")
-    if not payload.redirect_uri.startswith("in.artha.mobile://"):
+    if not payload.redirect_uri.startswith(_ALLOWED_MOBILE_REDIRECT_PREFIXES):
         raise ArthaError(
             code="INVALID_REDIRECT_URI",
-            message="Mobile Google sign-in requires the ARTHA Android custom-scheme redirect URI.",
+            message="Mobile Google sign-in requires an allowlisted mobile or localhost redirect URI.",
             status_code=status.HTTP_400_BAD_REQUEST,
         )
     user = complete_google_oidc_user(
