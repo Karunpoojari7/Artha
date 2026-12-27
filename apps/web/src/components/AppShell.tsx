@@ -7,7 +7,6 @@ import {
   Activity,
   AlertOctagon,
   Bell,
-  Briefcase,
   ChevronDown,
   ChevronRight,
   Cpu,
