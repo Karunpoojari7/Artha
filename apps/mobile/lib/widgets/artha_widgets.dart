@@ -10,21 +10,35 @@ class StatusBadge extends StatelessWidget {
     final upper = value.toUpperCase();
     Color bg = const Color(0xFFF1F5F9);
     Color fg = const Color(0xFF334155);
-    if (upper == 'CRITICAL' || upper == 'ESCALATED' || upper == 'DEBIT') {
+    if (upper == 'CRITICAL' ||
+        upper == 'ESCALATED' ||
+        upper == 'DEBIT' ||
+        upper == 'HIGHLY_ANOMALOUS') {
       bg = const Color(0xFFFEF2F2);
       fg = const Color(0xFF991B1B);
-    } else if (upper == 'HIGH' || upper == 'REOPENED' || upper == 'IN_REVIEW') {
+    } else if (upper == 'HIGH' ||
+        upper == 'REOPENED' ||
+        upper == 'IN_REVIEW' ||
+        upper == 'ANOMALOUS' ||
+        upper == 'STALE') {
       bg = const Color(0xFFFFF7ED);
       fg = const Color(0xFF9A3412);
     } else if (upper == 'MEDIUM' || upper == 'IN_PROGRESS') {
       bg = const Color(0xFFFFFBEB);
       fg = const Color(0xFF92400E);
-    } else if (upper == 'RESOLVED' || upper == 'ACTIVE' || upper == 'CREDIT') {
+    } else if (upper == 'RESOLVED' ||
+        upper == 'ACTIVE' ||
+        upper == 'CREDIT' ||
+        upper == 'NORMAL' ||
+        upper == 'READY') {
       bg = const Color(0xFFECFDF5);
       fg = const Color(0xFF065F46);
-    } else if (upper == 'NEW' || upper == 'OPEN') {
+    } else if (upper == 'NEW' ||
+        upper == 'OPEN' ||
+        upper == 'BUILDING' ||
+        upper == 'INSUFFICIENT_DATA') {
       bg = const Color(0xFFEFF6FF);
-      fg = const Color(0xFF1E40AF);
+      fg = const Color(0xFF0B3D91);
     }
 
     return Container(

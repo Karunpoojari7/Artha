@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import '../core/auth_controller.dart';
 import '../core/format.dart';
 import '../widgets/artha_widgets.dart';
+import 'anomaly_tab_view.dart';
 
 class TransactionsIntelScreen extends StatefulWidget {
   final AuthController auth;
@@ -75,6 +76,7 @@ class _TransactionsIntelScreenState extends State<TransactionsIntelScreen> {
               ButtonSegment(value: 0, label: Text('Transactions')),
               ButtonSegment(value: 1, label: Text('SENTINEL')),
               ButtonSegment(value: 2, label: Text('INTEL')),
+              ButtonSegment(value: 3, label: Text('Anomalies')),
             ],
             selected: {_tab},
             onSelectionChanged: (s) => setState(() => _tab = s.first),
@@ -167,6 +169,13 @@ class _TransactionsIntelScreenState extends State<TransactionsIntelScreen> {
             ),
           );
         },
+      );
+    }
+
+    if (_tab == 3) {
+      return AnomalyTabView(
+        auth: widget.auth,
+        transactions: _transactions,
       );
     }
 

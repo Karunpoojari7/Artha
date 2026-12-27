@@ -55,6 +55,7 @@ const NAV_ITEMS = [
   { href: "/transactions", label: "Transactions", group: "Data", icon: Receipt, roles: ["customer", "analyst", "admin"] },
   { href: "/connect", label: "CONNECT Data", group: "Data", icon: Database, roles: ["customer", "analyst", "admin"] },
   { href: "/sentinel", label: "SENTINEL Risk", group: "Intelligence", icon: Activity, roles: ["customer", "analyst", "admin"] },
+  { href: "/anomalies", label: "Transaction Anomalies", group: "Intelligence", icon: Activity, roles: ["customer", "analyst", "admin"] },
   { href: "/trace", label: "TRACE Graph", group: "Intelligence", icon: GitFork, roles: ["customer", "analyst", "admin"] },
   { href: "/settings", label: "Settings", group: "System", icon: Settings, roles: ["customer", "analyst", "admin"] },
 ];

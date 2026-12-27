@@ -1,7 +1,12 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { AppShell } from "@/components/AppShell";
+import {
+  analyzeTransactionAnomaly,
+  formatAnomalyApiError,
+} from "@/lib/anomaly-api";
 import {
   InvestigationContextBar,
   useCaseQueryContext,
@@ -37,11 +42,13 @@ export default function TransactionsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [assessResult, setAssessResult] = useState<string | null>(null);
+  const [anomalyResult, setAnomalyResult] = useState<string | null>(null);
   const [relatedIntel, setRelatedIntel] = useState<string | null>(null);
 
   const inspectTransactionContext = async (tx: TransactionItem) => {
     setSelected(tx);
     setAssessResult(null);
+    setAnomalyResult(null);
     setRelatedIntel(null);
     if (!accessToken) return;
     try {
@@ -105,6 +112,24 @@ export default function TransactionsPage() {
       setAssessResult(
         err instanceof ApiError ? err.message : "Assessment failed."
       );
+    }
+  };
+
+  const triggerModel2Anomaly = async (txId: string) => {
+    if (!accessToken) return;
+    setAnomalyResult(null);
+    try {
+      const res = await analyzeTransactionAnomaly(accessToken, {
+        transaction_id: txId,
+        scope: "account",
+      });
+      const scoreLabel =
+        res.anomaly_score !== null ? `${res.anomaly_score}/100` : "No score";
+      setAnomalyResult(
+        `Model 2: ${res.status} (${scoreLabel}, baseline ${res.baseline_quality}) — ${res.summary_explanation}`
+      );
+    } catch (err) {
+      setAnomalyResult(formatAnomalyApiError(err, "Model 2 analysis failed."));
     }
   };
 
@@ -256,9 +281,29 @@ export default function TransactionsPage() {
                   Run SENTINEL Risk Assessment
                 </button>
 
+                <button
+                  type="button"
+                  onClick={() => void triggerModel2Anomaly(selected.id)}
+                  className="w-full rounded-md border border-[#0B3D91] bg-[#E8F6FF] px-3 py-2 text-xs font-medium text-[#0B3D91] hover:bg-[#DCE9F8]"
+                >
+                  Run Model 2 Anomaly Check
+                </button>
+
                 {assessResult ? (
                   <div className="rounded border border-blue-200 bg-blue-50 p-2.5 text-xs text-blue-900">
                     {assessResult}
+                  </div>
+                ) : null}
+
+                {anomalyResult ? (
+                  <div className="space-y-1.5 rounded border border-[#3BA7F2]/40 bg-[#E8F6FF] p-2.5 text-xs text-[#102344]">
+                    <p>{anomalyResult}</p>
+                    <Link
+                      href="/anomalies"
+                      className="inline-block font-semibold text-[#0B3D91] underline"
+                    >
+                      Open Transaction Anomalies Workspace
+                    </Link>
                   </div>
                 ) : null}
 
