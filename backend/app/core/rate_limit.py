@@ -73,22 +73,27 @@ class DistributedRateLimiter:
         try:
             import redis  # type: ignore[import-untyped]
 
-            client = redis.Redis.from_url(redis_url, socket_timeout=0.5, socket_connect_timeout=0.5)
-            now = time.time()
-            cutoff = now - self.window_seconds
-            rkey = f"artha:ratelimit:{key}"
-            pipe = client.pipeline()
-            pipe.zremrangebyscore(rkey, 0, cutoff)
-            pipe.zcard(rkey)
-            pipe.zadd(rkey, {f"{now}:{uuid.uuid4().hex}": now})
-            pipe.expire(rkey, self.window_seconds + 1)
-            _, count, _, _ = pipe.execute()
-            if int(count) >= self.max_requests:
-                raise ArthaError(
-                    code="RATE_LIMIT_EXCEEDED",
-                    message="Too many authentication attempts. Please retry later.",
-                    status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            try:
+                client = redis.Redis.from_url(
+                    redis_url, socket_timeout=0.5, socket_connect_timeout=0.5
                 )
+                now = time.time()
+                cutoff = now - self.window_seconds
+                rkey = f"artha:ratelimit:{key}"
+                pipe = client.pipeline()
+                pipe.zremrangebyscore(rkey, 0, cutoff)
+                pipe.zcard(rkey)
+                pipe.zadd(rkey, {f"{now}:{uuid.uuid4().hex}": now})
+                pipe.expire(rkey, self.window_seconds + 1)
+                _, count, _, _ = pipe.execute()
+                if int(count) >= self.max_requests:
+                    raise ArthaError(
+                        code="RATE_LIMIT_EXCEEDED",
+                        message="Too many authentication attempts. Please retry later.",
+                        status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                    )
+            except redis.exceptions.RedisError as exc:
+                raise OSError(str(exc)) from exc
         except ArthaError:
             raise
         except (OSError, ImportError, ValueError, RuntimeError) as exc:  # pragma: no cover - fallback when Redis daemon is absent

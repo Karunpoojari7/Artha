@@ -19,6 +19,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     Uuid,
+    text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
@@ -1522,6 +1523,154 @@ class ScamModelVersion(Base):
     url_model_version: Mapped[str | None] = mapped_column(String(64), nullable=True)
     message_model_version: Mapped[str | None] = mapped_column(String(64), nullable=True)
     status: Mapped[str] = mapped_column(String(24), nullable=False, default="active")
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utc_now
+    )
+
+
+class UserTransactionBaseline(Base):
+    __tablename__ = "user_transaction_baselines"
+    __table_args__ = (
+        UniqueConstraint(
+            "user_id", "scope_account_id", name="uq_user_tx_baseline_user_account"
+        ),
+        Index(
+            "uq_user_tx_baseline_user_wide",
+            "user_id",
+            unique=True,
+            postgresql_where=text("scope_account_id IS NULL"),
+            sqlite_where=text("scope_account_id IS NULL"),
+        ),
+        Index("idx_user_tx_baseline_user_status", "user_id", "baseline_status"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    scope_account_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("bank_accounts.id", ondelete="CASCADE"),
+        nullable=True,
+        index=True,
+    )
+    baseline_version: Mapped[str] = mapped_column(
+        String(32), nullable=False, default="m2-base-1.0"
+    )
+    window_days: Mapped[int] = mapped_column(Integer, nullable=False, default=90)
+    sample_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    baseline_status: Mapped[str] = mapped_column(
+        String(24), nullable=False, default="INSUFFICIENT_DATA", index=True
+    )
+    median_amount_minor: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
+    mad_amount_minor: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
+    p90_amount_minor: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
+    avg_daily_tx_count: Mapped[Decimal] = mapped_column(
+        Numeric(8, 2), nullable=False, default=Decimal("0.00")
+    )
+    active_hours_histogram: Mapped[dict[str, int]] = mapped_column(
+        JSONType, nullable=False, default=dict
+    )
+    channel_distribution: Mapped[dict[str, int]] = mapped_column(
+        JSONType, nullable=False, default=dict
+    )
+    known_counterparties_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    last_transaction_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    computed_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utc_now
+    )
+
+
+class TransactionAnomalyAnalysis(Base):
+    __tablename__ = "transaction_anomaly_analyses"
+    __table_args__ = (
+        CheckConstraint(
+            "anomaly_score IS NULL OR (anomaly_score >= 0 AND anomaly_score <= 100)",
+            name="ck_tx_anomaly_score_range",
+        ),
+        Index("idx_tx_anomaly_user_time", "user_id", "created_at"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    account_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("bank_accounts.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    transaction_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("transactions.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    baseline_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("user_transaction_baselines.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    status: Mapped[str] = mapped_column(String(32), nullable=False, index=True)
+    anomaly_score: Mapped[Decimal | None] = mapped_column(Numeric(5, 2), nullable=True)
+    confidence_level: Mapped[str] = mapped_column(String(24), nullable=False, default="low")
+    baseline_quality: Mapped[str] = mapped_column(String(24), nullable=False)
+    detection_method: Mapped[str] = mapped_column(
+        String(64), nullable=False, default="statistical_behavioral_v1"
+    )
+    model_version: Mapped[str] = mapped_column(String(64), nullable=False, default="m2-1.0.0")
+    baseline_version: Mapped[str] = mapped_column(
+        String(32), nullable=False, default="m2-base-1.0"
+    )
+    summary_explanation: Mapped[str] = mapped_column(Text, nullable=False)
+    limitations: Mapped[list[str]] = mapped_column(JSONType, nullable=False, default=list)
+    feature_snapshot: Mapped[dict[str, object]] = mapped_column(
+        JSONType, nullable=False, default=dict
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utc_now, index=True
+    )
+
+
+class TransactionAnomalyIndicator(Base):
+    __tablename__ = "transaction_anomaly_indicators"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    analysis_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("transaction_anomaly_analyses.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    indicator_code: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    category: Mapped[str] = mapped_column(String(32), nullable=False)
+    severity: Mapped[str] = mapped_column(String(24), nullable=False)
+    title: Mapped[str] = mapped_column(String(160), nullable=False)
+    explanation: Mapped[str] = mapped_column(Text, nullable=False)
+    evidence_json: Mapped[dict[str, object]] = mapped_column(
+        JSONType, nullable=False, default=dict
+    )
+    weight: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+
+
+class TransactionAnomalyFeedback(Base):
+    __tablename__ = "transaction_anomaly_feedback"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    analysis_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("transaction_anomaly_analyses.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    verdict: Mapped[str] = mapped_column(String(32), nullable=False, index=True)
+    notes_redacted: Mapped[str | None] = mapped_column(String(1000), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=utc_now
     )

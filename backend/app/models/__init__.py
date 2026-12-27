@@ -58,11 +58,15 @@ from app.models.base import (
     TraceGraphBuild,
     TraceRelationship,
     Transaction,
+    TransactionAnomalyAnalysis,
+    TransactionAnomalyFeedback,
+    TransactionAnomalyIndicator,
     User,
     UserAuthConsent,
     UserPasskey,
     UserRecoveryCode,
     UserTotpFactor,
+    UserTransactionBaseline,
 )
 
 __all__ = [
@@ -123,9 +127,13 @@ __all__ = [
     "TraceGraphBuild",
     "TraceRelationship",
     "Transaction",
+    "TransactionAnomalyAnalysis",
+    "TransactionAnomalyFeedback",
+    "TransactionAnomalyIndicator",
     "User",
     "UserAuthConsent",
     "UserPasskey",
     "UserRecoveryCode",
     "UserTotpFactor",
+    "UserTransactionBaseline",
 ]

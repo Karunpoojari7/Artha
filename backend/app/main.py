@@ -16,6 +16,7 @@ from app.core.observability import ops_metrics
 from app.core.security import SecurityHeadersMiddleware
 from app.models import User
 from app.modules.artha_alert.router import alerts_router, notifications_router
+from app.modules.artha_anomaly_detection.router import anomaly_detection_router
 from app.modules.artha_connect.router import (
     connections_router,
     consents_router,
@@ -165,6 +166,7 @@ def create_app() -> FastAPI:
     v1_router.include_router(intel_router)
     v1_router.include_router(scam_detection_router)
     v1_router.include_router(scam_analysis_router)
+    v1_router.include_router(anomaly_detection_router)
     app.include_router(v1_router)
     return app
 
