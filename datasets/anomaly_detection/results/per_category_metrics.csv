@@ -1,0 +1,7 @@
+category,expected_count,detected_count,category_recall
+amount,54,54,1.0
+behavioral,27,27,1.0
+beneficiary,54,54,1.0
+frequency,27,27,1.0
+relationship,27,27,1.0
+timing,27,27,1.0

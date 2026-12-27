@@ -1,0 +1,39 @@
+{
+  "dataset_name": "artha_model2_synthetic_benchmark_v1",
+  "seed": 42,
+  "disclaimer": "Purely synthetic benchmark dataset for Model 2 evaluation. Does not represent real customer transactions or confirmed fraud ground truth.",
+  "total_transactions": 12285,
+  "user_splits": {
+    "train": 90,
+    "validation": 30,
+    "test": 30
+  },
+  "split_transaction_counts": {
+    "train": 7373,
+    "validation": 2454,
+    "test": 2458
+  },
+  "label_distribution": {
+    "normal_or_edge_0": 11205,
+    "anomalous_1": 1080,
+    "anomalous_prevalence": 0.0879
+  },
+  "scenario_counts": {
+    "anom_amount_spike": 135,
+    "anom_behavioral_channel_shift": 135,
+    "anom_burst_velocity": 135,
+    "anom_combined_multi": 135,
+    "anom_new_beneficiary_high": 270,
+    "anom_relationship_passthrough": 135,
+    "anom_unusual_timing": 135,
+    "edge_equal_timestamp": 270,
+    "edge_irregular_income_bonus": 135,
+    "edge_legitimate_new_beneficiary": 135,
+    "edge_sparse_history": 48,
+    "normal_regular_upi": 9672,
+    "normal_salary": 405,
+    "normal_travel_seasonal": 135,
+    "normal_utility_subscription": 405
+  },
+  "csv_file": "model2_synthetic_transactions.csv"
+}

@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="820" height="330" viewBox="0 0 820 330">
+  <rect width="820" height="330" fill="#F8FAFC"/>
+  <text x="410" y="28" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="16" font-weight="700" fill="#0B1B3B">
+    Model 2 Benchmark Comparison: Production Statistical vs. Experimental Isolation Forest
+  </text>
+  <rect x="220" y="38" width="12" height="12" fill="#0A58CA"/>
+  <text x="238" y="48" font-family="Inter, Arial" font-size="12" fill="#0B1B3B">Production (statistical_behavioral_v1) [p95=1.0353ms]</text>
+  <rect x="500" y="38" width="12" height="12" fill="#64748B"/>
+  <text x="518" y="48" font-family="Inter, Arial" font-size="12" fill="#334155">Experimental IForest [p95=23.4114ms]</text>
+  <line x1="60" y1="240" x2="770" y2="240" stroke="#94A3B8" stroke-width="1"/>
+  <rect x="80" y="111" width="38" height="129" fill="#0A58CA" rx="3"/><text x="99" y="105" text-anchor="middle" font-size="11" fill="#0B1B3B">0.718</text><rect x="124" y="120" width="38" height="120" fill="#64748B" rx="3"/><text x="143" y="114" text-anchor="middle" font-size="11" fill="#334155">0.668</text><text x="121" y="262" text-anchor="middle" font-size="12" fill="#0B1B3B">Precision</text><rect x="220" y="69" width="38" height="171" fill="#0A58CA" rx="3"/><text x="239" y="63" text-anchor="middle" font-size="11" fill="#0B1B3B">0.954</text><rect x="264" y="73" width="38" height="167" fill="#64748B" rx="3"/><text x="283" y="67" text-anchor="middle" font-size="11" fill="#334155">0.931</text><text x="261" y="262" text-anchor="middle" font-size="12" fill="#0B1B3B">Recall</text><rect x="360" y="93" width="38" height="147" fill="#0A58CA" rx="3"/><text x="379" y="87" text-anchor="middle" font-size="11" fill="#0B1B3B">0.819</text><rect x="404" y="101" width="38" height="139" fill="#64748B" rx="3"/><text x="423" y="95" text-anchor="middle" font-size="11" fill="#334155">0.778</text><text x="401" y="262" text-anchor="middle" font-size="12" fill="#0B1B3B">F1 Score</text><rect x="500" y="234" width="38" height="6" fill="#0A58CA" rx="3"/><text x="519" y="228" text-anchor="middle" font-size="11" fill="#0B1B3B">0.036</text><rect x="544" y="232" width="38" height="8" fill="#64748B" rx="3"/><text x="563" y="226" text-anchor="middle" font-size="11" fill="#334155">0.045</text><text x="541" y="262" text-anchor="middle" font-size="12" fill="#0B1B3B">FPR</text><rect x="640" y="232" width="38" height="8" fill="#0A58CA" rx="3"/><text x="659" y="226" text-anchor="middle" font-size="11" fill="#0B1B3B">0.046</text><rect x="684" y="228" width="38" height="12" fill="#64748B" rx="3"/><text x="703" y="222" text-anchor="middle" font-size="11" fill="#334155">0.069</text><text x="681" y="262" text-anchor="middle" font-size="12" fill="#0B1B3B">FNR</text>
+  <text x="410" y="305" text-anchor="middle" font-family="Inter, Arial" font-size="11" fill="#64748B">
+    Synthetic held-out evaluation only; experimental IForest is not wired into production.
+  </text>
+</svg>
