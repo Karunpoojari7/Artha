@@ -19,17 +19,42 @@ class AnomalyTabView extends StatefulWidget {
 }
 
 class _AnomalyTabViewState extends State<AnomalyTabView> {
+  static const _views = [
+    'Overview',
+    'Investigation',
+    'Profile',
+    '6 Factors',
+    'Timeline',
+    'Guidance',
+    'Feedback',
+  ];
+
+  static const _sixFactors = [
+    ('amount', '1. Unusual Amount'),
+    ('frequency', '2. Frequency & Burst'),
+    ('beneficiary', '3. Beneficiary Activity'),
+    ('timing', '4. Unusual Timing'),
+    ('behavioral', '5. Behavioural Shift'),
+    ('relationship', '6. Relationship & Movement'),
+  ];
+
+  int _viewIndex = 0;
   bool _loading = true;
   bool _busyRefresh = false;
   bool _busyAnalyze = false;
+  bool _busyFeedback = false;
   String? _error;
   String? _statusMessage;
 
   Map<String, dynamic>? _health;
   Map<String, dynamic>? _baseline;
   List<dynamic> _history = const [];
+  Map<String, dynamic>? _selectedAnalysis;
   String? _selectedTxId;
   String _scope = 'account';
+  String _verdict = 'expected_activity';
+  final _notesCtrl = TextEditingController();
+  final List<Map<String, String>> _sessionFeedback = [];
 
   @override
   void initState() {
@@ -38,6 +63,12 @@ class _AnomalyTabViewState extends State<AnomalyTabView> {
       _selectedTxId = (widget.transactions.first as Map<String, dynamic>)['id']?.toString();
     }
     _load();
+  }
+
+  @override
+  void dispose() {
+    _notesCtrl.dispose();
+    super.dispose();
   }
 
   String _friendlyError(Object err, String fallback) {
@@ -71,16 +102,20 @@ class _AnomalyTabViewState extends State<AnomalyTabView> {
       ]);
       if (!mounted) return;
       final histMap = results[2] as Map<String, dynamic>;
+      final items = (histMap['items'] as List<dynamic>?) ?? const [];
       setState(() {
         _health = results[0] as Map<String, dynamic>?;
         _baseline = results[1] as Map<String, dynamic>?;
-        _history = (histMap['items'] as List<dynamic>?) ?? const [];
+        _history = items;
+        if (items.isNotEmpty && _selectedAnalysis == null) {
+          _selectedAnalysis = items.first as Map<String, dynamic>;
+        }
         _loading = false;
       });
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _error = _friendlyError(e, 'Unable to load Model 2 anomaly data.');
+        _error = _friendlyError(e, 'Unable to load Transaction Intelligence.');
         _loading = false;
       });
     }
@@ -114,9 +149,9 @@ class _AnomalyTabViewState extends State<AnomalyTabView> {
     }
   }
 
-  Future<void> _analyzeSelected() async {
+  Future<void> _analyzeTransaction([String? txOverride]) async {
     final token = widget.auth.accessToken;
-    final txId = _selectedTxId;
+    final txId = txOverride ?? _selectedTxId;
     if (token == null || txId == null) return;
     setState(() {
       _busyAnalyze = true;
@@ -135,8 +170,10 @@ class _AnomalyTabViewState extends State<AnomalyTabView> {
       ) as Map<String, dynamic>;
       if (!mounted) return;
       setState(() {
+        _selectedAnalysis = res;
         _history = [res, ..._history.where((x) => (x as Map)['id'] != res['id'])];
         _statusMessage = 'Analysis completed: ${res['status']}.';
+        _viewIndex = 1;
       });
       final updatedBase = await widget.auth.api
           .request('/anomalies/baseline', token: token)
@@ -152,24 +189,55 @@ class _AnomalyTabViewState extends State<AnomalyTabView> {
     }
   }
 
-  Future<void> _openDetail(Map<String, dynamic> item) async {
+  Future<void> _selectAnalysis(Map<String, dynamic> item, {int? switchToView}) async {
+    setState(() {
+      _selectedAnalysis = item;
+      if (switchToView != null) _viewIndex = switchToView;
+    });
     final token = widget.auth.accessToken;
-    Map<String, dynamic> detail = item;
-    if (token != null) {
-      try {
-        final fetched = await widget.auth.api.request(
-          '/anomalies/${item['id']}',
-          token: token,
-        );
-        if (fetched is Map<String, dynamic>) detail = fetched;
-      } catch (_) {}
+    if (token == null) return;
+    try {
+      final detail = await widget.auth.api.request('/anomalies/${item['id']}', token: token);
+      if (mounted && detail is Map<String, dynamic>) {
+        setState(() => _selectedAnalysis = detail);
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _submitFeedback() async {
+    final token = widget.auth.accessToken;
+    final analysis = _selectedAnalysis;
+    if (token == null || analysis == null) return;
+    setState(() {
+      _busyFeedback = true;
+      _statusMessage = null;
+    });
+    try {
+      final res = await widget.auth.api.request(
+        '/anomalies/${analysis['id']}/feedback',
+        method: 'POST',
+        token: token,
+        body: {
+          'verdict': _verdict,
+          if (_notesCtrl.text.trim().isNotEmpty) 'notes': _notesCtrl.text.trim(),
+        },
+      ) as Map<String, dynamic>;
+      if (!mounted) return;
+      _notesCtrl.clear();
+      setState(() {
+        _sessionFeedback.insert(0, {
+          'id': (res['id'] ?? '').toString(),
+          'verdict': _verdict,
+          'analysisId': analysis['id'].toString(),
+        });
+        _statusMessage = 'Audited feedback recorded ($_verdict).';
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _statusMessage = _friendlyError(e, 'Feedback submission failed.'));
+    } finally {
+      if (mounted) setState(() => _busyFeedback = false);
     }
-    if (!mounted) return;
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      builder: (_) => _AnomalyDetailSheet(auth: widget.auth, analysis: detail),
-    );
   }
 
   @override
@@ -182,365 +250,485 @@ class _AnomalyTabViewState extends State<AnomalyTabView> {
       );
     }
 
-    final bStatus = (_baseline?['baseline_status'] ?? 'INSUFFICIENT_DATA').toString();
-    final sampleCount = (_baseline?['sample_count'] as num?)?.toInt() ?? 0;
-    final medianMinor = (_baseline?['median_amount_minor'] as num?)?.toInt() ?? 0;
-    final p90Minor = (_baseline?['p90_amount_minor'] as num?)?.toInt() ?? 0;
-
-    return RefreshIndicator(
-      onRefresh: _load,
-      child: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: const Color(0xFFE8F6FF),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: const Color(0xFF3BA7F2).withValues(alpha: 0.4)),
+    return Column(
+      children: [
+        Container(
+          margin: const EdgeInsets.fromLTRB(16, 4, 16, 6),
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            color: const Color(0xFFE8F6FF),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: const Color(0xFF3BA7F2).withValues(alpha: 0.4)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text(
+                    'ARTHA Transaction Intelligence (Model 2)',
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF0B3D91)),
+                  ),
+                  if (_health != null)
+                    Text(
+                      '${_health?['model_version'] ?? ''}',
+                      style: const TextStyle(fontSize: 10, color: Color(0xFF102344)),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 3),
+              const Text(
+                'Behavioral deviation signal only — never confirmed fraud. NORMAL is not a guarantee of safety.',
+                style: TextStyle(fontSize: 10.5, color: Color(0xFF102344)),
+              ),
+            ],
+          ),
+        ),
+        SizedBox(
+          height: 38,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            itemCount: _views.length,
+            separatorBuilder: (_, _) => const SizedBox(width: 6),
+            itemBuilder: (_, idx) {
+              final active = _viewIndex == idx;
+              return ChoiceChip(
+                label: Text(_views[idx], style: const TextStyle(fontSize: 11)),
+                selected: active,
+                selectedColor: const Color(0xFF0B3D91),
+                labelStyle: TextStyle(
+                  color: active ? Colors.white : const Color(0xFF102344),
+                  fontWeight: FontWeight.w600,
+                ),
+                onSelected: (_) => setState(() => _viewIndex = idx),
+              );
+            },
+          ),
+        ),
+        if (_statusMessage != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: const Color(0xFFECFDF5),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Text(_statusMessage!, style: const TextStyle(fontSize: 11, color: Color(0xFF065F46))),
             ),
+          ),
+        Expanded(
+          child: RefreshIndicator(
+            onRefresh: _load,
+            child: ListView(
+              padding: const EdgeInsets.all(16),
+              children: [_buildActiveView()],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildActiveView() {
+    switch (_viewIndex) {
+      case 0:
+        return _buildOverview();
+      case 1:
+        return _buildInvestigation();
+      case 2:
+        return _buildProfile();
+      case 3:
+        return _buildSixFactors();
+      case 4:
+        return _buildTimeline();
+      case 5:
+        return _buildGuidance();
+      default:
+        return _buildFeedback();
+    }
+  }
+
+  Widget _buildOverview() {
+    final bStatus = (_baseline?['baseline_status'] ?? 'INSUFFICIENT_DATA').toString();
+    final medianMinor = (_baseline?['median_amount_minor'] as num?)?.toInt() ?? 0;
+    final anomCount = _history.where((h) {
+      final st = (h as Map)['status'];
+      return st == 'ANOMALOUS' || st == 'HIGHLY_ANOMALOUS';
+    }).length;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text('Pipeline: Ingest -> Baseline -> 6 Factors -> Explain & Act',
+            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF0B3D91))),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            Expanded(child: MetricCard(title: 'Analyses', value: '${_history.length}')),
+            const SizedBox(width: 8),
+            Expanded(child: MetricCard(title: 'Flagged', value: '$anomCount')),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            Expanded(child: MetricCard(title: 'Baseline', value: bStatus)),
+            const SizedBox(width: 8),
+            Expanded(child: MetricCard(title: 'Median', value: formatPaiseToInr(medianMinor))),
+          ],
+        ),
+        const SizedBox(height: 10),
+        if (widget.transactions.isNotEmpty)
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('Run Check', style: TextStyle(fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 8),
+                  DropdownButtonFormField<String>(
+                    initialValue: _selectedTxId,
+                    isExpanded: true,
+                    items: widget.transactions.map((raw) {
+                      final tx = raw as Map<String, dynamic>;
+                      final id = tx['id'].toString();
+                      final amt = (tx['amount_minor'] as num?)?.toInt() ?? 0;
+                      return DropdownMenuItem(
+                        value: id,
+                        child: Text(
+                          '${formatPaiseToInr(amt)} · ${tx['direction']} · ${tx['counterparty'] ?? id.substring(0, 8)}',
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 12),
+                        ),
+                      );
+                    }).toList(),
+                    onChanged: (v) => setState(() => _selectedTxId = v),
+                  ),
+                  const SizedBox(height: 8),
+                  SegmentedButton<String>(
+                    segments: const [
+                      ButtonSegment(value: 'account', label: Text('Account')),
+                      ButtonSegment(value: 'user', label: Text('User-Wide')),
+                    ],
+                    selected: {_scope},
+                    onSelectionChanged: (s) => setState(() => _scope = s.first),
+                  ),
+                  const SizedBox(height: 8),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton(
+                      onPressed: _busyAnalyze ? null : () => _analyzeTransaction(),
+                      child: Text(_busyAnalyze ? 'Analysing...' : 'Analyse Behavioural Anomaly'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        const SizedBox(height: 10),
+        const Text('Recent Analyses', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+        const SizedBox(height: 6),
+        if (_history.isEmpty)
+          const EmptyPanel(title: 'No anomaly analyses yet')
+        else
+          ..._history.take(5).map((raw) {
+            final item = raw as Map<String, dynamic>;
+            return Card(
+              margin: const EdgeInsets.only(bottom: 8),
+              child: ListTile(
+                onTap: () => _selectAnalysis(item, switchToView: 1),
+                title: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    StatusBadge(value: (item['status'] ?? '').toString()),
+                    Text(item['anomaly_score'] != null ? '${item['anomaly_score']}/100' : '—',
+                        style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12)),
+                  ],
+                ),
+                subtitle: Text((item['summary_explanation'] ?? '').toString(),
+                    maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11)),
+              ),
+            );
+          }),
+      ],
+    );
+  }
+
+  Widget _buildInvestigation() {
+    final a = _selectedAnalysis;
+    if (a == null) return const EmptyPanel(title: 'Select or run an analysis first');
+    final indicators = (a['indicators'] as List<dynamic>?) ?? const [];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Card(
+          color: const Color(0xFFE8F6FF),
+          child: Padding(
+            padding: const EdgeInsets.all(14),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text(
-                      'Model 2 · Behavioral Anomaly',
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                        color: Color(0xFF0B3D91),
-                      ),
+                    StatusBadge(value: (a['status'] ?? '').toString()),
+                    Text(
+                      a['anomaly_score'] != null ? 'Index ${a['anomaly_score']}/100' : 'No Score',
+                      style: const TextStyle(fontWeight: FontWeight.w700, color: Color(0xFF0B3D91)),
                     ),
-                    if (_health != null)
-                      Text(
-                        '${_health?['model_version'] ?? ''}',
-                        style: const TextStyle(fontSize: 11, color: Color(0xFF102344)),
-                      ),
                   ],
                 ),
-                const SizedBox(height: 4),
-                const Text(
-                  'Measures deviation from your personal history. Unusual activity is not confirmed fraud, and NORMAL is not a guarantee of safety.',
-                  style: TextStyle(fontSize: 11, color: Color(0xFF102344)),
+                const SizedBox(height: 8),
+                Text((a['summary_explanation'] ?? '').toString(), style: const TextStyle(fontSize: 12)),
+                const SizedBox(height: 6),
+                Text(
+                  'Baseline: ${a['baseline_quality']} · Confidence: ${a['confidence_level']}',
+                  style: const TextStyle(fontSize: 11, color: Color(0xFF102344)),
                 ),
               ],
             ),
           ),
-          if (_statusMessage != null) ...[
-            const SizedBox(height: 10),
-            Container(
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: const Color(0xFFECFDF5),
-                borderRadius: BorderRadius.circular(8),
+        ),
+        const SizedBox(height: 10),
+        Text('Why Flagged (${indicators.length})',
+            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+        const SizedBox(height: 6),
+        if (indicators.isEmpty)
+          const EmptyPanel(title: 'No behavioural deviation indicators triggered')
+        else
+          ...indicators.map((raw) {
+            final ind = raw as Map<String, dynamic>;
+            return Card(
+              margin: const EdgeInsets.only(bottom: 8),
+              child: ListTile(
+                title: Text('${ind['indicator_code']} · ${ind['title']}',
+                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                subtitle: Text((ind['explanation'] ?? '').toString(), style: const TextStyle(fontSize: 11)),
+                trailing: StatusBadge(value: (ind['severity'] ?? '').toString()),
               ),
-              child: Text(
-                _statusMessage!,
-                style: const TextStyle(fontSize: 12, color: Color(0xFF065F46)),
+            );
+          }),
+      ],
+    );
+  }
+
+  Widget _buildProfile() {
+    final bStatus = (_baseline?['baseline_status'] ?? 'INSUFFICIENT_DATA').toString();
+    final samples = (_baseline?['sample_count'] as num?)?.toInt() ?? 0;
+    final median = (_baseline?['median_amount_minor'] as num?)?.toInt() ?? 0;
+    final mad = (_baseline?['mad_amount_minor'] as num?)?.toInt() ?? 0;
+    final p90 = (_baseline?['p90_amount_minor'] as num?)?.toInt() ?? 0;
+    final cps = (_baseline?['known_counterparties_count'] as num?)?.toInt() ?? 0;
+    final channels = (_baseline?['channel_distribution'] as Map<String, dynamic>?) ?? const {};
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text('Behavioural Profile', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
+                StatusBadge(value: bStatus),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text('Samples: $samples · Known Beneficiaries: $cps', style: const TextStyle(fontSize: 12)),
+            Text(
+              'Median: ${formatPaiseToInr(median)} · MAD: ${formatPaiseToInr(mad)} · P90: ${formatPaiseToInr(p90)}',
+              style: const TextStyle(fontSize: 12),
+            ),
+            if (channels.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: channels.entries
+                    .map((e) => Chip(label: Text('${e.key}: ${e.value}', style: const TextStyle(fontSize: 11))))
+                    .toList(),
+              ),
+            ],
+            const SizedBox(height: 10),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: _busyRefresh ? null : _refreshBaseline,
+                icon: const Icon(Icons.refresh, size: 16),
+                label: Text(_busyRefresh ? 'Refreshing...' : 'Refresh Baseline'),
               ),
             ),
           ],
-          const SizedBox(height: 12),
-          Card(
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSixFactors() {
+    final a = _selectedAnalysis;
+    if (a == null) return const EmptyPanel(title: 'Select an analysis to view all 6 factors');
+    final indicators = (a['indicators'] as List<dynamic>?) ?? const [];
+    final limitations = (a['limitations'] as List<dynamic>?) ?? const [];
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        ..._sixFactors.map((pair) {
+          final hits = indicators.where((i) => (i as Map)['category'] == pair.$1).toList();
+          return Card(
+            margin: const EdgeInsets.only(bottom: 8),
             child: Padding(
-              padding: const EdgeInsets.all(14),
+              padding: const EdgeInsets.all(12),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text(
-                        'Personal Baseline',
-                        style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
-                      ),
-                      StatusBadge(value: bStatus),
+                      Text(pair.$2, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Color(0xFF0B3D91))),
+                      Text('${hits.length} hit(s)', style: const TextStyle(fontSize: 11)),
                     ],
                   ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'Samples: $sampleCount · Median: ${formatPaiseToInr(medianMinor)} · P90: ${formatPaiseToInr(p90Minor)}',
-                    style: const TextStyle(fontSize: 12),
-                  ),
-                  if (bStatus == 'INSUFFICIENT_DATA') ...[
-                    const SizedBox(height: 6),
-                    const Text(
-                      'At least 5 prior transactions are required before scoring.',
-                      style: TextStyle(fontSize: 11, color: Color(0xFF0B3D91)),
-                    ),
-                  ],
-                  const SizedBox(height: 10),
-                  SizedBox(
-                    width: double.infinity,
-                    child: OutlinedButton.icon(
-                      onPressed: _busyRefresh ? null : _refreshBaseline,
-                      icon: const Icon(Icons.refresh, size: 16),
-                      label: Text(_busyRefresh ? 'Refreshing...' : 'Refresh Baseline'),
-                    ),
-                  ),
+                  if (hits.isEmpty)
+                    const Padding(
+                      padding: EdgeInsets.only(top: 4),
+                      child: Text('No deviation triggered.', style: TextStyle(fontSize: 11, color: Colors.black54)),
+                    )
+                  else
+                    ...hits.map((h) {
+                      final m = h as Map<String, dynamic>;
+                      return Padding(
+                        padding: const EdgeInsets.only(top: 6),
+                        child: Text('${m['indicator_code']}: ${m['explanation']}', style: const TextStyle(fontSize: 11)),
+                      );
+                    }),
                 ],
               ),
             ),
-          ),
-          const SizedBox(height: 10),
-          if (widget.transactions.isNotEmpty)
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(14),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'Analyze Transaction',
-                      style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
-                    ),
-                    const SizedBox(height: 8),
-                    DropdownButtonFormField<String>(
-                      initialValue: _selectedTxId,
-                      isExpanded: true,
-                      items: widget.transactions.map((raw) {
-                        final tx = raw as Map<String, dynamic>;
-                        final id = tx['id'].toString();
-                        final amt = (tx['amount_minor'] as num?)?.toInt() ?? 0;
-                        return DropdownMenuItem(
-                          value: id,
-                          child: Text(
-                            '${formatPaiseToInr(amt)} · ${tx['direction']} · ${tx['counterparty'] ?? id.substring(0, 8)}',
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontSize: 12),
-                          ),
-                        );
-                      }).toList(),
-                      onChanged: (v) => setState(() => _selectedTxId = v),
-                    ),
-                    const SizedBox(height: 8),
-                    SegmentedButton<String>(
-                      segments: const [
-                        ButtonSegment(value: 'account', label: Text('Account')),
-                        ButtonSegment(value: 'user', label: Text('User-Wide')),
-                      ],
-                      selected: {_scope},
-                      onSelectionChanged: (s) => setState(() => _scope = s.first),
-                    ),
-                    const SizedBox(height: 10),
-                    SizedBox(
-                      width: double.infinity,
-                      child: FilledButton(
-                        onPressed: _busyAnalyze ? null : _analyzeSelected,
-                        child: Text(_busyAnalyze ? 'Analyzing...' : 'Run Model 2 Check'),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          const SizedBox(height: 12),
-          Text(
-            'Anomaly History (${_history.length})',
-            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
-          ),
-          const SizedBox(height: 8),
-          if (_history.isEmpty)
-            const EmptyPanel(title: 'No anomaly analyses recorded yet')
-          else
-            ..._history.map((raw) {
-              final item = raw as Map<String, dynamic>;
-              final score = item['anomaly_score'];
-              return Card(
-                margin: const EdgeInsets.only(bottom: 8),
-                child: ListTile(
-                  onTap: () => _openDetail(item),
-                  title: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      StatusBadge(value: (item['status'] ?? '').toString()),
-                      Text(
-                        score != null ? '$score/100' : '—',
-                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
-                      ),
-                    ],
-                  ),
-                  subtitle: Padding(
-                    padding: const EdgeInsets.only(top: 6),
-                    child: Text(
-                      (item['summary_explanation'] ?? '').toString(),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 11),
-                    ),
-                  ),
-                ),
-              );
-            }),
+          );
+        }),
+        if (limitations.isNotEmpty) ...[
+          const SizedBox(height: 6),
+          const Text('Limitations', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+          ...limitations.map((l) => Text('• $l', style: const TextStyle(fontSize: 11))),
         ],
+      ],
+    );
+  }
+
+  Widget _buildTimeline() {
+    if (widget.transactions.isEmpty) return const EmptyPanel(title: 'No CONNECT transactions');
+    return Column(
+      children: widget.transactions.map((raw) {
+        final tx = raw as Map<String, dynamic>;
+        final amt = (tx['amount_minor'] as num?)?.toInt() ?? 0;
+        return Card(
+          margin: const EdgeInsets.only(bottom: 8),
+          child: ListTile(
+            title: Text(
+              '${tx['counterparty'] ?? 'Counterparty'} · ${formatPaiseToInr(amt)}',
+              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+            ),
+            subtitle: Text(
+              '${tx['transaction_type'] ?? 'UPI'} · ${formatTimestamp(tx['occurred_at']?.toString())}',
+              style: const TextStyle(fontSize: 11),
+            ),
+            trailing: TextButton(
+              onPressed: _busyAnalyze ? null : () => _analyzeTransaction(tx['id'].toString()),
+              child: const Text('Analyse', style: TextStyle(fontSize: 11)),
+            ),
+          ),
+        );
+      }).toList(),
+    );
+  }
+
+  Widget _buildGuidance() {
+    return const Card(
+      child: Padding(
+        padding: EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Risk & Recommendations', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
+            SizedBox(height: 8),
+            Text('• NORMAL: Aligns with personal history, not a guarantee of safety.', style: TextStyle(fontSize: 12)),
+            Text('• ANOMALOUS / HIGHLY_ANOMALOUS: Behavioural deviation for review, never confirmed fraud.', style: TextStyle(fontSize: 12)),
+            Text('• INSUFFICIENT_DATA: Fewer than 5 causal transactions; no score assigned.', style: TextStyle(fontSize: 12)),
+            SizedBox(height: 8),
+            Text('If unauthorized activity is confirmed with your bank, call 1930 or report at cybercrime.gov.in.',
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF0B3D91))),
+          ],
+        ),
       ),
     );
   }
-}
 
-class _AnomalyDetailSheet extends StatefulWidget {
-  final AuthController auth;
-  final Map<String, dynamic> analysis;
-
-  const _AnomalyDetailSheet({required this.auth, required this.analysis});
-
-  @override
-  State<_AnomalyDetailSheet> createState() => _AnomalyDetailSheetState();
-}
-
-class _AnomalyDetailSheetState extends State<_AnomalyDetailSheet> {
-  String _verdict = 'expected_activity';
-  final _notesCtrl = TextEditingController();
-  bool _submitting = false;
-  String? _fbMsg;
-
-  @override
-  void dispose() {
-    _notesCtrl.dispose();
-    super.dispose();
-  }
-
-  Future<void> _submitFeedback() async {
-    final token = widget.auth.accessToken;
-    if (token == null) return;
-    setState(() {
-      _submitting = true;
-      _fbMsg = null;
-    });
-    try {
-      await widget.auth.api.request(
-        '/anomalies/${widget.analysis['id']}/feedback',
-        method: 'POST',
-        token: token,
-        body: {
-          'verdict': _verdict,
-          if (_notesCtrl.text.trim().isNotEmpty) 'notes': _notesCtrl.text.trim(),
-        },
-      );
-      if (!mounted) return;
-      setState(() => _fbMsg = 'Feedback recorded ($_verdict).');
-      _notesCtrl.clear();
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _fbMsg = e.toString());
-    } finally {
-      if (mounted) setState(() => _submitting = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final indicators = (widget.analysis['indicators'] as List<dynamic>?) ?? const [];
-    final limitations = (widget.analysis['limitations'] as List<dynamic>?) ?? const [];
-
-    return SafeArea(
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(
-          16,
-          16,
-          16,
-          16 + MediaQuery.of(context).viewInsets.bottom,
-        ),
-        child: SingleChildScrollView(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  StatusBadge(value: (widget.analysis['status'] ?? '').toString()),
-                  Text(
-                    widget.analysis['anomaly_score'] != null
-                        ? 'Index ${widget.analysis['anomaly_score']}/100'
-                        : 'No Score',
-                    style: const TextStyle(fontWeight: FontWeight.w700),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              Text(
-                (widget.analysis['summary_explanation'] ?? '').toString(),
-                style: const TextStyle(fontSize: 12),
-              ),
-              const SizedBox(height: 12),
-              Text(
-                'Behavioral Indicators (${indicators.length})',
-                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
-              ),
-              const SizedBox(height: 6),
-              if (indicators.isEmpty)
-                const Text('No deviation indicators triggered.', style: TextStyle(fontSize: 12))
-              else
-                ...indicators.map((raw) {
-                  final ind = raw as Map<String, dynamic>;
-                  return Card(
-                    margin: const EdgeInsets.only(bottom: 6),
-                    child: ListTile(
-                      title: Text(
-                        '${ind['category']} · ${ind['indicator_code']}',
-                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
-                      ),
-                      subtitle: Text(
-                        '${ind['title']}: ${ind['explanation']}',
-                        style: const TextStyle(fontSize: 11),
-                      ),
-                      trailing: StatusBadge(value: (ind['severity'] ?? '').toString()),
-                    ),
-                  );
-                }),
-              if (limitations.isNotEmpty) ...[
-                const SizedBox(height: 8),
+  Widget _buildFeedback() {
+    final a = _selectedAnalysis;
+    if (a == null) return const EmptyPanel(title: 'Select an analysis first');
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('Audited Feedback Centre', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
+                const SizedBox(height: 4),
                 const Text(
-                  'Limitations',
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                  'Stored for audit only; never auto-tunes detection rules.',
+                  style: TextStyle(fontSize: 11, color: Colors.black54),
                 ),
-                ...limitations.map(
-                  (l) => Text('• $l', style: const TextStyle(fontSize: 11)),
+                const SizedBox(height: 10),
+                DropdownButtonFormField<String>(
+                  initialValue: _verdict,
+                  items: const [
+                    DropdownMenuItem(value: 'expected_activity', child: Text('Expected Activity')),
+                    DropdownMenuItem(value: 'suspicious', child: Text('Suspicious')),
+                    DropdownMenuItem(value: 'incorrect_context', child: Text('Incorrect Context')),
+                  ],
+                  onChanged: (v) => setState(() => _verdict = v ?? 'expected_activity'),
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: _notesCtrl,
+                  maxLength: 1000,
+                  decoration: const InputDecoration(hintText: 'Optional context note...', isDense: true),
+                ),
+                const SizedBox(height: 8),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(
+                    onPressed: _busyFeedback ? null : _submitFeedback,
+                    child: Text(_busyFeedback ? 'Submitting...' : 'Submit Audited Feedback'),
+                  ),
                 ),
               ],
-              const Divider(height: 20),
-              const Text(
-                'Submit Audited Feedback',
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
-              ),
-              const SizedBox(height: 6),
-              DropdownButtonFormField<String>(
-                initialValue: _verdict,
-                items: const [
-                  DropdownMenuItem(value: 'expected_activity', child: Text('Expected Activity')),
-                  DropdownMenuItem(value: 'suspicious', child: Text('Suspicious')),
-                  DropdownMenuItem(value: 'incorrect_context', child: Text('Incorrect Context')),
-                ],
-                onChanged: (v) => setState(() => _verdict = v ?? 'expected_activity'),
-              ),
-              const SizedBox(height: 8),
-              TextField(
-                controller: _notesCtrl,
-                maxLength: 1000,
-                decoration: const InputDecoration(
-                  hintText: 'Optional context note...',
-                  isDense: true,
-                ),
-              ),
-              if (_fbMsg != null) ...[
-                const SizedBox(height: 6),
-                Text(_fbMsg!, style: const TextStyle(fontSize: 11, color: Color(0xFF0B3D91))),
-              ],
-              const SizedBox(height: 8),
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton(
-                  onPressed: _submitting ? null : _submitFeedback,
-                  child: Text(_submitting ? 'Submitting...' : 'Submit Feedback'),
-                ),
-              ),
-            ],
+            ),
           ),
         ),
-      ),
+        if (_sessionFeedback.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          const Text('Session Feedback Log', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+          ..._sessionFeedback.map(
+            (fb) => Card(
+              child: ListTile(
+                title: Text(fb['verdict'] ?? '', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                subtitle: Text('Analysis ${fb['analysisId']}', style: const TextStyle(fontSize: 11)),
+              ),
+            ),
+          ),
+        ],
+      ],
     );
   }
 }
