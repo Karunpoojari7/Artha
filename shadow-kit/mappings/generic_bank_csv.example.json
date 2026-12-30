@@ -1,0 +1,23 @@
+{
+  "schema_name": "generic_bank_csv_v1",
+  "amount_unit": "major",
+  "columns": {
+    "tx_id": "tx_id",
+    "timestamp_utc": "txn_date",
+    "direction": "dr_cr",
+    "amount": "amount",
+    "user_id": "user_id",
+    "account_id": "acct_id",
+    "beneficiary_id": "counterparty_id",
+    "channel": "channel",
+    "consent_active": "consent_active"
+  },
+  "direction_map": {
+    "DR": "DEBIT",
+    "DEBIT": "DEBIT",
+    "D": "DEBIT",
+    "CR": "CREDIT",
+    "CREDIT": "CREDIT",
+    "C": "CREDIT"
+  }
+}

@@ -1,0 +1,28 @@
+services:
+  artha-shadow-runner:
+    image: artha-platform-backend:latest
+    container_name: artha-shadow-runner
+    read_only: true
+    network_mode: "none"
+    environment:
+      PYTHONPATH: "/app:/shadow"
+      SHADOW_INPUT_PATH: "/data/input"
+      SHADOW_HASH_SALT: "${SHADOW_HASH_SALT:?SHADOW_HASH_SALT is required}"
+      SHADOW_RAW_IDS: "${SHADOW_RAW_IDS:-true}"
+    volumes:
+      - "${SHADOW_INPUT_PATH:-./local_data}:/data/input:ro"
+      - "./outputs:/shadow/outputs:rw"
+      - "./:/shadow/shadow-kit:ro"
+      - "../backend:/app:ro"
+      - "../intelligence:/app/intelligence:ro"
+    tmpfs:
+      - /tmp:rw,noexec,nosuid
+    command:
+      - python3
+      - /shadow/shadow-kit/engine/shadow_runner.py
+      - --input
+      - /data/input
+      - --mapping
+      - /shadow/shadow-kit/mappings/generic_bank_csv.example.json
+      - --out-dir
+      - /shadow/outputs

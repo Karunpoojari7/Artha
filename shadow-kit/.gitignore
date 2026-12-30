@@ -1,0 +1,8 @@
+local_data/
+outputs/
+*.csv
+*.parquet
+*.jsonl
+__pycache__/
+.pytest_cache/
+.env
