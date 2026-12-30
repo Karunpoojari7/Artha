@@ -1,6 +1,8 @@
 local_data/
+output/
 outputs/
 *.csv
+!sample_data/synthetic_bank_transactions.csv
 *.parquet
 *.jsonl
 __pycache__/

@@ -1,0 +1,31 @@
+services:
+  shadow-kit:
+    build:
+      context: ..
+      dockerfile: shadow-kit/Dockerfile
+    container_name: artha-shadow-kit
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    mem_limit: 512m
+    cpus: "1.0"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      SHADOW_HASH_SECRET: "${SHADOW_HASH_SECRET:?SHADOW_HASH_SECRET is required}"
+      SHADOW_HASH_KEY_VERSION: "${SHADOW_HASH_KEY_VERSION:-v1}"
+      SHADOW_ADMIN_TOKEN: "${SHADOW_ADMIN_TOKEN:?SHADOW_ADMIN_TOKEN is required}"
+      SHADOW_OPERATOR_TOKEN: "${SHADOW_OPERATOR_TOKEN:-}"
+      SHADOW_LOCAL_DATA_DIR: "/app/local_data"
+      SHADOW_OUTPUT_DIR: "/app/output"
+    ports:
+      - "127.0.0.1:${SHADOW_PORT:-8090}:8090"
+    volumes:
+      - "${SHADOW_INPUT_DIR:-./local_data}:/app/local_data:ro"
+      - "${SHADOW_OUTPUT_HOST_DIR:-./output}:/app/output:rw"
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
+    restart: unless-stopped

@@ -1,0 +1,14 @@
+{
+  "allowed_currencies": ["INR"],
+  "max_file_bytes": 52428800,
+  "max_rows": 250000,
+  "max_amount_minor": 100000000000,
+  "required_canonical_fields": [
+    "customer_id",
+    "account_id",
+    "transaction_id",
+    "amount",
+    "direction",
+    "timestamp"
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "organization_id": "synthetic_pilot_bank",
+  "evaluation_id": "pilot_eval_001",
+  "purpose": "14-day Model 2 shadow evaluation on synthetic sample bank export",
+  "approved_scope": ["model2_shadow_replay"],
+  "approval_ref": "SYN-APPROVAL-2026-001",
+  "status": "active",
+  "effective_at": "2026-12-01T00:00:00Z",
+  "expires_at": "2027-01-31T23:59:59Z",
+  "retention_deadline": "2027-02-14T23:59:59Z",
+  "authorized_operator": "pilot_operator"
+}

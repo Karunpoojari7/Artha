@@ -1,0 +1,28 @@
+{
+  "schema_name": "generic_bank_jsonl_v1",
+  "amount_unit": "minor",
+  "default_currency": "INR",
+  "columns": {
+    "customer_id": "customer_id",
+    "account_id": "account_id",
+    "transaction_id": "transaction_id",
+    "amount": "amount_minor",
+    "currency": "currency",
+    "direction": "direction",
+    "transaction_type": "transaction_type",
+    "beneficiary": "beneficiary_id",
+    "counterparty": "counterparty_id",
+    "merchant": "merchant_name",
+    "category": "merchant_category",
+    "channel": "channel",
+    "timestamp": "occurred_at"
+  },
+  "direction_map": {
+    "DR": "DEBIT",
+    "DEBIT": "DEBIT",
+    "D": "DEBIT",
+    "CR": "CREDIT",
+    "CREDIT": "CREDIT",
+    "C": "CREDIT"
+  }
+}

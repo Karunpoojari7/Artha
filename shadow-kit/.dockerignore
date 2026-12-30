@@ -1,0 +1,12 @@
+local_data/
+output/
+outputs/
+.env
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+*.csv
+*.jsonl
+*.parquet
+!sample_data/synthetic_bank_transactions.csv
