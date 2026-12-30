@@ -437,3 +437,23 @@ def test_android_assetlinks_and_apk_key_hash_origin(
         ]
     finally:
         get_settings.cache_clear()
+
+
+def test_validate_webauthn_rp_id_rejects_scheme_path_port_and_ip() -> None:
+    from app.core.errors import ArthaError
+    from app.modules.artha_guard.webauthn_service import validate_webauthn_rp_id
+
+    assert validate_webauthn_rp_id("auth.artha.in") == "auth.artha.in"
+    assert validate_webauthn_rp_id("localhost") == "localhost"
+
+    for invalid in (
+        "",
+        "https://auth.artha.in",
+        "auth.artha.in/v1",
+        "auth.artha.in:8001",
+        "127.0.0.1",
+        "10.0.2.2",
+    ):
+        with pytest.raises(ArthaError) as exc:
+            validate_webauthn_rp_id(invalid)
+        assert exc.value.code == "WEBAUTHN_RP_ID_INVALID"

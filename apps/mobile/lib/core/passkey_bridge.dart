@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:passkeys/authenticator.dart';
 import 'package:passkeys/types.dart';
 
@@ -29,6 +30,7 @@ class NativePasskeyBridge implements PasskeyBridge {
 
   @override
   Future<Map<String, dynamic>> register(Map<String, dynamic> options) async {
+    _validateRpId(options);
     try {
       final request = RegisterRequestType.fromJson(options);
       final response = await _authenticator.register(request);
@@ -36,15 +38,13 @@ class NativePasskeyBridge implements PasskeyBridge {
     } on AuthenticatorException catch (e) {
       throw _mapAuthenticatorException(e);
     } catch (e) {
-      throw PasskeyBridgeException(
-        'PASSKEY_ERROR',
-        'Passkey registration failed: $e',
-      );
+      throw _mapGenericError('Passkey registration failed', e);
     }
   }
 
   @override
   Future<Map<String, dynamic>> authenticate(Map<String, dynamic> options) async {
+    _validateRpId(options);
     try {
       final request = AuthenticateRequestType.fromJson(options);
       final response = await _authenticator.authenticate(request);
@@ -52,11 +52,46 @@ class NativePasskeyBridge implements PasskeyBridge {
     } on AuthenticatorException catch (e) {
       throw _mapAuthenticatorException(e);
     } catch (e) {
+      throw _mapGenericError('Passkey authentication failed', e);
+    }
+  }
+
+  void _validateRpId(Map<String, dynamic> options) {
+    final rp = options['rp'];
+    final rawRpId = (rp is Map ? rp['id'] : options['rpId'])?.toString().trim() ?? '';
+    final isIp = RegExp(r'^\d{1,3}(\.\d{1,3}){3}$').hasMatch(rawRpId) ||
+        rawRpId.contains(':');
+    final hasInvalidChars =
+        rawRpId.contains('://') || rawRpId.contains('/') || rawRpId.contains(':');
+    if (rawRpId.isEmpty || rawRpId.toLowerCase() == 'localhost' || isIp || hasInvalidChars) {
+      final detail = kDebugMode && rawRpId.isNotEmpty ? ' (rp.id="$rawRpId")' : '';
       throw PasskeyBridgeException(
-        'PASSKEY_ERROR',
-        'Passkey authentication failed: $e',
+        'PASSKEY_RP_ID_MISCONFIGURED',
+        'Passkeys require a valid HTTPS domain and Digital Asset Links (assetlinks.json) for this build$detail.',
       );
     }
+  }
+
+  @visibleForTesting
+  PasskeyBridgeException mapRawErrorForTest(String rawError) =>
+      _mapGenericError('Passkey operation failed', rawError);
+
+  PasskeyBridgeException _mapGenericError(String prefix, Object error) {
+    final raw = error.toString();
+    final lower = raw.toLowerCase();
+    if (lower.contains('type_data_error') ||
+        lower.contains('rp id cannot be validated') ||
+        lower.contains('android-unhandled')) {
+      final debugSuffix = kDebugMode ? ' [debug: TYPE_DATA_ERROR / RP ID validation]' : '';
+      return PasskeyBridgeException(
+        'PASSKEY_RP_ID_VALIDATION_FAILED',
+        'Passkey setup is not available for this server domain. Configure a valid HTTPS domain and Digital Asset Links (assetlinks.json).$debugSuffix',
+      );
+    }
+    return PasskeyBridgeException(
+      'PASSKEY_ERROR',
+      kDebugMode ? '$prefix: $raw' : '$prefix. Please try again or use another sign-in method.',
+    );
   }
 
   PasskeyBridgeException _mapAuthenticatorException(AuthenticatorException e) {
@@ -120,9 +155,22 @@ class NativePasskeyBridge implements PasskeyBridge {
         e.toString(),
       );
     }
+    final raw = e.toString();
+    final lower = raw.toLowerCase();
+    if (lower.contains('type_data_error') ||
+        lower.contains('rp id cannot be validated') ||
+        lower.contains('android-unhandled')) {
+      final debugSuffix = kDebugMode ? ' [debug: TYPE_DATA_ERROR / RP ID validation]' : '';
+      return PasskeyBridgeException(
+        'PASSKEY_RP_ID_VALIDATION_FAILED',
+        'Passkey setup is not available for this server domain. Configure a valid HTTPS domain and Digital Asset Links (assetlinks.json).$debugSuffix',
+      );
+    }
     return PasskeyBridgeException(
       'PASSKEY_ERROR',
-      'Passkey operation failed: $e',
+      kDebugMode
+          ? 'Passkey operation failed: $e'
+          : 'Passkey operation failed. Please try again or use another sign-in method.',
     );
   }
 }

@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import ipaddress
 import json
 import logging
 import os
+import re
 import secrets
 import threading
 import time
@@ -45,6 +47,38 @@ from app.modules.artha_guard.service import (
 )
 
 logger = logging.getLogger("artha.guard.webauthn")
+
+_DOMAIN_RE = re.compile(
+    r"^(?=.{1,253}$)(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.)+[a-zA-Z]{2,63}$"
+)
+
+
+def validate_webauthn_rp_id(raw_rp_id: str) -> str:
+    """Validate that WEBAUTHN_RP_ID is a bare domain (no scheme, path, port, or IP)."""
+    rp_id = (raw_rp_id or "").strip().lower()
+    if not rp_id or "://" in rp_id or "/" in rp_id or ":" in rp_id:
+        raise ArthaError(
+            code="WEBAUTHN_RP_ID_INVALID",
+            message="WebAuthn RP ID must be a valid domain name without scheme, path, or port.",
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+        )
+    try:
+        ipaddress.ip_address(rp_id)
+    except ValueError:
+        pass
+    else:
+        raise ArthaError(
+            code="WEBAUTHN_RP_ID_INVALID",
+            message="WebAuthn RP ID must be a domain name, not an IP address.",
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+        )
+    if rp_id != "localhost" and not _DOMAIN_RE.match(rp_id):
+        raise ArthaError(
+            code="WEBAUTHN_RP_ID_INVALID",
+            message="WebAuthn RP ID must be a valid domain name.",
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+        )
+    return rp_id
 
 
 class WebAuthnChallengeStore:
@@ -181,6 +215,7 @@ def start_passkey_registration(
 ) -> dict[str, Any]:
     """Generate WebAuthn registration options and store a single-use challenge."""
     settings = get_settings()
+    rp_id = validate_webauthn_rp_id(settings.webauthn_rp_id)
     auth_rate_limiter.check(f"passkey_reg_opt:{user.id}")
 
     existing = list(
@@ -197,7 +232,7 @@ def start_passkey_registration(
     user_name = user.email or user.phone or str(user.id)
     display_name = user.display_name or user_name
     options = generate_registration_options(
-        rp_id=settings.webauthn_rp_id,
+        rp_id=rp_id,
         rp_name=settings.webauthn_rp_name,
         user_id=user.id.bytes,
         user_name=user_name,
@@ -350,6 +385,7 @@ def start_passkey_authentication(
 ) -> dict[str, Any]:
     """Generate WebAuthn authentication options for discoverable or account-scoped login."""
     settings = get_settings()
+    validate_webauthn_rp_id(settings.webauthn_rp_id)
     auth_rate_limiter.check(f"passkey_auth_opt:{client_ip}")
 
     allow_credentials: list[PublicKeyCredentialDescriptor] | None = None

@@ -510,7 +510,7 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
                         ),
                         const SizedBox(height: 6),
                         Text(
-                          'Hardware-backed FIDO2/WebAuthn sign-in using Android Credential Manager or iOS Passkeys.',
+                          'Hardware-backed FIDO2/WebAuthn sign-in tied to your ARTHA domain (separate from local device biometric/screen lock).',
                           style: Theme.of(context).textTheme.bodySmall,
                         ),
                         const SizedBox(height: 12),

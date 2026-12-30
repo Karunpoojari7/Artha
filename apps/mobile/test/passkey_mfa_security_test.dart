@@ -566,4 +566,34 @@ void main() {
     expect(mfa, isNull);
     expect(auth.isAuthenticated, isTrue);
   });
+
+  test('NativePasskeyBridge rejects localhost/IP rp.id and normalizes TYPE_DATA_ERROR', () async {
+    final bridge = NativePasskeyBridge();
+
+    await expectLater(
+      bridge.register({'rp': {'id': 'localhost', 'name': 'ARTHA'}}),
+      throwsA(
+        isA<PasskeyBridgeException>()
+            .having((e) => e.code, 'code', 'PASSKEY_RP_ID_MISCONFIGURED'),
+      ),
+    );
+
+    await expectLater(
+      bridge.register({'rp': {'id': '10.0.2.2', 'name': 'ARTHA'}}),
+      throwsA(
+        isA<PasskeyBridgeException>()
+            .having((e) => e.code, 'code', 'PASSKEY_RP_ID_MISCONFIGURED'),
+      ),
+    );
+
+    final mapped = bridge.mapRawErrorForTest(
+      'PlatformException(android-unhandled, TYPE_DATA_ERROR: RP ID cannot be validated, null, null)',
+    );
+    expect(mapped.code, 'PASSKEY_RP_ID_VALIDATION_FAILED');
+    expect(
+      mapped.message,
+      contains('Passkey setup is not available for this server domain'),
+    );
+    expect(mapped.message, isNot(contains('android-unhandled')));
+  });
 }
