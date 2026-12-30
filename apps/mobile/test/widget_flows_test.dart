@@ -6,6 +6,7 @@ import 'package:artha_mobile/core/secure_storage.dart';
 import 'package:artha_mobile/main.dart';
 import 'package:artha_mobile/screens/alerts_screen.dart';
 import 'package:artha_mobile/screens/cases_screen.dart';
+import 'package:artha_mobile/screens/connections_consents_screen.dart';
 import 'package:artha_mobile/screens/customer_dashboard_screen.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -260,6 +261,88 @@ void main() {
     expect(find.text('Financial Crime Intelligence'), findsOneWidget);
     expect(find.text('Model 1 Scam Protection'), findsNothing);
     expect(find.text('Transaction Anomalies'), findsOneWidget);
+    expect(find.text('Connections & Consents'), findsOneWidget);
     expect(find.text('Analyst Tx & INTEL Console'), findsNothing);
+  });
+
+  testWidgets('ConnectionsConsentsScreen shows status badges, 403 explanation, and confirmation before revoke', (tester) async {
+    bool revoked = false;
+    bool return403 = false;
+    final mockHttp = MockClient((req) async {
+      if (req.url.path.endsWith('/auth/mobile/login')) {
+        return http.Response(jsonEncode({'access_token': 'acc-c', 'refresh_token': 'ref-c'}), 200);
+      }
+      if (req.url.path.endsWith('/users/me')) {
+        return http.Response(jsonEncode({'id': 'u-c', 'email': 'cust@artha.in', 'role': 'customer', 'status': 'active'}), 200);
+      }
+      if (req.url.path.endsWith('/consents/con-1/revoke') && req.method == 'POST') {
+        revoked = true;
+        return http.Response(jsonEncode({'id': 'con-1', 'status': 'revoked'}), 200);
+      }
+      if (return403) {
+        return http.Response(jsonEncode({'detail': 'Consent revoked'}), 403);
+      }
+      if (req.url.path.endsWith('/consents')) {
+        return http.Response(
+          jsonEncode([
+            {
+              'id': 'con-1',
+              'provider_id': 'demo_synthetic',
+              'purpose': 'Behavioural anomaly baseline',
+              'status': revoked ? 'revoked' : 'active',
+            }
+          ]),
+          200,
+        );
+      }
+      if (req.url.path.endsWith('/connections')) {
+        return http.Response(
+          jsonEncode([
+            {
+              'id': 'conn-1',
+              'provider_id': 'demo_synthetic',
+              'display_name': 'Demo Bank India',
+              'status': 'active',
+              'freshness_status': 'fresh',
+            }
+          ]),
+          200,
+        );
+      }
+      if (req.url.path.endsWith('/connections/providers')) {
+        return http.Response(jsonEncode([]), 200);
+      }
+      return http.Response(jsonEncode([]), 200);
+    });
+
+    final auth = AuthController(
+      api: ArthaApiClient(baseUrl: 'http://localhost:8000/v1', httpClient: mockHttp),
+      tokenStore: InMemoryTokenStore(),
+    );
+    await auth.login('cust@artha.in', 'CustPass!123');
+
+    await tester.pumpWidget(MaterialApp(home: ConnectionsConsentsScreen(auth: auth)));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Behavioural anomaly baseline'), findsOneWidget);
+    expect(find.text('Demo Bank India'), findsOneWidget);
+    expect(find.text('ACTIVE'), findsNWidgets(2));
+
+    // Tap Revoke -> must show confirmation dialog first
+    await tester.tap(find.text('Revoke'));
+    await tester.pumpAndSettle();
+    expect(find.text('Revoke Data Consent'), findsOneWidget);
+    expect(revoked, isFalse);
+
+    await tester.tap(find.text('Revoke Consent'));
+    await tester.pumpAndSettle();
+    expect(revoked, isTrue);
+    expect(find.text('REVOKED'), findsOneWidget);
+
+    // Simulate 403 Consent Revoked response on refresh
+    return403 = true;
+    await tester.tap(find.byTooltip('Refresh'));
+    await tester.pumpAndSettle();
+    expect(find.text('Consent Revoked / Access Restricted (403)'), findsOneWidget);
   });
 }

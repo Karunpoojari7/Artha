@@ -4,6 +4,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 
 import '../core/auth_controller.dart';
 import '../core/theme.dart';
+import 'connections_consents_screen.dart';
 
 class SecuritySettingsScreen extends StatefulWidget {
   final AuthController auth;
@@ -30,6 +31,7 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
   TotpEnrollmentStart? _pendingTotp;
   RecoveryCodesStatus? _recoveryStatus;
   RecoveryCodesGenerated? _newRecoveryCodes;
+  List<Map<String, dynamic>> _sessions = const <Map<String, dynamic>>[];
 
   final _totpConfirmCtrl = TextEditingController();
   final _passkeyNameCtrl = TextEditingController(text: 'ARTHA Android Passkey');
@@ -57,12 +59,14 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
         widget.auth.listPasskeys(),
         widget.auth.getTotpStatus(),
         widget.auth.getRecoveryCodesStatus(),
+        widget.auth.listSessions(),
       ]);
       if (!mounted) return;
       setState(() {
         _passkeys = results[0] as List<PasskeySummary>;
         _totpStatus = results[1] as TotpStatus;
         _recoveryStatus = results[2] as RecoveryCodesStatus;
+        _sessions = results[3] as List<Map<String, dynamic>>;
       });
     } catch (e) {
       if (mounted) {
@@ -764,6 +768,127 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
                           ),
                       ],
                     ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              'Active Sessions',
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .titleMedium
+                                  ?.copyWith(fontWeight: FontWeight.w700),
+                            ),
+                            IconButton(
+                              tooltip: 'Refresh sessions',
+                              onPressed: _busy ? null : _loadAll,
+                              icon: const Icon(Icons.refresh, size: 20),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          'Manage signed-in devices and revoke active refresh sessions.',
+                          style: Theme.of(context)
+                              .textTheme
+                              .bodySmall
+                              ?.copyWith(color: ArthaColors.textSecondary),
+                        ),
+                        const SizedBox(height: 10),
+                        if (_sessions.where((s) => s['revoked_at'] == null).isEmpty)
+                          const Text('No active sessions found.')
+                        else
+                          ..._sessions
+                              .where((s) => s['revoked_at'] == null)
+                              .map((session) {
+                            final id = (session['id'] ?? '').toString();
+                            final device = (session['device_name'] ??
+                                    session['platform'] ??
+                                    'ARTHA Session')
+                                .toString();
+                            final lastUsed = (session['last_used_at'] ??
+                                    session['created_at'] ??
+                                    '')
+                                .toString();
+                            return ListTile(
+                              contentPadding: EdgeInsets.zero,
+                              leading: const Icon(Icons.devices_outlined,
+                                  color: ArthaColors.primary),
+                              title: Text(device),
+                              subtitle: Text(
+                                lastUsed.isEmpty
+                                    ? 'Session ${id.substring(0, id.length > 8 ? 8 : id.length)}'
+                                    : 'Last active: $lastUsed',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              trailing: TextButton(
+                                onPressed: _busy
+                                    ? null
+                                    : () async {
+                                        setState(() {
+                                          _busy = true;
+                                          _error = null;
+                                          _notice = null;
+                                        });
+                                        try {
+                                          await widget.auth.revokeSession(id);
+                                          await _loadAll();
+                                          if (mounted) {
+                                            setState(() => _notice =
+                                                'Session revoked.');
+                                          }
+                                        } catch (e) {
+                                          if (mounted) {
+                                            setState(() => _error =
+                                                mapMobileAuthError(e));
+                                          }
+                                        } finally {
+                                          if (mounted) {
+                                            setState(() => _busy = false);
+                                          }
+                                        }
+                                      },
+                                child: const Text(
+                                  'Revoke',
+                                  style: TextStyle(color: ArthaColors.danger),
+                                ),
+                              ),
+                            );
+                          }),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Card(
+                  child: ListTile(
+                    leading: const Icon(Icons.account_balance_outlined,
+                        color: ArthaColors.primary),
+                    title: const Text(
+                      'Connections & Consents',
+                      style: TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                    subtitle: const Text(
+                      'Manage ARTHA CONNECT sources and data-access consents.',
+                    ),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) =>
+                              ConnectionsConsentsScreen(auth: widget.auth),
+                        ),
+                      );
+                    },
                   ),
                 ),
               ],

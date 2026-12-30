@@ -7,6 +7,7 @@ import '../widgets/artha_logo.dart';
 import '../widgets/artha_widgets.dart';
 import '../widgets/scam_detector_widgets.dart';
 import 'anomaly_tab_view.dart';
+import 'connections_consents_screen.dart';
 import 'notifications_screen.dart';
 import 'scam_detector_screen.dart';
 import 'scam_result_screen.dart';
@@ -480,6 +481,20 @@ class _CustomerDashboardScreenState extends State<CustomerDashboardScreen> {
               Navigator.of(context).push(
                 MaterialPageRoute<void>(
                   builder: (_) => SecuritySettingsScreen(auth: widget.auth),
+                ),
+              );
+            },
+          ),
+          _buildHubCategoryCard(
+            icon: Icons.account_balance_outlined,
+            category: 'CONNECT · DATA & CONSENTS',
+            title: 'Connections & Consents',
+            subtitle:
+                'Review connected sources, consent status, and revoke data access at any time.',
+            onTap: () {
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => ConnectionsConsentsScreen(auth: widget.auth),
                 ),
               );
             },
@@ -991,6 +1006,18 @@ class _CustomerDashboardScreenState extends State<CustomerDashboardScreen> {
                   Navigator.of(context).push(
                     MaterialPageRoute<void>(
                       builder: (_) => SecuritySettingsScreen(auth: widget.auth),
+                    ),
+                  );
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.account_balance_outlined),
+                title: const Text('Connections & Consents'),
+                onTap: () {
+                  Navigator.pop(context);
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => ConnectionsConsentsScreen(auth: widget.auth),
                     ),
                   );
                 },
