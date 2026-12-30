@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'core/api_client.dart';
@@ -49,6 +51,7 @@ class _ArthaMobileAppState extends State<ArthaMobileApp> {
   void initState() {
     super.initState();
     _stage = widget.initialStage;
+    unawaited(widget.auth.restoreSession());
   }
 
   @override

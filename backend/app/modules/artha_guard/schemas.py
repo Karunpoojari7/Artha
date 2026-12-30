@@ -190,6 +190,10 @@ class SessionSummaryResponse(BaseModel):
 
     id: uuid.UUID
     token_family_id: uuid.UUID
+    device_name: str | None = None
+    platform: str | None = None
+    last_used_at: datetime | None = None
+    revoke_reason: str | None = None
     expires_at: datetime
     revoked_at: datetime | None
     created_at: datetime

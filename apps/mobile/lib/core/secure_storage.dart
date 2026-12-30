@@ -10,13 +10,17 @@ abstract class SecureTokenStore {
   Future<void> clear();
 }
 
-/// Platform-backed encrypted storage (Android Keystore / EncryptedSharedPreferences).
+/// Platform-backed encrypted storage (Android Keystore / iOS Keychain).
+/// Only the refresh token is persisted; access tokens remain strictly in memory.
 class FlutterSecureStorageStore implements SecureTokenStore {
-  static const _accessKey = 'artha_access_token';
+  static const _legacyAccessKey = 'artha_access_token';
   static const _refreshKey = 'artha_refresh_token';
+
+  String? _inMemoryAccessToken;
 
   final FlutterSecureStorage _storage = const FlutterSecureStorage(
     aOptions: AndroidOptions(encryptedSharedPreferences: true),
+    iOptions: IOSOptions(accessibility: KeychainAccessibility.first_unlock),
   );
 
   @override
@@ -24,18 +28,30 @@ class FlutterSecureStorageStore implements SecureTokenStore {
     required String accessToken,
     required String refreshToken,
   }) async {
-    await _storage.write(key: _accessKey, value: accessToken);
+    _inMemoryAccessToken = accessToken;
+    await _storage.delete(key: _legacyAccessKey);
     await _storage.write(key: _refreshKey, value: refreshToken);
   }
 
   @override
-  Future<String?> readAccessToken() => _storage.read(key: _accessKey);
+  Future<String?> readAccessToken() async => _inMemoryAccessToken;
 
   @override
   Future<String?> readRefreshToken() => _storage.read(key: _refreshKey);
 
   @override
-  Future<void> clear() => _storage.deleteAll();
+  Future<void> clear() async {
+    _inMemoryAccessToken = null;
+    await _storage.deleteAll();
+  }
+
+  /// Clears persisted keychain tokens on a fresh iOS reinstall when [isFirstRun]
+  /// reports true (e.g. backed by UserDefaults/SharedPreferences).
+  Future<void> clearOnReinstallIfNeeded(Future<bool> Function() isFirstRun) async {
+    if (await isFirstRun()) {
+      await clear();
+    }
+  }
 }
 
 /// In-memory token store for deterministic unit/widget testing.

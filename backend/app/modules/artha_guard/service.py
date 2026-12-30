@@ -41,6 +41,8 @@ def _issue_session_tokens(
     mfa_level: str | None = None,
     mfa_enrollment_required: bool = False,
     auth_time: int | None = None,
+    device_name: str | None = None,
+    platform: str | None = None,
 ) -> tuple[TokenResponse, RefreshToken]:
     settings = get_settings()
     raw_refresh = generate_refresh_token()
@@ -66,6 +68,9 @@ def _issue_session_tokens(
         mfa_verified=bool(mfa_verified),
         mfa_level=resolved_level,
         auth_time=resolved_auth_time,
+        device_name=device_name,
+        platform=platform,
+        last_used_at=now_dt,
     )
     db.add(refresh_record)
     db.flush()
@@ -236,7 +241,7 @@ def rotate_refresh_token(db: Session, raw_refresh_token: str) -> TokenResponse:
                 RefreshToken.token_family_id == existing.token_family_id,
                 RefreshToken.revoked_at.is_(None),
             )
-            .values(revoked_at=now)
+            .values(revoked_at=now, revoke_reason="reuse_detected")
         )
         record_audit_event(
             db,
@@ -254,6 +259,7 @@ def rotate_refresh_token(db: Session, raw_refresh_token: str) -> TokenResponse:
 
     if _as_utc(existing.expires_at) <= now:
         existing.revoked_at = now
+        existing.revoke_reason = "expired"
         db.commit()
         raise ArthaError(
             code="REFRESH_TOKEN_EXPIRED",
@@ -305,8 +311,12 @@ def rotate_refresh_token(db: Session, raw_refresh_token: str) -> TokenResponse:
         mfa_level=eff_level,
         mfa_enrollment_required=enrollment_req,
         auth_time=preserved_auth_time,
+        device_name=existing.device_name,
+        platform=existing.platform,
     )
     existing.revoked_at = now
+    existing.revoke_reason = "rotated"
+    existing.last_used_at = now
     existing.replaced_by_token_id = new_record.id
     record_audit_event(
         db,
@@ -333,7 +343,7 @@ def logout_session(db: Session, raw_refresh_token: str) -> None:
             RefreshToken.token_family_id == existing.token_family_id,
             RefreshToken.revoked_at.is_(None),
         )
-        .values(revoked_at=now)
+        .values(revoked_at=now, revoke_reason="logout")
     )
     record_audit_event(
         db,
@@ -485,7 +495,7 @@ def revoke_user_sessions(
             )
         stmt = stmt.where(RefreshToken.token_family_id == token_family_id)
 
-    res = db.execute(stmt.values(revoked_at=now))
+    res = db.execute(stmt.values(revoked_at=now, revoke_reason="user_revoked"))
     record_audit_event(
         db,
         actor_id=user.id,
@@ -493,6 +503,50 @@ def revoke_user_sessions(
         resource_type="session",
         resource_id=str(token_family_id) if token_family_id else "all",
         metadata={"revoke_all": revoke_all, "count": res.rowcount or 0},
+    )
+    db.commit()
+    return int(res.rowcount or 0)
+
+
+def revoke_session_by_id(
+    db: Session,
+    *,
+    user: User,
+    session_id: uuid.UUID,
+) -> int:
+    """Revoke a specific session (by token ID or family ID) owned by the authenticated user."""
+    target = db.scalar(
+        select(RefreshToken).where(
+            RefreshToken.user_id == user.id,
+            or_(
+                RefreshToken.id == session_id,
+                RefreshToken.token_family_id == session_id,
+            ),
+        )
+    )
+    if target is None:
+        raise ArthaError(
+            code="SESSION_NOT_FOUND",
+            message="Session not found.",
+            status_code=status.HTTP_404_NOT_FOUND,
+        )
+    now = datetime.now(UTC)
+    res = db.execute(
+        update(RefreshToken)
+        .where(
+            RefreshToken.user_id == user.id,
+            RefreshToken.token_family_id == target.token_family_id,
+            RefreshToken.revoked_at.is_(None),
+        )
+        .values(revoked_at=now, revoke_reason="remote_revoked")
+    )
+    record_audit_event(
+        db,
+        actor_id=user.id,
+        action="auth.session_remote_revoked",
+        resource_type="session",
+        resource_id=str(target.token_family_id),
+        metadata={"session_id": str(session_id), "count": res.rowcount or 0},
     )
     db.commit()
     return int(res.rowcount or 0)

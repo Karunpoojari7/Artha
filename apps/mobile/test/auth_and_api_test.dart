@@ -100,4 +100,100 @@ void main() {
     expect(auth.sessionExpired, isTrue);
     expect(await store.readRefreshToken(), isNull);
   });
+
+  test('startup restoreSession hydrates access token or clears revoked storage', () async {
+    bool rejectRefresh = false;
+    final mockHttp = MockClient((req) async {
+      if (req.url.path.endsWith('/auth/mobile/refresh')) {
+        if (rejectRefresh) {
+          return http.Response(jsonEncode({'detail': 'Revoked'}), 401);
+        }
+        return http.Response(
+          jsonEncode({'access_token': 'acc-restored', 'refresh_token': 'ref-rotated'}),
+          200,
+        );
+      }
+      if (req.url.path.endsWith('/users/me')) {
+        return http.Response(
+          jsonEncode({'id': 'u-1', 'email': 'a@artha.in', 'role': 'customer', 'status': 'active'}),
+          200,
+        );
+      }
+      return http.Response(jsonEncode({'ok': true}), 200);
+    });
+
+    final store = InMemoryTokenStore();
+    await store.writeTokens(accessToken: 'stale-acc', refreshToken: 'ref-initial');
+    final api = ArthaApiClient(baseUrl: 'http://localhost:8000/v1', httpClient: mockHttp);
+    final auth = AuthController(api: api, tokenStore: store);
+
+    final ok = await auth.restoreSession();
+    expect(ok, isTrue);
+    expect(auth.isAuthenticated, isTrue);
+    expect(auth.accessToken, 'acc-restored');
+    expect(await store.readRefreshToken(), 'ref-rotated');
+
+    // Now test revoked refresh token on startup clears storage cleanly.
+    rejectRefresh = true;
+    final auth2 = AuthController(api: api, tokenStore: store);
+    final ok2 = await auth2.restoreSession();
+    expect(ok2, isFalse);
+    expect(auth2.isAuthenticated, isFalse);
+    expect(await store.readRefreshToken(), isNull);
+  });
+
+  test('active sessions list and remote revoke trigger refresh on 401', () async {
+    int refreshCalls = 0;
+    String? deletedSessionId;
+    final mockHttp = MockClient((req) async {
+      if (req.url.path.endsWith('/auth/mobile/refresh')) {
+        refreshCalls += 1;
+        return http.Response(
+          jsonEncode({'access_token': 'acc-new', 'refresh_token': 'ref-new'}),
+          200,
+        );
+      }
+      if (req.url.path.endsWith('/auth/sessions') && req.method == 'GET') {
+        if (req.headers['Authorization'] == 'Bearer acc-expired') {
+          return http.Response(jsonEncode({'detail': 'Expired'}), 401);
+        }
+        return http.Response(
+          jsonEncode([
+            {'id': 'sess-1', 'token_family_id': 'fam-1', 'revoked_at': null}
+          ]),
+          200,
+        );
+      }
+      if (req.url.path.endsWith('/auth/sessions/sess-1') && req.method == 'DELETE') {
+        deletedSessionId = 'sess-1';
+        return http.Response(jsonEncode({'revoked_count': 1}), 200);
+      }
+      if (req.url.path.endsWith('/users/me')) {
+        return http.Response(
+          jsonEncode({'id': 'u-1', 'email': 'a@artha.in', 'role': 'customer', 'status': 'active'}),
+          200,
+        );
+      }
+      return http.Response(jsonEncode({'ok': true}), 200);
+    });
+
+    final store = InMemoryTokenStore();
+    await store.writeTokens(accessToken: 'acc-expired', refreshToken: 'ref-1');
+    final api = ArthaApiClient(baseUrl: 'http://localhost:8000/v1', httpClient: mockHttp);
+    final auth = AuthController(api: api, tokenStore: store);
+
+    final sessions = await auth.listSessions();
+    expect(sessions.length, 1);
+    expect(sessions.first['id'], 'sess-1');
+    expect(refreshCalls, 0); // _accessToken was null, so no retry needed; test explicit 401 with token:
+
+    await auth.restoreSession();
+    expect(refreshCalls, 1);
+    final res = await api.request('/auth/sessions', token: 'acc-expired');
+    expect((res as List).length, 1);
+    expect(refreshCalls, 2);
+
+    await auth.revokeSession('sess-1');
+    expect(deletedSessionId, 'sess-1');
+  });
 }

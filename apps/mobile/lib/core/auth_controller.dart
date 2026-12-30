@@ -724,6 +724,48 @@ class AuthController extends ChangeNotifier {
     return null;
   }
 
+  Future<bool> restoreSession() async {
+    final refresh = await tokenStore.readRefreshToken();
+    if (refresh == null || refresh.isEmpty) {
+      return false;
+    }
+    try {
+      final rotated = await api.request(
+        '/auth/mobile/refresh',
+        method: 'POST',
+        body: {'refresh_token': refresh},
+      ) as Map<String, dynamic>;
+      await _completeTokenSession(rotated);
+      return true;
+    } on ApiException catch (e) {
+      if (e.statusCode == 401 || e.statusCode == 403 || e.statusCode == 422) {
+        await tokenStore.clear();
+        _accessToken = null;
+        _user = null;
+        _posture = AuthPostureClaims.empty();
+        _sessionExpired = false;
+        notifyListeners();
+      }
+      return false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<List<Map<String, dynamic>>> listSessions() async {
+    final res = await api.request('/auth/sessions', token: _accessToken);
+    final items = res as List<dynamic>? ?? const [];
+    return items.whereType<Map<String, dynamic>>().toList();
+  }
+
+  Future<void> revokeSession(String sessionId) async {
+    await api.request(
+      '/auth/sessions/$sessionId',
+      method: 'DELETE',
+      token: _accessToken,
+    );
+  }
+
   Future<String?> refreshSession() async {
     if (_refreshCompleter != null) {
       return _refreshCompleter!.future;

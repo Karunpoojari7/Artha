@@ -64,21 +64,38 @@ class ArthaApiClient {
     }
 
     late http.Response res;
-    switch (method.toUpperCase()) {
-      case 'POST':
-        res = await _http.post(uri, headers: headers, body: encodedBody);
-      case 'PATCH':
-        res = await _http.patch(uri, headers: headers, body: encodedBody);
-      case 'DELETE':
-        res = await _http.delete(uri, headers: headers, body: encodedBody);
-      default:
-        res = await _http.get(uri, headers: headers);
+    try {
+      switch (method.toUpperCase()) {
+        case 'POST':
+          res = await _http
+              .post(uri, headers: headers, body: encodedBody)
+              .timeout(const Duration(seconds: 12));
+        case 'PATCH':
+          res = await _http
+              .patch(uri, headers: headers, body: encodedBody)
+              .timeout(const Duration(seconds: 12));
+        case 'DELETE':
+          res = await _http
+              .delete(uri, headers: headers, body: encodedBody)
+              .timeout(const Duration(seconds: 12));
+        default:
+          res = await _http
+              .get(uri, headers: headers)
+              .timeout(const Duration(seconds: 12));
+      }
+    } on TimeoutException {
+      throw ApiException(
+        'Connection timed out. Verify your network or USB ADB reverse tunnel.',
+        code: 'NETWORK_TIMEOUT',
+        statusCode: 504,
+      );
     }
 
+    final skipAuthRefresh = _isUnauthenticatedOrRefreshAuthPath(path);
     if (res.statusCode == 401 &&
         token != null &&
         !retried &&
-        !path.startsWith('/auth/') &&
+        !skipAuthRefresh &&
         onRefreshToken != null) {
       final newToken = await onRefreshToken!();
       if (newToken != null && newToken.isNotEmpty) {
@@ -92,7 +109,7 @@ class ArthaApiClient {
       }
     }
 
-    if (res.statusCode == 401 && !path.startsWith('/auth/')) {
+    if (res.statusCode == 401 && !skipAuthRefresh) {
       onUnauthorized?.call();
     }
 
@@ -136,5 +153,27 @@ class ArthaApiClient {
           statusCode: res.statusCode);
     }
     return res.bodyBytes;
+  }
+
+  bool _isUnauthenticatedOrRefreshAuthPath(String path) {
+    const excludedPrefixes = <String>[
+      '/auth/login',
+      '/auth/register',
+      '/auth/refresh',
+      '/auth/logout',
+      '/auth/mobile/login',
+      '/auth/mobile/refresh',
+      '/auth/mobile/logout',
+      '/auth/otp/',
+      '/auth/mobile/otp/',
+      '/auth/google/',
+      '/auth/mobile/google/',
+      '/auth/passkeys/login/',
+      '/auth/password-reset/',
+    ];
+    for (final prefix in excludedPrefixes) {
+      if (path.startsWith(prefix)) return true;
+    }
+    return false;
   }
 }

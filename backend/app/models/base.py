@@ -81,6 +81,10 @@ class RefreshToken(Base):
     mfa_verified: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     mfa_level: Mapped[str] = mapped_column(String(24), nullable=False, default="none")
     auth_time: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
+    device_name: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    platform: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    revoke_reason: Mapped[str | None] = mapped_column(String(64), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=utc_now
     )

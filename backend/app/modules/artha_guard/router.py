@@ -91,6 +91,7 @@ from app.modules.artha_guard.service import (
     logout_session,
     register_user,
     request_account_deletion,
+    revoke_session_by_id,
     revoke_user_sessions,
     rotate_refresh_token,
     update_user_profile,
@@ -623,6 +624,20 @@ def revoke_sessions(
         user=current_user,
         token_family_id=payload.token_family_id,
         revoke_all=payload.revoke_all,
+    )
+    return {"revoked_count": count}
+
+
+@auth_router.delete("/sessions/{session_id}")
+def revoke_session_endpoint(
+    session_id: uuid.UUID,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict[str, int]:
+    count = revoke_session_by_id(
+        db,
+        user=current_user,
+        session_id=session_id,
     )
     return {"revoked_count": count}
 
