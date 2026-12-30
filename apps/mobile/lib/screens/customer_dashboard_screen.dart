@@ -6,10 +6,12 @@ import '../core/theme.dart';
 import '../widgets/artha_logo.dart';
 import '../widgets/artha_widgets.dart';
 import '../widgets/scam_detector_widgets.dart';
+import 'anomaly_tab_view.dart';
 import 'notifications_screen.dart';
 import 'scam_detector_screen.dart';
 import 'scam_result_screen.dart';
 import 'security_settings_screen.dart';
+import 'transactions_intel_screen.dart';
 
 class CustomerDashboardScreen extends StatefulWidget {
   final AuthController auth;
@@ -428,6 +430,81 @@ class _CustomerDashboardScreenState extends State<CustomerDashboardScreen> {
 
           const SizedBox(height: 16),
 
+          // Categorized Protection & Intelligence Hub
+          const Text(
+            'Protection & Intelligence Hub',
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w800,
+              color: ArthaColors.navy,
+            ),
+          ),
+          const SizedBox(height: 8),
+          _buildHubCategoryCard(
+            icon: Icons.shield_outlined,
+            category: 'MODEL 1 · SCAM PROTECTION',
+            title: 'URL & Message Scam Checker',
+            subtitle:
+                'Analyse suspicious links, SMS, WhatsApp text, and emails before trusting.',
+            onTap: () => setState(() => _navIndex = 1),
+          ),
+          _buildHubCategoryCard(
+            icon: Icons.query_stats_outlined,
+            category: 'MODEL 2 · TRANSACTION INTELLIGENCE',
+            title: 'Behavioural Anomaly Review',
+            subtitle:
+                'Inspect statistical deviations from your baseline. Unusual activity is not confirmed fraud, and NORMAL is not guaranteed safe.',
+            onTap: _openModel2Anomalies,
+          ),
+          _buildHubCategoryCard(
+            icon: Icons.radar_outlined,
+            category: 'SENTINEL · RISK & ALERTS',
+            title: 'Risk Alerts & Notifications',
+            subtitle:
+                'Review active security alerts and risk notifications for your account.',
+            onTap: () {
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => NotificationsScreen(auth: widget.auth),
+                ),
+              );
+            },
+          ),
+          _buildHubCategoryCard(
+            icon: Icons.security_outlined,
+            category: 'ACCOUNT · SECURITY & SESSIONS',
+            title: 'Passkeys, MFA & Active Sessions',
+            subtitle:
+                'Manage passkeys, authenticator TOTP, recovery codes, and signed-in devices.',
+            onTap: () {
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => SecuritySettingsScreen(auth: widget.auth),
+                ),
+              );
+            },
+          ),
+          if (widget.auth.isAnalystOrAdmin)
+            _buildHubCategoryCard(
+              icon: Icons.admin_panel_settings_outlined,
+              category: 'INTERNAL · ANALYST OPERATIONS',
+              title: 'SENTINEL, INTEL & Transactions Console',
+              subtitle:
+                  'Internal analyst risk assessments, threat intel findings, and anomaly triage.',
+              onTap: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => Scaffold(
+                      appBar: AppBar(title: const Text('Analyst Tx & INTEL')),
+                      body: TransactionsIntelScreen(auth: widget.auth),
+                    ),
+                  ),
+                );
+              },
+            ),
+
+          const SizedBox(height: 16),
+
           // Recent Scans
           Card(
             child: Padding(
@@ -630,6 +707,76 @@ class _CustomerDashboardScreenState extends State<CustomerDashboardScreen> {
     );
   }
 
+  void _openModel2Anomalies() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => Scaffold(
+          appBar: AppBar(title: const Text('Transaction Intelligence')),
+          body: AnomalyTabView(
+            auth: widget.auth,
+            transactions: const [],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildHubCategoryCard({
+    required IconData icon,
+    required String category,
+    required String title,
+    required String subtitle,
+    required VoidCallback onTap,
+  }) {
+    return Card(
+      margin: const EdgeInsets.only(bottom: 10),
+      child: ListTile(
+        leading: Container(
+          width: 40,
+          height: 40,
+          decoration: BoxDecoration(
+            color: const Color(0xFFEEF5FF),
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Icon(icon, color: ArthaColors.primary, size: 22),
+        ),
+        title: Text(
+          category,
+          style: const TextStyle(
+            fontSize: 10,
+            fontWeight: FontWeight.w800,
+            letterSpacing: 0.6,
+            color: ArthaColors.primary,
+          ),
+        ),
+        subtitle: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const SizedBox(height: 2),
+            Text(
+              title,
+              style: const TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w700,
+                color: ArthaColors.navy,
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              subtitle,
+              style: const TextStyle(
+                fontSize: 12,
+                color: ArthaColors.textSecondary,
+              ),
+            ),
+          ],
+        ),
+        trailing: const Icon(Icons.chevron_right, color: ArthaColors.textSecondary),
+        onTap: onTap,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final pages = [
@@ -708,17 +855,30 @@ class _CustomerDashboardScreenState extends State<CustomerDashboardScreen> {
       ),
       drawer: Drawer(
         child: SafeArea(
-          child: Column(
+          child: ListView(
+            padding: EdgeInsets.zero,
             children: [
               const ListTile(
                 leading: ArthaLogo(size: 28, darkBackground: false, showWordmark: false),
                 title: Text('ARTHA', style: TextStyle(fontWeight: FontWeight.w800)),
-                subtitle: Text('Model 1 Scam Protection'),
+                subtitle: Text('Financial Crime Intelligence'),
               ),
               const Divider(),
+              const Padding(
+                padding: EdgeInsets.fromLTRB(16, 8, 16, 4),
+                child: Text(
+                  'MODEL 1 · SCAM PROTECTION',
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.6,
+                    color: ArthaColors.textSecondary,
+                  ),
+                ),
+              ),
               ListTile(
                 leading: const Icon(Icons.home_outlined),
-                title: const Text('Home'),
+                title: const Text('Home Hub'),
                 onTap: () {
                   Navigator.pop(context);
                   setState(() => _navIndex = 0);
@@ -726,7 +886,7 @@ class _CustomerDashboardScreenState extends State<CustomerDashboardScreen> {
               ),
               ListTile(
                 leading: const Icon(Icons.shield_outlined),
-                title: const Text('Protect / Scam Checker'),
+                title: const Text('Scam Checker (URL & Message)'),
                 onTap: () {
                   Navigator.pop(context);
                   setState(() => _navIndex = 1);
@@ -734,15 +894,98 @@ class _CustomerDashboardScreenState extends State<CustomerDashboardScreen> {
               ),
               ListTile(
                 leading: const Icon(Icons.menu_book_outlined),
-                title: const Text('Learn'),
+                title: const Text('Safety & Scam Education'),
                 onTap: () {
                   Navigator.pop(context);
                   setState(() => _navIndex = 2);
                 },
               ),
+              const Divider(),
+              const Padding(
+                padding: EdgeInsets.fromLTRB(16, 8, 16, 4),
+                child: Text(
+                  'MODEL 2 · TRANSACTION INTELLIGENCE',
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.6,
+                    color: ArthaColors.textSecondary,
+                  ),
+                ),
+              ),
+              ListTile(
+                leading: const Icon(Icons.query_stats_outlined),
+                title: const Text('Transaction Anomalies'),
+                onTap: () {
+                  Navigator.pop(context);
+                  _openModel2Anomalies();
+                },
+              ),
+              const Divider(),
+              const Padding(
+                padding: EdgeInsets.fromLTRB(16, 8, 16, 4),
+                child: Text(
+                  'SENTINEL · RISK & ALERTS',
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.6,
+                    color: ArthaColors.textSecondary,
+                  ),
+                ),
+              ),
+              ListTile(
+                leading: const Icon(Icons.notifications_none_outlined),
+                title: const Text('Risk & Notifications'),
+                onTap: () {
+                  Navigator.pop(context);
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => NotificationsScreen(auth: widget.auth),
+                    ),
+                  );
+                },
+              ),
+              if (widget.auth.isAnalystOrAdmin)
+                ListTile(
+                  leading: const Icon(Icons.radar_outlined),
+                  title: const Text('Analyst Tx & INTEL Console'),
+                  onTap: () {
+                    Navigator.pop(context);
+                    Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => Scaffold(
+                          appBar: AppBar(title: const Text('Analyst Tx & INTEL')),
+                          body: TransactionsIntelScreen(auth: widget.auth),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              const Divider(),
+              const Padding(
+                padding: EdgeInsets.fromLTRB(16, 8, 16, 4),
+                child: Text(
+                  'ACCOUNT & SESSIONS',
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.6,
+                    color: ArthaColors.textSecondary,
+                  ),
+                ),
+              ),
+              ListTile(
+                leading: const Icon(Icons.person_outline),
+                title: const Text('Account Overview'),
+                onTap: () {
+                  Navigator.pop(context);
+                  setState(() => _navIndex = 3);
+                },
+              ),
               ListTile(
                 leading: const Icon(Icons.security_outlined),
-                title: const Text('Security & MFA'),
+                title: const Text('Security, MFA & Active Sessions'),
                 onTap: () {
                   Navigator.pop(context);
                   Navigator.of(context).push(

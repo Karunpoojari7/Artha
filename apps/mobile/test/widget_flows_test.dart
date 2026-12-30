@@ -6,6 +6,7 @@ import 'package:artha_mobile/core/secure_storage.dart';
 import 'package:artha_mobile/main.dart';
 import 'package:artha_mobile/screens/alerts_screen.dart';
 import 'package:artha_mobile/screens/cases_screen.dart';
+import 'package:artha_mobile/screens/customer_dashboard_screen.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -200,5 +201,65 @@ void main() {
 
     expect(find.byIcon(Icons.lock_outline), findsOneWidget);
     expect(find.byIcon(Icons.verified_user_outlined), findsNothing);
+  });
+
+  testWidgets('Customer Home Hub and Drawer surface multi-model navigation without internal controls', (tester) async {
+    final mockHttp = MockClient((req) async {
+      if (req.url.path.endsWith('/auth/mobile/login')) {
+        return http.Response(jsonEncode({'access_token': 'acc-c', 'refresh_token': 'ref-c'}), 200);
+      }
+      if (req.url.path.endsWith('/users/me')) {
+        return http.Response(jsonEncode({'id': 'u-c', 'email': 'cust@artha.in', 'role': 'customer', 'status': 'active'}), 200);
+      }
+      return http.Response(jsonEncode({'items': []}), 200);
+    });
+
+    final auth = AuthController(
+      api: ArthaApiClient(baseUrl: 'http://localhost:8000/v1', httpClient: mockHttp),
+      tokenStore: InMemoryTokenStore(),
+    );
+    await auth.login('cust@artha.in', 'CustPass!123');
+
+    await tester.pumpWidget(MaterialApp(home: CustomerDashboardScreen(auth: auth)));
+    await tester.pumpAndSettle();
+
+    final homeScrollable = find.descendant(
+      of: find.byType(RefreshIndicator),
+      matching: find.byType(Scrollable),
+    ).first;
+    await tester.scrollUntilVisible(
+      find.text('Protection & Intelligence Hub'),
+      250,
+      scrollable: homeScrollable,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Protection & Intelligence Hub'), findsOneWidget);
+    expect(find.text('MODEL 1 · SCAM PROTECTION'), findsOneWidget);
+
+    await tester.scrollUntilVisible(
+      find.text('MODEL 2 · TRANSACTION INTELLIGENCE'),
+      250,
+      scrollable: homeScrollable,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('MODEL 2 · TRANSACTION INTELLIGENCE'), findsOneWidget);
+
+    await tester.scrollUntilVisible(
+      find.text('ACCOUNT · SECURITY & SESSIONS'),
+      250,
+      scrollable: homeScrollable,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('SENTINEL · RISK & ALERTS'), findsOneWidget);
+    expect(find.text('ACCOUNT · SECURITY & SESSIONS'), findsOneWidget);
+    expect(find.text('INTERNAL · ANALYST OPERATIONS'), findsNothing);
+
+    await tester.tap(find.byTooltip('Menu'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Financial Crime Intelligence'), findsOneWidget);
+    expect(find.text('Model 1 Scam Protection'), findsNothing);
+    expect(find.text('Transaction Anomalies'), findsOneWidget);
+    expect(find.text('Analyst Tx & INTEL Console'), findsNothing);
   });
 }
