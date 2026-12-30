@@ -8,13 +8,14 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 
-from intelligence.features import TxnRecord, _as_utc, _integer_median
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models import UserTransactionBaseline
+from intelligence.features import TxnRecord, _as_utc, _integer_median
 
 BASELINE_VERSION = "m2-base-1.0"
+BASELINE_VERSION_V1_1 = "m2-base-1.1"
 MIN_BASELINE_SAMPLES = 5
 READY_BASELINE_SAMPLES = 15
 DEFAULT_WINDOW_DAYS = 90
@@ -39,6 +40,27 @@ class BaselineSnapshot:
     known_counterparties_count: int
     known_counterparties: frozenset[str]
     last_transaction_at: datetime | None
+    debit_sample_count: int = 0
+    debit_median_minor: int = 0
+    debit_mad_minor: int = 0
+    debit_p90_minor: int = 0
+    credit_sample_count: int = 0
+    credit_median_minor: int = 0
+    credit_mad_minor: int = 0
+    credit_p90_minor: int = 0
+
+
+def _direction_stats(txs: list[TxnRecord], direction: str) -> tuple[int, int, int, int]:
+    """Compute (count, median, MAD, P90) for a single direction ('debit' or 'credit')."""
+    amounts = sorted(
+        tx.amount_minor for tx in txs if (tx.direction or "").strip().lower() == direction
+    )
+    if not amounts:
+        return (0, 0, 0, 0)
+    med = _integer_median(amounts)
+    mad = _integer_median(sorted(abs(a - med) for a in amounts))
+    p90 = _percentile_sorted(amounts, 0.90)
+    return (len(amounts), med, mad, p90)
 
 
 def _percentile_sorted(sorted_vals: list[int], pct: float) -> int:
@@ -140,6 +162,9 @@ def compute_baseline_snapshot(
         channel = (tx.transaction_type or "UNKNOWN").upper()
         channel_counts[channel] += 1
 
+    debit_count, debit_med, debit_mad, debit_p90 = _direction_stats(windowed, "debit")
+    credit_count, credit_med, credit_mad, credit_p90 = _direction_stats(windowed, "credit")
+
     return BaselineSnapshot(
         baseline_version=BASELINE_VERSION,
         window_days=window_days,
@@ -154,6 +179,14 @@ def compute_baseline_snapshot(
         known_counterparties_count=len(known_cps),
         known_counterparties=known_cps,
         last_transaction_at=last_tx_at,
+        debit_sample_count=debit_count,
+        debit_median_minor=debit_med,
+        debit_mad_minor=debit_mad,
+        debit_p90_minor=debit_p90,
+        credit_sample_count=credit_count,
+        credit_median_minor=credit_med,
+        credit_mad_minor=credit_mad,
+        credit_p90_minor=credit_p90,
     )
 
 

@@ -5,11 +5,13 @@ from __future__ import annotations
 from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Decimal
 
+from app.modules.artha_anomaly_detection.feature_extractor import AnomalyFeatureContext
 from intelligence.features import TxnRecord
 
-from app.modules.artha_anomaly_detection.feature_extractor import AnomalyFeatureContext
-
 MODEL_VERSION = "m2-1.0.0"
+MODEL_VERSION_DIRECTION_CALIBRATED = "m2-1.1.0"
+BASELINE_VERSION_DIRECTION_CALIBRATED = "m2-base-1.1"
+DIRECTION_MIN_SAMPLES = 2
 DETECTION_METHOD = "statistical_behavioral_v1"
 
 # Category caps prevent double-counting correlated indicators within the same dimension.
@@ -46,13 +48,86 @@ class AnomalyDetectionResult:
     limitations: list[str]
 
 
+def _resolve_direction_amount_metrics(
+    target: TxnRecord,
+    ctx: AnomalyFeatureContext,
+) -> tuple[str, int, int, int, int, Decimal, Decimal, Decimal]:
+    """Select direction-specific baseline when >= DIRECTION_MIN_SAMPLES, else combined."""
+    baseline = ctx.baseline
+    direction = (target.direction or "").strip().lower()
+    if direction == "debit":
+        dir_count = baseline.debit_sample_count
+        dir_med = baseline.debit_median_minor
+        dir_mad = baseline.debit_mad_minor
+        dir_p90 = baseline.debit_p90_minor
+    elif direction == "credit":
+        dir_count = baseline.credit_sample_count
+        dir_med = baseline.credit_median_minor
+        dir_mad = baseline.credit_mad_minor
+        dir_p90 = baseline.credit_p90_minor
+    else:
+        dir_count = 0
+        dir_med = 0
+        dir_mad = 0
+        dir_p90 = 0
+
+    if dir_count >= DIRECTION_MIN_SAMPLES and dir_med > 0:
+        scope = direction
+        med, mad, p90 = dir_med, dir_mad, dir_p90
+    else:
+        scope = "combined_fallback"
+        med = baseline.median_amount_minor
+        mad = baseline.mad_amount_minor
+        p90 = baseline.p90_amount_minor
+
+    if med > 0:
+        ratio = (Decimal(target.amount_minor) / Decimal(med)).quantize(
+            Decimal("0.01"), rounding=ROUND_HALF_UP
+        )
+        scale = Decimal(max(mad, med // 10, 1))
+        mad_z = (Decimal(abs(target.amount_minor - med)) / scale).quantize(
+            Decimal("0.01"), rounding=ROUND_HALF_UP
+        )
+    else:
+        ratio = Decimal("0.00")
+        mad_z = Decimal("0.00")
+
+    p90_ratio = (
+        (Decimal(target.amount_minor) / Decimal(p90)).quantize(
+            Decimal("0.01"), rounding=ROUND_HALF_UP
+        )
+        if p90 > 0
+        else Decimal("0.00")
+    )
+    return scope, dir_count, med, mad, p90, ratio, mad_z, p90_ratio
+
+
 def detect_transaction_anomalies(
     target: TxnRecord,
     ctx: AnomalyFeatureContext,
 ) -> AnomalyDetectionResult:
-    """Evaluate all 6 behavioral anomaly categories against personal baseline."""
+    """Evaluate all 6 behavioral anomaly categories against personal baseline (m2-1.0.0)."""
+    return _run_detection(target, ctx, direction_aware=False)
+
+
+def detect_transaction_anomalies_v1_1(
+    target: TxnRecord,
+    ctx: AnomalyFeatureContext,
+) -> AnomalyDetectionResult:
+    """Evaluate all 6 behavioral categories with direction-aware amount calibration (m2-1.1.0)."""
+    return _run_detection(target, ctx, direction_aware=True)
+
+
+def _run_detection(
+    target: TxnRecord,
+    ctx: AnomalyFeatureContext,
+    *,
+    direction_aware: bool,
+) -> AnomalyDetectionResult:
+    """Shared deterministic evaluation across m2-1.0.0 and direction-calibrated m2-1.1.0."""
     base = ctx.base_features
     baseline = ctx.baseline
+    model_version = MODEL_VERSION_DIRECTION_CALIBRATED if direction_aware else MODEL_VERSION
     limitations: list[str] = list(base.data_quality_notes)
     limitations.append(
         "Behavioral anomaly detection measures deviation from personal historical activity "
@@ -70,7 +145,7 @@ def detect_transaction_anomalies(
             confidence_level="low",
             baseline_quality=baseline.baseline_status,
             detection_method=DETECTION_METHOD,
-            model_version=MODEL_VERSION,
+            model_version=model_version,
             indicators=[],
             limitations=limitations,
         )
@@ -89,10 +164,47 @@ def detect_transaction_anomalies(
     indicators: list[DetectedIndicator] = []
 
     # 1. Unusual transaction amount
-    if baseline.median_amount_minor > 0 and (
-        base.amount_to_median_ratio >= Decimal("5.0")
-        or (base.amount_to_median_ratio >= Decimal("3.0") and ctx.robust_mad_zscore >= Decimal("4.0"))
+    if direction_aware:
+        (
+            scope,
+            dir_count,
+            amt_med,
+            amt_mad,
+            amt_p90,
+            amt_ratio,
+            mad_z,
+            p90_ratio,
+        ) = _resolve_direction_amount_metrics(target, ctx)
+        if scope == "combined_fallback":
+            limitations.append(
+                f"Direction-specific history for '{target.direction}' has {dir_count} sample(s) "
+                f"(minimum {DIRECTION_MIN_SAMPLES}); fell back to combined baseline."
+            )
+    else:
+        scope = "combined"
+        dir_count = baseline.sample_count
+        amt_med = baseline.median_amount_minor
+        amt_mad = baseline.mad_amount_minor
+        amt_p90 = baseline.p90_amount_minor
+        amt_ratio = base.amount_to_median_ratio
+        mad_z = ctx.robust_mad_zscore
+        p90_ratio = ctx.amount_to_p90_ratio
+
+    if amt_med > 0 and (
+        amt_ratio >= Decimal("5.0")
+        or (amt_ratio >= Decimal("3.0") and mad_z >= Decimal("4.0"))
     ):
+        ev: dict[str, object] = {
+            "target_amount_minor": target.amount_minor,
+            "baseline_median_minor": amt_med,
+            "baseline_mad_minor": amt_mad,
+            "amount_to_median_ratio": str(amt_ratio),
+            "robust_mad_zscore": str(mad_z),
+        }
+        if direction_aware:
+            ev["baseline_scope"] = scope
+            ev["direction_sample_count"] = dir_count
+            ev["baseline_version"] = BASELINE_VERSION_DIRECTION_CALIBRATED
         indicators.append(
             DetectedIndicator(
                 indicator_code="ANOM-AMT-001",
@@ -100,20 +212,23 @@ def detect_transaction_anomalies(
                 severity="high",
                 title="Sharp deviation from personal median amount",
                 explanation=(
-                    f"Transaction amount is {base.amount_to_median_ratio}x the personal "
-                    f"baseline median (MAD z-score {ctx.robust_mad_zscore})."
+                    f"Transaction amount is {amt_ratio}x the personal "
+                    f"baseline median (MAD z-score {mad_z})."
                 ),
-                evidence_json={
-                    "target_amount_minor": target.amount_minor,
-                    "baseline_median_minor": baseline.median_amount_minor,
-                    "baseline_mad_minor": baseline.mad_amount_minor,
-                    "amount_to_median_ratio": str(base.amount_to_median_ratio),
-                    "robust_mad_zscore": str(ctx.robust_mad_zscore),
-                },
+                evidence_json=ev,
                 weight=30,
             )
         )
-    elif baseline.p90_amount_minor > 0 and ctx.amount_to_p90_ratio >= Decimal("2.0"):
+    elif amt_p90 > 0 and p90_ratio >= Decimal("2.0"):
+        ev2: dict[str, object] = {
+            "target_amount_minor": target.amount_minor,
+            "baseline_p90_minor": amt_p90,
+            "amount_to_p90_ratio": str(p90_ratio),
+        }
+        if direction_aware:
+            ev2["baseline_scope"] = scope
+            ev2["direction_sample_count"] = dir_count
+            ev2["baseline_version"] = BASELINE_VERSION_DIRECTION_CALIBRATED
         indicators.append(
             DetectedIndicator(
                 indicator_code="ANOM-AMT-002",
@@ -121,14 +236,10 @@ def detect_transaction_anomalies(
                 severity="medium",
                 title="Amount exceeds personal 90th-percentile baseline",
                 explanation=(
-                    f"Transaction amount is {ctx.amount_to_p90_ratio}x the personal "
+                    f"Transaction amount is {p90_ratio}x the personal "
                     "90th-percentile transaction value."
                 ),
-                evidence_json={
-                    "target_amount_minor": target.amount_minor,
-                    "baseline_p90_minor": baseline.p90_amount_minor,
-                    "amount_to_p90_ratio": str(ctx.amount_to_p90_ratio),
-                },
+                evidence_json=ev2,
                 weight=18,
             )
         )
@@ -336,7 +447,7 @@ def detect_transaction_anomalies(
         confidence_level=confidence,
         baseline_quality=baseline.baseline_status,
         detection_method=DETECTION_METHOD,
-        model_version=MODEL_VERSION,
+        model_version=model_version,
         indicators=indicators,
         limitations=limitations,
     )
