@@ -29,20 +29,36 @@ class FlutterSecureStorageStore implements SecureTokenStore {
     required String refreshToken,
   }) async {
     _inMemoryAccessToken = accessToken;
-    await _storage.delete(key: _legacyAccessKey);
-    await _storage.write(key: _refreshKey, value: refreshToken);
+    try {
+      await _storage.delete(key: _legacyAccessKey);
+      await _storage.write(key: _refreshKey, value: refreshToken);
+    } catch (_) {
+      // Fallback: keep in-memory access token even if platform keystore write fails.
+    }
   }
 
   @override
   Future<String?> readAccessToken() async => _inMemoryAccessToken;
 
   @override
-  Future<String?> readRefreshToken() => _storage.read(key: _refreshKey);
+  Future<String?> readRefreshToken() async {
+    try {
+      return await _storage.read(key: _refreshKey);
+    } catch (_) {
+      // Recover cleanly if Android Keystore / EncryptedSharedPreferences cannot decrypt.
+      try {
+        await _storage.deleteAll();
+      } catch (_) {}
+      return null;
+    }
+  }
 
   @override
   Future<void> clear() async {
     _inMemoryAccessToken = null;
-    await _storage.deleteAll();
+    try {
+      await _storage.deleteAll();
+    } catch (_) {}
   }
 
   /// Clears persisted keychain tokens on a fresh iOS reinstall when [isFirstRun]
