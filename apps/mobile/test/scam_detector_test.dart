@@ -151,7 +151,13 @@ void main() {
     await tester.pumpWidget(MaterialApp(theme: buildArthaTheme(), home: CustomerDashboardScreen(auth: auth)));
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('Stay Ahead of'), findsOneWidget);
+    expect(find.text('Transaction Intelligence'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Check for Potential Scam'),
+      250,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
     expect(find.text('Check for Potential Scam'), findsOneWidget);
 
     await tester.enterText(
