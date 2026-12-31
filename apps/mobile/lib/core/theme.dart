@@ -1,32 +1,45 @@
 import 'package:material_ui/material_ui.dart';
 
 class ArthaColors {
-  // ARTHA Design System v2.0 — Light Intelligence Blue (60 / 30 / 10)
-  // 60% Primary: Ice Blue (#EAF3FF) & Supporting (#F4F8FF)
-  // 30% Secondary: Clean White (#FFFFFF) & Supporting Slate (#DCE9F8)
-  // 10% Accent: Electric Royal Blue (#0757D5) & Interactive (#1265E8)
-  static const background = Color(0xFFEAF3FF);
-  static const backgroundSupporting = Color(0xFFF4F8FF);
+  // Official ARTHA Ocean Breeze Design System
+  static const background = Color(0xFFE8F6FF);
+  static const backgroundSupporting = Color(0xFFF4F9FF);
   static const surface = Color(0xFFFFFFFF);
-  static const surfaceSlate = Color(0xFFDCE9F8);
+  static const surfaceSlate = Color(0xFFD6ECFF);
 
-  static const primary = Color(0xFF0757D5);
-  static const secondary = Color(0xFF1265E8);
-  static const accent = Color(0xFF3985D9);
+  static const primary = Color(0xFF0B3D91);
+  static const secondary = Color(0xFF3BA7F2);
+  static const accent = Color(0xFF3BA7F2);
+  static const mint = Color(0xFF7FE7D6);
 
   // Supporting semantic & neutral tokens
-  static const navy = Color(0xFF102B50);
+  static const navy = Color(0xFF0B3D91);
   static const slateBlue = Color(0xFF4773A8);
-  static const textPrimary = Color(0xFF102B50);
-  static const textSecondary = Color(0xFF64748B);
-  static const border = Color(0xFFD5E3F4);
+  static const textPrimary = Color(0xFF102344);
+  static const textSecondary = Color(0xFF5A6B86);
+  static const border = Color(0xFFD5E6F7);
 
   static const blue = secondary;
   static const canvas = background;
-  static const info = Color(0xFF3985D9);
+  static const info = Color(0xFF3BA7F2);
   static const danger = Color(0xFFDC4C55);
   static const warning = Color(0xFFE6A23C);
   static const success = Color(0xFF16A085);
+}
+
+class ArthaSpacing {
+  static const double xs = 4;
+  static const double sm = 8;
+  static const double md = 12;
+  static const double lg = 16;
+  static const double xl = 20;
+}
+
+class ArthaRadii {
+  static const double card = 14;
+  static const double button = 12;
+  static const double chip = 10;
+  static const double pill = 20;
 }
 
 ThemeData buildArthaTheme() {
