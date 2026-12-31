@@ -56,7 +56,7 @@ interface AssessmentSummary {
 }
 
 export default function DashboardPage() {
-  const { accessToken } = useAuth();
+  const { user, accessToken } = useAuth();
   const [metrics, setMetrics] = useState<DashboardMetrics | null>(null);
   const [trends, setTrends] = useState<TrendPoint[]>([]);
   const [alerts, setAlerts] = useState<AlertSummary[]>([]);
@@ -181,6 +181,59 @@ export default function DashboardPage() {
               onRetry={() => void loadData()}
             />
           ) : null}
+
+          {/* Welcome & Primary Quick Actions */}
+          <div className="rounded-2xl border border-[#3BA7F2]/30 bg-gradient-to-r from-[#0B3D91] via-[#104EB3] to-[#1976D2] p-5 text-white shadow-sm">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <p className="text-[11px] font-bold uppercase tracking-widest text-[#7FE7D6]">
+                  ARTHA Financial Safety Intelligence
+                </p>
+                <h2 className="mt-1 text-xl font-extrabold">
+                  Welcome, {user?.display_name || user?.email || "ARTHA Member"}
+                </h2>
+                <p className="mt-1 text-xs text-white/85">
+                  Monitor transactions, investigate behavioral deviations, and review scam or risk
+                  signals across one unified workspace.
+                </p>
+              </div>
+              <Link
+                href="/scam-detector"
+                className="rounded-xl bg-white px-4 py-2 text-xs font-bold text-[#0B3D91] shadow-xs hover:bg-[#E8F6FF]"
+              >
+                Open Scam Scanner
+              </Link>
+            </div>
+            <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <Link
+                href="/transactions"
+                className="rounded-xl border border-white/20 bg-white/10 p-3.5 transition hover:bg-white/20"
+              >
+                <p className="text-xs font-bold text-white">Transactions</p>
+                <p className="mt-0.5 text-[11px] text-white/80">
+                  Search, filter, and inspect debit/credit activity.
+                </p>
+              </Link>
+              <Link
+                href="/anomalies?view=investigation"
+                className="rounded-xl border border-white/20 bg-white/10 p-3.5 transition hover:bg-white/20"
+              >
+                <p className="text-xs font-bold text-white">Investigation</p>
+                <p className="mt-0.5 text-[11px] text-white/80">
+                  Open Model 2 Transaction Investigation &amp; six-factor evidence.
+                </p>
+              </Link>
+              <Link
+                href="/anomalies?view=profile"
+                className="rounded-xl border border-white/20 bg-white/10 p-3.5 transition hover:bg-white/20"
+              >
+                <p className="text-xs font-bold text-white">Behavioural Profile</p>
+                <p className="mt-0.5 text-[11px] text-white/80">
+                  Inspect personal spending baselines, hours, and beneficiaries.
+                </p>
+              </Link>
+            </div>
+          </div>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <MetricCard
