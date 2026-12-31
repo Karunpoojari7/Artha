@@ -23,7 +23,13 @@ class MainActivity : FlutterActivity() {
                 try {
                     val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
                     intent.addCategory(Intent.CATEGORY_BROWSABLE)
-                    startActivity(intent)
+                    intent.`package` = "com.android.chrome"
+                    try {
+                        startActivity(intent)
+                    } catch (_: Exception) {
+                        intent.`package` = null
+                        startActivity(intent)
+                    }
                     result.success(true)
                 } catch (e: Exception) {
                     result.error("LAUNCH_FAILED", e.message, null)
