@@ -98,8 +98,19 @@ def render_email_template(
 class ResendEmailService:
     """Reusable async Resend email client with strict error handling and no sensitive logging."""
 
-    def __init__(self, *, timeout_seconds: float = 6.0) -> None:
+    _shared_client: httpx.AsyncClient | None = None
+
+    def __init__(self, *, timeout_seconds: float = 5.0) -> None:
         self.timeout_seconds = timeout_seconds
+
+    @classmethod
+    def _get_client(cls, timeout_seconds: float) -> httpx.AsyncClient:
+        if cls._shared_client is None or cls._shared_client.is_closed:
+            cls._shared_client = httpx.AsyncClient(
+                timeout=httpx.Timeout(timeout_seconds, connect=2.5),
+                follow_redirects=False,
+            )
+        return cls._shared_client
 
     async def send_email(
         self,
@@ -111,23 +122,21 @@ class ResendEmailService:
     ) -> dict[str, Any]:
         api_key, email_from = _require_resend_config()
         try:
-            async with httpx.AsyncClient(
-                timeout=self.timeout_seconds, follow_redirects=False
-            ) as client:
-                resp = await client.post(
-                    RESEND_EMAILS_URL,
-                    headers={
-                        "Authorization": f"Bearer {api_key}",
-                        "Content-Type": "application/json",
-                    },
-                    json={
-                        "from": email_from,
-                        "to": [to_email],
-                        "subject": subject,
-                        "html": html_body,
-                        "text": text_body,
-                    },
-                )
+            client = self._get_client(self.timeout_seconds)
+            resp = await client.post(
+                RESEND_EMAILS_URL,
+                headers={
+                    "Authorization": f"Bearer {api_key}",
+                    "Content-Type": "application/json",
+                },
+                json={
+                    "from": email_from,
+                    "to": [to_email],
+                    "subject": subject,
+                    "html": html_body,
+                    "text": text_body,
+                },
+            )
         except httpx.TimeoutException:
             logger.warning("Resend email request timed out.")
             raise ArthaError(
