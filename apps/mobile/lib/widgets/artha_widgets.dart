@@ -85,12 +85,17 @@ class MetricCard extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 6),
-            Text(
-              value,
-              style: const TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.w700,
-                color: ArthaColors.textPrimary,
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                value,
+                maxLines: 1,
+                style: const TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w700,
+                  color: ArthaColors.textPrimary,
+                ),
               ),
             ),
             if (subtitle != null) ...[
@@ -219,4 +224,221 @@ Future<bool> confirmActionDialog(
     ),
   );
   return res ?? false;
+}
+
+class ArthaSectionHeader extends StatelessWidget {
+  final String title;
+  final String? subtitle;
+  final Widget? trailing;
+
+  const ArthaSectionHeader({
+    super.key,
+    required this.title,
+    this.subtitle,
+    this.trailing,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w800,
+                  color: ArthaColors.textPrimary,
+                ),
+              ),
+              if (subtitle != null) ...[
+                const SizedBox(height: 2),
+                Text(
+                  subtitle!,
+                  style: const TextStyle(
+                    fontSize: 11.5,
+                    color: ArthaColors.textSecondary,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+        ?trailing,
+      ],
+    );
+  }
+}
+
+class ArthaInfoCard extends StatelessWidget {
+  final Widget child;
+  final EdgeInsetsGeometry padding;
+
+  const ArthaInfoCard({
+    super.key,
+    required this.child,
+    this.padding = const EdgeInsets.all(14),
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: padding,
+      decoration: BoxDecoration(
+        color: ArthaColors.backgroundSupporting,
+        borderRadius: BorderRadius.circular(ArthaRadii.card),
+        border: Border.all(color: ArthaColors.border),
+      ),
+      child: child,
+    );
+  }
+}
+
+class ArthaQuickActionCard extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  final int badgeCount;
+  final bool prominent;
+
+  const ArthaQuickActionCard({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.badgeCount = 0,
+    this.prominent = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(ArthaRadii.card),
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
+        decoration: BoxDecoration(
+          color: prominent ? const Color(0xFFF7FBFF) : ArthaColors.surface,
+          borderRadius: BorderRadius.circular(ArthaRadii.card),
+          border: Border.all(
+            color: prominent
+                ? ArthaColors.secondary.withValues(alpha: 0.45)
+                : ArthaColors.border,
+          ),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Container(
+                  width: 36,
+                  height: 36,
+                  decoration: BoxDecoration(
+                    color: prominent ? ArthaColors.navy : ArthaColors.background,
+                    borderRadius: BorderRadius.circular(ArthaRadii.chip),
+                  ),
+                  child: Icon(
+                    icon,
+                    size: 19,
+                    color: prominent ? Colors.white : ArthaColors.secondary,
+                  ),
+                ),
+                if (badgeCount > 0)
+                  Positioned(
+                    right: -4,
+                    top: -4,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                      decoration: BoxDecoration(
+                        color: ArthaColors.danger,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Text(
+                        '$badgeCount',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 9,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                color: ArthaColors.textPrimary,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class ArthaTransactionTile extends StatelessWidget {
+  final String amountText;
+  final String title;
+  final String timestamp;
+  final String status;
+  final bool isCredit;
+  final VoidCallback? onTap;
+
+  const ArthaTransactionTile({
+    super.key,
+    required this.amountText,
+    required this.title,
+    required this.timestamp,
+    required this.status,
+    required this.isCredit,
+    this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      margin: const EdgeInsets.only(bottom: 10),
+      child: ListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+        leading: CircleAvatar(
+          backgroundColor: ArthaColors.background,
+          child: Icon(
+            isCredit ? Icons.south_west : Icons.north_east,
+            color: ArthaColors.navy,
+            size: 18,
+          ),
+        ),
+        title: Text(
+          '$amountText · $title',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(
+            fontWeight: FontWeight.w700,
+            fontSize: 13,
+            color: ArthaColors.textPrimary,
+          ),
+        ),
+        subtitle: Text(
+          timestamp,
+          style: const TextStyle(fontSize: 11, color: ArthaColors.textSecondary),
+        ),
+        trailing: StatusBadge(value: status),
+        onTap: onTap,
+      ),
+    );
+  }
 }
