@@ -1,0 +1,13 @@
+name: CI ML
+on:
+  pull_request:
+    paths: ["ml/**", "packages/rules/**"]
+jobs:
+  ml:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: echo "ML manifest validation & evaluation gate placeholder (Prompt 3)"

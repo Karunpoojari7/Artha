@@ -14,6 +14,7 @@ venv/
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/
+.tmp_run/
 *.egg-info/
 htmlcov/
 .coverage
@@ -25,11 +26,20 @@ htmlcov/
 .artha_models/
 .artha_evidence/
 
+# Model Weights & Raw Datasets
+*.tflite
+*.onnx
+*.pt
+*.bin
+*.safetensors
+ml/data/raw/
+
 # Node / Web
 node_modules/
 .next/
 out/
 dist/
+*.tsbuildinfo
 
 # Flutter / Android
 apps/mobile/.dart_tool/
