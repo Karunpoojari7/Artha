@@ -224,35 +224,11 @@ void main() {
     await tester.pumpWidget(MaterialApp(home: CustomerDashboardScreen(auth: auth)));
     await tester.pumpAndSettle();
 
-    final homeScrollable = find.descendant(
-      of: find.byType(RefreshIndicator),
-      matching: find.byType(Scrollable),
-    ).first;
-    await tester.scrollUntilVisible(
-      find.text('Protection & Intelligence Hub'),
-      250,
-      scrollable: homeScrollable,
-    );
-    await tester.pumpAndSettle();
-    expect(find.text('Protection & Intelligence Hub'), findsOneWidget);
-    expect(find.text('MODEL 1 · SCAM PROTECTION'), findsOneWidget);
-
-    await tester.scrollUntilVisible(
-      find.text('MODEL 2 · TRANSACTION INTELLIGENCE'),
-      250,
-      scrollable: homeScrollable,
-    );
-    await tester.pumpAndSettle();
-    expect(find.text('MODEL 2 · TRANSACTION INTELLIGENCE'), findsOneWidget);
-
-    await tester.scrollUntilVisible(
-      find.text('ACCOUNT · SECURITY & SESSIONS'),
-      250,
-      scrollable: homeScrollable,
-    );
-    await tester.pumpAndSettle();
-    expect(find.text('SENTINEL · RISK & ALERTS'), findsOneWidget);
-    expect(find.text('ACCOUNT · SECURITY & SESSIONS'), findsOneWidget);
+    expect(find.text('Transaction Intelligence'), findsOneWidget);
+    expect(find.text('Investigation'), findsOneWidget);
+    expect(find.text('Behaviour'), findsOneWidget);
+    expect(find.text('Your Behavioral Summary'), findsOneWidget);
+    expect(find.text('Protection & Intelligence Hub'), findsNothing);
     expect(find.text('INTERNAL · ANALYST OPERATIONS'), findsNothing);
 
     await tester.tap(find.byTooltip('Menu'));
@@ -261,6 +237,15 @@ void main() {
     expect(find.text('Financial Crime Intelligence'), findsOneWidget);
     expect(find.text('Model 1 Scam Protection'), findsNothing);
     expect(find.text('Transaction Anomalies'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Connections & Consents'),
+      200,
+      scrollable: find.descendant(
+        of: find.byType(Drawer),
+        matching: find.byType(Scrollable),
+      ).first,
+    );
+    await tester.pumpAndSettle();
     expect(find.text('Connections & Consents'), findsOneWidget);
     expect(find.text('Analyst Tx & INTEL Console'), findsNothing);
   });
