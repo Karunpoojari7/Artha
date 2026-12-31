@@ -1,17 +1,24 @@
 "use client";
 
+import Link from "next/link";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Activity,
+  AlertTriangle,
   ArrowRight,
+  BarChart3,
+  BookOpen,
+  CheckCircle2,
   Clock,
   FileSearch,
   Layers,
   MessageSquare,
   RefreshCw,
+  Shield,
   ShieldAlert,
   ShieldCheck,
   UserCheck,
+  Zap,
 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { EmptyState, ErrorState, LoadingState } from "@/components/DataState";
@@ -81,7 +88,7 @@ export default function TransactionAnomaliesPage() {
   const [selected, setSelected] = useState<AnomalyAnalysis | null>(null);
   const [transactions, setTransactions] = useState<TxOption[]>([]);
   const [selectedTxId, setSelectedTxId] = useState("");
-  const [scope, setScope] = useState<"account" | "user">("account");
+  const [scope] = useState<"account" | "user">("account");
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -128,6 +135,14 @@ export default function TransactionAnomaliesPage() {
       setLoading(false);
     }
   }, [accessToken, selectedTxId]);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const v = params.get("view") as ViewId | null;
+    if (v && VIEWS.some((item) => item.id === v)) {
+      queueMicrotask(() => setActiveView(v));
+    }
+  }, []);
 
   useEffect(() => {
     queueMicrotask(() => {
@@ -220,34 +235,97 @@ export default function TransactionAnomaliesPage() {
     [history]
   );
 
+  const highAnomalousCount = useMemo(
+    () => history.filter((h) => h.status === "HIGHLY_ANOMALOUS").length,
+    [history]
+  );
+
+  const mediumAnomalousCount = useMemo(
+    () => history.filter((h) => h.status === "ANOMALOUS").length,
+    [history]
+  );
+
+  const txMap = useMemo(() => {
+    const map = new Map<string, TxOption>();
+    for (const tx of transactions) {
+      map.set(tx.id, tx);
+    }
+    return map;
+  }, [transactions]);
+
+  const deviationIndex = useMemo(() => {
+    const scored = history
+      .map((h) => (h.anomaly_score !== null ? Number(h.anomaly_score) : NaN))
+      .filter((n) => Number.isFinite(n));
+    if (scored.length === 0) return null;
+    const avg = scored.reduce((a, b) => a + b, 0) / scored.length;
+    return Math.round(avg);
+  }, [history]);
+
+  const analysedPct = useMemo(() => {
+    if (transactions.length === 0) return history.length > 0 ? 100 : 0;
+    return Math.min(100, Math.round((history.length / transactions.length) * 1000) / 10);
+  }, [history.length, transactions.length]);
+
+  const dailySeries = useMemo(() => {
+    const allDates = [
+      ...history.map((h) => Date.parse(h.created_at || "")),
+      ...transactions.map((t) => Date.parse(t.occurred_at || "")),
+    ].filter((ms) => Number.isFinite(ms));
+    const anchorMs = allDates.length > 0 ? Math.max(...allDates) : 0;
+    if (anchorMs === 0) return [];
+    const days = 10;
+    const buckets = Array.from({ length: days }, (_, idx) => {
+      const d = new Date(anchorMs - (days - 1 - idx) * 24 * 60 * 60 * 1000);
+      const key = d.toISOString().slice(0, 10);
+      const label = d.toLocaleDateString("en-IN", { month: "short", day: "numeric" });
+      return { key, label, normal: 0, anomalous: 0 };
+    });
+    const byKey = new Map(buckets.map((b) => [b.key, b]));
+    for (const item of history) {
+      const k = (item.created_at || "").slice(0, 10);
+      const b = byKey.get(k);
+      if (!b) continue;
+      if (item.status === "ANOMALOUS" || item.status === "HIGHLY_ANOMALOUS") {
+        b.anomalous += 1;
+      } else {
+        b.normal += 1;
+      }
+    }
+    for (const tx of transactions) {
+      const k = (tx.occurred_at || "").slice(0, 10);
+      const b = byKey.get(k);
+      if (b && b.normal === 0 && b.anomalous === 0) {
+        b.normal += 1;
+      }
+    }
+    return buckets;
+  }, [history, transactions]);
+
   const maxHourCount = baseline
     ? Math.max(1, ...Object.values(baseline.active_hours_histogram || { "00": 0 }))
     : 1;
 
   return (
     <AppShell title="Model 2 — Transaction Intelligence" breadcrumb="Anomalies">
-      {/* Ocean Breeze Guardrail Banner */}
-      <div className="mb-4 rounded-xl border border-[#3BA7F2]/30 bg-[#E8F6FF] p-4 text-xs text-[#102344]">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2 font-semibold text-[#0B3D91]">
-            <ShieldAlert className="h-4 w-4 text-[#0B3D91]" />
-            <span>ARTHA Transaction Intelligence (Model 2)</span>
-          </div>
-          {health ? (
-            <span className="rounded-full border border-[#3BA7F2]/40 bg-white px-2.5 py-0.5 text-[11px] font-medium text-[#0B3D91]">
-              {health.detection_mode} · {health.model_version} · {health.baseline_version}
-            </span>
-          ) : null}
+      {/* Non-Fraud Guardrail Notice */}
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#3BA7F2]/30 bg-white px-4 py-2.5 text-[11px] text-[#102344] shadow-2xs">
+        <div className="flex items-center gap-2">
+          <ShieldAlert className="h-4 w-4 shrink-0 text-[#0B3D91]" />
+          <span>
+            Behavioral anomaly scores measure statistical deviation from personal baselines — never
+            confirmed fraud. <strong>NORMAL</strong> is not a guarantee of safety.
+          </span>
         </div>
-        <p className="mt-1.5 text-[11px] text-[#102344]/85">
-          Identifies behavioral deviations against personal historical patterns. Anomaly indices are
-          not fraud probabilities, unusual activity is never confirmed fraud, and a NORMAL
-          classification is not a guarantee of safety.
-        </p>
+        {health ? (
+          <span className="rounded-full bg-[#E8F6FF] px-2.5 py-0.5 font-semibold text-[#0B3D91]">
+            {health.detection_mode} ({health.model_version})
+          </span>
+        ) : null}
       </div>
 
-      {/* 7-View Navigation Strip */}
-      <div className="mb-5 flex flex-wrap gap-1.5 rounded-xl border border-slate-200 bg-white p-2">
+      {/* Sub-view Tabs */}
+      <div className="mb-4 flex flex-wrap gap-1.5 rounded-xl border border-[#3BA7F2]/20 bg-white p-1.5 shadow-2xs">
         {VIEWS.map((v) => {
           const Icon = v.icon;
           const active = activeView === v.id;
@@ -256,7 +334,7 @@ export default function TransactionAnomaliesPage() {
               key={v.id}
               type="button"
               onClick={() => setActiveView(v.id)}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition ${
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
                 active
                   ? "bg-[#0B3D91] text-white shadow-xs"
                   : "text-[#102344] hover:bg-[#E8F6FF]"
@@ -288,135 +366,342 @@ export default function TransactionAnomaliesPage() {
         <div className="space-y-6">
           {/* VIEW 1: INTELLIGENCE OVERVIEW */}
           {activeView === "overview" ? (
-            <div className="space-y-6">
-              <div className="rounded-xl border border-slate-200 bg-white p-4">
-                <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-[#0B3D91]">
-                  Detection Pipeline
-                </p>
-                <div className="flex flex-wrap items-center gap-2 text-xs text-[#102344]">
-                  {[
-                    "1. Ingest (CONNECT)",
-                    "2. Build Baseline",
-                    "3. Analyse 6 Factors",
-                    "4. Explain & Act",
-                  ].map((step, i) => (
-                    <React.Fragment key={step}>
-                      <span className="rounded-lg border border-[#3BA7F2]/30 bg-[#E8F6FF] px-3 py-1.5 font-medium text-[#0B3D91]">
-                        {step}
+            <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+              {/* Main Left 8 Columns */}
+              <div className="space-y-5 lg:col-span-8">
+                {/* Hero Banner */}
+                <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#0B3D91] via-[#104EB3] to-[#1976D2] p-6 text-white shadow-md">
+                  <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+                    <div className="max-w-xl">
+                      <span className="inline-block rounded-full bg-white/15 px-3 py-0.5 text-[10px] font-extrabold uppercase tracking-widest text-[#7FE7D6]">
+                        MODULE 2
                       </span>
-                      {i < 3 ? <ArrowRight className="h-3.5 w-3.5 text-[#3BA7F2]" /> : null}
-                    </React.Fragment>
-                  ))}
-                </div>
-              </div>
+                      <h1 className="mt-2 text-2xl font-extrabold tracking-tight sm:text-3xl">
+                        Transaction Intelligence
+                      </h1>
+                      <p className="mt-1.5 text-xs text-white/85 sm:text-sm">
+                        Detect unusual behavioral activity, investigate deviations, and understand
+                        your spending baseline.
+                      </p>
+                      <div className="mt-4 flex flex-wrap items-center gap-2.5">
+                        {transactions.length > 0 ? (
+                          <select
+                            aria-label="Select transaction to analyze"
+                            value={selectedTxId}
+                            onChange={(e) => setSelectedTxId(e.target.value)}
+                            className="max-w-[230px] rounded-xl border border-white/25 bg-white/10 px-3 py-2 text-xs text-white backdrop-blur-sm focus:outline-none"
+                          >
+                            {transactions.map((tx) => (
+                              <option key={tx.id} value={tx.id} className="text-[#102344]">
+                                {formatPaiseToINR(tx.amount_minor)} · {tx.transaction_type}
+                              </option>
+                            ))}
+                          </select>
+                        ) : null}
+                        <button
+                          type="button"
+                          onClick={() => void handleAnalyze()}
+                          disabled={busyAnalyze || !selectedTxId}
+                          className="inline-flex items-center gap-1.5 rounded-xl bg-white px-4 py-2 text-xs font-bold text-[#0B3D91] shadow-sm hover:bg-[#E8F6FF] disabled:opacity-60"
+                        >
+                          <Zap className="h-3.5 w-3.5 text-[#3BA7F2]" />
+                          <span>{busyAnalyze ? "Analyzing..." : "Analyze Transaction"}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setActiveView("six_factors")}
+                          className="inline-flex items-center gap-1.5 rounded-xl border border-white/30 bg-white/10 px-4 py-2 text-xs font-semibold text-white hover:bg-white/20"
+                        >
+                          <span>View Insights</span>
+                          <ArrowRight className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </div>
 
-              <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-                <div className="rounded-xl border border-slate-200 bg-white p-4">
-                  <p className="text-[11px] text-slate-500">Total Analyses</p>
-                  <p className="mt-1 text-xl font-bold text-[#102344]">{history.length}</p>
-                </div>
-                <div className="rounded-xl border border-slate-200 bg-white p-4">
-                  <p className="text-[11px] text-slate-500">Anomalous / High</p>
-                  <p className="mt-1 text-xl font-bold text-[#0B3D91]">{anomalousCount}</p>
-                </div>
-                <div className="rounded-xl border border-slate-200 bg-white p-4">
-                  <p className="text-[11px] text-slate-500">Baseline Quality</p>
-                  <div className="mt-1.5">
-                    {baseline ? <StatusBadge value={baseline.baseline_status} /> : "—"}
+                    <div className="hidden shrink-0 items-center justify-center sm:flex">
+                      <div className="flex h-24 w-24 items-center justify-center rounded-2xl border border-[#7FE7D6]/40 bg-white/10 shadow-inner backdrop-blur-sm">
+                        <div className="relative flex items-center justify-center">
+                          <Shield className="h-14 w-14 text-[#7FE7D6]" />
+                          <span className="absolute text-lg font-extrabold text-white">₹</span>
+                        </div>
+                      </div>
+                    </div>
                   </div>
                 </div>
-                <div className="rounded-xl border border-slate-200 bg-white p-4">
-                  <p className="text-[11px] text-slate-500">Personal Median</p>
-                  <p className="mt-1 text-xl font-bold text-[#102344]">
-                    {baseline ? formatPaiseToINR(baseline.median_amount_minor) : "—"}
-                  </p>
+
+                {/* Quick Actions Row */}
+                <div>
+                  <h2 className="mb-2.5 text-sm font-bold text-[#102344]">Quick Actions</h2>
+                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+                    <button
+                      type="button"
+                      onClick={() => setActiveView("timeline")}
+                      className="flex flex-col justify-between rounded-2xl border border-[#3BA7F2]/25 bg-white p-3.5 text-left shadow-2xs transition hover:border-[#3BA7F2]"
+                    >
+                      <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#0B3D91] text-white">
+                        <Activity className="h-4 w-4" />
+                      </div>
+                      <div className="mt-3">
+                        <p className="text-xs font-bold text-[#102344]">Transactions</p>
+                        <p className="text-[10px] text-slate-500">View &amp; analyze activity</p>
+                      </div>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setActiveView("investigation")}
+                      className="flex flex-col justify-between rounded-2xl border border-[#3BA7F2]/25 bg-white p-3.5 text-left shadow-2xs transition hover:border-[#3BA7F2]"
+                    >
+                      <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#1265E8] text-white">
+                        <FileSearch className="h-4 w-4" />
+                      </div>
+                      <div className="mt-3">
+                        <p className="text-xs font-bold text-[#102344]">Investigation</p>
+                        <p className="text-[10px] text-slate-500">Deep dive into deviations</p>
+                      </div>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setActiveView("profile")}
+                      className="flex flex-col justify-between rounded-2xl border border-[#3BA7F2]/25 bg-white p-3.5 text-left shadow-2xs transition hover:border-[#3BA7F2]"
+                    >
+                      <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#3BA7F2] text-white">
+                        <BarChart3 className="h-4 w-4" />
+                      </div>
+                      <div className="mt-3">
+                        <p className="text-xs font-bold text-[#102344]">Behavioural Profile</p>
+                        <p className="text-[10px] text-slate-500">Spending pattern &amp; baseline</p>
+                      </div>
+                    </button>
+                    <Link
+                      href="/alerts"
+                      className="flex flex-col justify-between rounded-2xl border border-[#3BA7F2]/25 bg-white p-3.5 text-left shadow-2xs transition hover:border-[#3BA7F2]"
+                    >
+                      <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#E8F6FF] text-[#0B3D91]">
+                        <AlertTriangle className="h-4 w-4" />
+                      </div>
+                      <div className="mt-3">
+                        <p className="text-xs font-bold text-[#102344]">Alerts</p>
+                        <p className="text-[10px] text-slate-500">Flagged anomalies</p>
+                      </div>
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={() => setActiveView("feedback")}
+                      className="flex flex-col justify-between rounded-2xl border border-[#3BA7F2]/25 bg-white p-3.5 text-left shadow-2xs transition hover:border-[#3BA7F2]"
+                    >
+                      <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#E8F6FF] text-[#0B3D91]">
+                        <BookOpen className="h-4 w-4" />
+                      </div>
+                      <div className="mt-3">
+                        <p className="text-xs font-bold text-[#102344]">Reports</p>
+                        <p className="text-[10px] text-slate-500">Feedback &amp; audit</p>
+                      </div>
+                    </button>
+                  </div>
+                </div>
+
+                {/* Bottom Analytics Row */}
+                <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
+                  {/* Overview (Last 30 Days) 4-KPI Card */}
+                  <div className="rounded-2xl border border-[#3BA7F2]/25 bg-white p-4 shadow-2xs xl:col-span-7">
+                    <h2 className="mb-3 text-sm font-bold text-[#102344]">
+                      Overview (Last 30 Days)
+                    </h2>
+                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                      <div className="rounded-xl bg-[#F4F8FF] p-3">
+                        <p className="text-[10px] font-semibold text-slate-500">
+                          Total Transactions
+                        </p>
+                        <p className="mt-1 text-xl font-extrabold text-[#102344]">
+                          {transactions.length}
+                        </p>
+                        <p className="mt-0.5 text-[10px] font-semibold text-[#16A085]">
+                          Live CONNECT feed
+                        </p>
+                      </div>
+                      <div className="rounded-xl bg-[#F4F8FF] p-3">
+                        <p className="text-[10px] font-semibold text-slate-500">Analysed</p>
+                        <p className="mt-1 text-xl font-extrabold text-[#102344]">
+                          {history.length}
+                        </p>
+                        <p className="mt-0.5 text-[10px] font-semibold text-[#0B3D91]">
+                          {analysedPct}%
+                        </p>
+                      </div>
+                      <div className="rounded-xl bg-[#F4F8FF] p-3">
+                        <p className="text-[10px] font-semibold text-slate-500">Anomalies</p>
+                        <p className="mt-1 text-xl font-extrabold text-[#102344]">
+                          {anomalousCount}
+                        </p>
+                        <p className="mt-0.5 text-[10px] font-semibold text-rose-700">
+                          {highAnomalousCount} High, {mediumAnomalousCount} Medium
+                        </p>
+                      </div>
+                      <div className="rounded-xl bg-[#E8F8F5] p-3">
+                        <p className="text-[10px] font-semibold text-slate-600">
+                          Deviation Index
+                        </p>
+                        <p className="mt-1 text-xl font-extrabold text-[#0B3D91]">
+                          {deviationIndex !== null ? `${deviationIndex} / 100` : "—"}
+                        </p>
+                        <p className="mt-0.5 text-[10px] font-semibold text-[#0E6F5C]">
+                          {baseline ? baseline.baseline_status : "Behavioral Deviation"}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Transaction Activity Time-Series Chart */}
+                  <div className="rounded-2xl border border-[#3BA7F2]/25 bg-white p-4 shadow-2xs xl:col-span-5">
+                    <div className="mb-2 flex items-center justify-between">
+                      <h2 className="text-sm font-bold text-[#102344]">Transaction Activity</h2>
+                      <div className="flex items-center gap-3 text-[10px] font-semibold">
+                        <span className="flex items-center gap-1 text-[#0B3D91]">
+                          <span className="h-2 w-2 rounded-full bg-[#3BA7F2]" />
+                          Normal
+                        </span>
+                        <span className="flex items-center gap-1 text-rose-600">
+                          <span className="h-2 w-2 rounded-full bg-rose-500" />
+                          Anomalous
+                        </span>
+                      </div>
+                    </div>
+                    {dailySeries.every((d) => d.normal === 0 && d.anomalous === 0) ? (
+                      <div className="flex h-28 items-center justify-center text-xs text-slate-500">
+                        No timestamped activity yet.
+                      </div>
+                    ) : (
+                      <div className="space-y-1">
+                        <div className="flex h-24 items-end gap-1.5 border-b border-slate-100 pb-1">
+                          {dailySeries.map((bucket) => {
+                            const maxDay = Math.max(
+                              1,
+                              ...dailySeries.map((b) => b.normal + b.anomalous)
+                            );
+                            const normH = Math.round((bucket.normal / maxDay) * 76);
+                            const anomH = Math.round((bucket.anomalous / maxDay) * 76);
+                            return (
+                              <div
+                                key={bucket.key}
+                                title={`${bucket.label}: ${bucket.normal} normal, ${bucket.anomalous} anomalous`}
+                                className="flex flex-1 flex-col items-center justify-end gap-0.5"
+                              >
+                                {anomH > 0 ? (
+                                  <div
+                                    className="w-full rounded-t bg-rose-500"
+                                    style={{ height: `${Math.max(4, anomH)}px` }}
+                                  />
+                                ) : null}
+                                {normH > 0 ? (
+                                  <div
+                                    className="w-full rounded-t bg-[#3BA7F2]"
+                                    style={{ height: `${Math.max(4, normH)}px` }}
+                                  />
+                                ) : (
+                                  <div className="h-1 w-full rounded bg-slate-100" />
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
+                        <div className="flex justify-between text-[9px] text-slate-400">
+                          <span>{dailySeries[0]?.label}</span>
+                          <span>{dailySeries[Math.floor(dailySeries.length / 2)]?.label}</span>
+                          <span>{dailySeries[dailySeries.length - 1]?.label}</span>
+                        </div>
+                      </div>
+                    )}
+                  </div>
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-                <div className="rounded-xl border border-slate-200 bg-white p-5 lg:col-span-5">
-                  <h2 className="text-sm font-semibold text-[#102344]">Run Transaction Check</h2>
-                  {transactions.length === 0 ? (
-                    <div className="mt-3">
-                      <EmptyState
-                        title="No CONNECT transactions"
-                        description="Ingest or generate synthetic transactions in CONNECT first."
-                      />
-                    </div>
-                  ) : (
-                    <div className="mt-3 space-y-3 text-xs">
-                      <select
-                        value={selectedTxId}
-                        onChange={(e) => setSelectedTxId(e.target.value)}
-                        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs text-[#102344]"
-                      >
-                        {transactions.map((tx) => (
-                          <option key={tx.id} value={tx.id}>
-                            {formatPaiseToINR(tx.amount_minor)} · {tx.direction.toUpperCase()} ·{" "}
-                            {tx.transaction_type} · {tx.counterparty || tx.id.slice(0, 8)}
-                          </option>
-                        ))}
-                      </select>
-                      <div className="flex gap-2">
-                        {(["account", "user"] as const).map((s) => (
-                          <button
-                            key={s}
-                            type="button"
-                            onClick={() => setScope(s)}
-                            className={`flex-1 rounded-lg border px-3 py-1.5 text-xs font-medium ${
-                              scope === s
-                                ? "border-[#0B3D91] bg-[#E8F6FF] text-[#0B3D91]"
-                                : "border-slate-200 text-slate-600"
-                            }`}
-                          >
-                            {s === "account" ? "Account Scope" : "User-Wide Scope"}
-                          </button>
-                        ))}
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => void handleAnalyze()}
-                        disabled={busyAnalyze || !selectedTxId}
-                        className="w-full rounded-lg bg-[#0B3D91] px-4 py-2 text-xs font-semibold text-white hover:bg-[#093175] disabled:opacity-60"
-                      >
-                        {busyAnalyze ? "Analysing..." : "Analyse Behavioural Anomaly"}
-                      </button>
-                    </div>
-                  )}
+              {/* Right Rail (4 Columns) */}
+              <div className="space-y-5 lg:col-span-4">
+                {/* Detection Engine Card */}
+                <div className="rounded-2xl border border-[#3BA7F2]/25 bg-white p-5 shadow-2xs">
+                  <div className="flex items-center justify-between">
+                    <h2 className="text-sm font-bold text-[#102344]">Detection Engine</h2>
+                    <span
+                      className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                        health?.status === "ok" || health?.status === "healthy"
+                          ? "bg-[#E8F8F5] text-[#0E6F5C]"
+                          : "bg-slate-100 text-slate-600"
+                      }`}
+                    >
+                      {health ? "Active" : "Checking"}
+                    </span>
+                  </div>
+                  <p className="mt-2 font-mono text-xs font-semibold text-[#0B3D91]">
+                    {health
+                      ? `${health.detection_mode} (${health.model_version})`
+                      : "statistical_behavioral_v1 (m2-1.0.0)"}
+                  </p>
+                  <div className="mt-3 grid grid-cols-3 gap-2">
+                    {["Amount", "Frequency", "Beneficiary", "Timing", "Behavioural", "Relationship"].map(
+                      (factor) => (
+                        <div
+                          key={factor}
+                          className="flex items-center gap-1 rounded-lg bg-[#F4F8FF] px-2 py-1.5 text-[11px] font-semibold text-[#102344]"
+                        >
+                          <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#16A085]" />
+                          <span className="truncate">{factor}</span>
+                        </div>
+                      )
+                    )}
+                  </div>
                 </div>
 
-                <div className="rounded-xl border border-slate-200 bg-white p-5 lg:col-span-7">
-                  <h2 className="mb-3 text-sm font-semibold text-[#102344]">Recent Analyses</h2>
-                  {history.length === 0 ? (
+                {/* Recent Alerts Card */}
+                <div className="rounded-2xl border border-[#3BA7F2]/25 bg-white p-5 shadow-2xs">
+                  <div className="mb-3 flex items-center justify-between">
+                    <h2 className="text-sm font-bold text-[#102344]">Recent Alerts</h2>
+                    <button
+                      type="button"
+                      onClick={() => setActiveView("investigation")}
+                      className="text-xs font-semibold text-[#0B3D91] hover:underline"
+                    >
+                      View All →
+                    </button>
+                  </div>
+                  {history.filter(
+                    (h) => h.status === "ANOMALOUS" || h.status === "HIGHLY_ANOMALOUS"
+                  ).length === 0 ? (
                     <EmptyState
-                      title="No analyses yet"
-                      description="Run a check on the left to inspect results."
+                      title="No flagged anomalies"
+                      description="Run an analysis or review baseline status."
                     />
                   ) : (
-                    <div className="space-y-2">
-                      {history.slice(0, 5).map((item) => (
-                        <button
-                          key={item.id}
-                          type="button"
-                          onClick={() => void handleSelectAnalysis(item, "investigation")}
-                          className="flex w-full items-center justify-between rounded-lg border border-slate-200 p-3 text-left hover:bg-[#E8F6FF]/50"
-                        >
-                          <div className="min-w-0 pr-3">
-                            <div className="flex items-center gap-2">
+                    <div className="space-y-2.5">
+                      {history
+                        .filter(
+                          (h) => h.status === "ANOMALOUS" || h.status === "HIGHLY_ANOMALOUS"
+                        )
+                        .slice(0, 4)
+                        .map((item) => {
+                          const linkedTx = txMap.get(item.transaction_id);
+                          return (
+                            <button
+                              key={item.id}
+                              type="button"
+                              onClick={() => void handleSelectAnalysis(item, "investigation")}
+                              className="flex w-full items-start justify-between gap-2 rounded-xl border border-slate-100 bg-[#F4F8FF]/60 p-3 text-left transition hover:border-[#3BA7F2]"
+                            >
+                              <div className="min-w-0">
+                                <p className="truncate text-xs font-bold text-[#102344]">
+                                  {linkedTx
+                                    ? `${formatPaiseToINR(linkedTx.amount_minor)} · ${
+                                        linkedTx.counterparty || linkedTx.transaction_type
+                                      }`
+                                    : item.summary_explanation}
+                                </p>
+                                <p className="mt-0.5 text-[10px] text-slate-500">
+                                  {formatTimestamp(item.created_at)}
+                                </p>
+                              </div>
                               <StatusBadge value={item.status} />
-                              <span className="text-[11px] text-slate-500">
-                                {formatTimestamp(item.created_at)}
-                              </span>
-                            </div>
-                            <p className="mt-1 truncate text-xs text-[#102344]">
-                              {item.summary_explanation}
-                            </p>
-                          </div>
-                          <span className="shrink-0 text-xs font-bold text-[#0B3D91]">
-                            {item.anomaly_score !== null ? `${item.anomaly_score}/100` : "—"}
-                          </span>
-                        </button>
-                      ))}
+                            </button>
+                          );
+                        })}
                     </div>
                   )}
                 </div>
