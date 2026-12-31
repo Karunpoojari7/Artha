@@ -46,12 +46,23 @@ class ArthaMobileApp extends StatefulWidget {
 
 class _ArthaMobileAppState extends State<ArthaMobileApp> {
   late AppFlowStage _stage;
+  bool _splashCompleted = false;
 
   @override
   void initState() {
     super.initState();
     _stage = widget.initialStage;
-    unawaited(widget.auth.restoreSession());
+    unawaited(_initSession());
+  }
+
+  Future<void> _initSession() async {
+    await widget.auth.restoreSession();
+    if (!mounted) return;
+    if (!widget.auth.isAuthenticated &&
+        _splashCompleted &&
+        _stage == AppFlowStage.splash) {
+      setState(() => _stage = AppFlowStage.onboarding);
+    }
   }
 
   @override
@@ -78,8 +89,12 @@ class _ArthaMobileAppState extends State<ArthaMobileApp> {
           switch (_stage) {
             case AppFlowStage.splash:
               return SplashScreen(
-                onFinished: () =>
-                    setState(() => _stage = AppFlowStage.onboarding),
+                onFinished: () {
+                  _splashCompleted = true;
+                  if (!widget.auth.isRestoringSession && !widget.auth.isAuthenticated) {
+                    setState(() => _stage = AppFlowStage.onboarding);
+                  }
+                },
               );
             case AppFlowStage.onboarding:
               return OnboardingScreen(
