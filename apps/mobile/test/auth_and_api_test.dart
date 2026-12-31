@@ -140,6 +140,18 @@ void main() {
     expect(ok2, isFalse);
     expect(auth2.isAuthenticated, isFalse);
     expect(await store.readRefreshToken(), isNull);
+
+    // Temporary 504/network failure must NOT clear the stored refresh token.
+    await store.writeTokens(accessToken: 'stale', refreshToken: 'ref-keep');
+    final timeoutApi = ArthaApiClient(
+      baseUrl: 'http://localhost:8000/v1',
+      httpClient: MockClient((_) async => http.Response(jsonEncode({'detail': 'Timeout'}), 504)),
+    );
+    final auth3 = AuthController(api: timeoutApi, tokenStore: store);
+    final ok3 = await auth3.restoreSession();
+    expect(ok3, isFalse);
+    expect(auth3.restoreError, isNotNull);
+    expect(await store.readRefreshToken(), 'ref-keep');
   });
 
   test('active sessions list and remote revoke trigger refresh on 401', () async {
