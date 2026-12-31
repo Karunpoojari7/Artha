@@ -317,6 +317,8 @@ class AuthController extends ChangeNotifier {
   String? _accessToken;
   AuthPostureClaims _posture = AuthPostureClaims.empty();
   bool _sessionExpired = false;
+  bool _restoringSession = false;
+  String? _restoreError;
   Completer<String?>? _refreshCompleter;
 
   AuthController({
@@ -333,6 +335,8 @@ class AuthController extends ChangeNotifier {
   AuthPostureClaims get posture => _posture;
   bool get isAuthenticated => _accessToken != null && _user != null;
   bool get sessionExpired => _sessionExpired;
+  bool get isRestoringSession => _restoringSession;
+  String? get restoreError => _restoreError;
   bool get isAnalystOrAdmin {
     final r = (_user?.role ?? '').toLowerCase();
     return r == 'analyst' || r == 'admin';
@@ -725,11 +729,16 @@ class AuthController extends ChangeNotifier {
   }
 
   Future<bool> restoreSession() async {
-    final refresh = await tokenStore.readRefreshToken();
-    if (refresh == null || refresh.isEmpty) {
-      return false;
-    }
+    if (_restoringSession) return false;
+    _restoringSession = true;
+    _restoreError = null;
+    notifyListeners();
+
     try {
+      final refresh = await tokenStore.readRefreshToken();
+      if (refresh == null || refresh.isEmpty) {
+        return false;
+      }
       final rotated = await api.request(
         '/auth/mobile/refresh',
         method: 'POST',
@@ -744,11 +753,17 @@ class AuthController extends ChangeNotifier {
         _user = null;
         _posture = AuthPostureClaims.empty();
         _sessionExpired = false;
-        notifyListeners();
+      } else {
+        // Keep refresh token on temporary server/network errors (e.g. 503/504).
+        _restoreError = e.message;
       }
       return false;
     } catch (_) {
+      _restoreError = 'Unable to reach ARTHA backend during startup restore.';
       return false;
+    } finally {
+      _restoringSession = false;
+      notifyListeners();
     }
   }
 
