@@ -1,3 +1,6 @@
+import 'dart:convert';
+
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import '../core/api_client.dart';
 import '../core/auth_controller.dart';
@@ -7,11 +10,13 @@ import '../widgets/artha_widgets.dart';
 class AnomalyTabView extends StatefulWidget {
   final AuthController auth;
   final List<dynamic> transactions;
+  final int initialViewIndex;
 
   const AnomalyTabView({
     super.key,
     required this.auth,
     required this.transactions,
+    this.initialViewIndex = 0,
   });
 
   @override
@@ -25,7 +30,8 @@ class _AnomalyTabViewState extends State<AnomalyTabView> {
     'Profile',
     '6 Factors',
     'Timeline',
-    'Guidance',
+    'Alerts',
+    'Reports',
     'Feedback',
   ];
 
@@ -39,6 +45,8 @@ class _AnomalyTabViewState extends State<AnomalyTabView> {
   ];
 
   int _viewIndex = 0;
+  int _windowDays = 30;
+  String _alertFilter = 'All';
   bool _loading = true;
   bool _busyRefresh = false;
   bool _busyAnalyze = false;
@@ -59,6 +67,7 @@ class _AnomalyTabViewState extends State<AnomalyTabView> {
   @override
   void initState() {
     super.initState();
+    _viewIndex = widget.initialViewIndex.clamp(0, _views.length - 1);
     if (widget.transactions.isNotEmpty) {
       _selectedTxId = (widget.transactions.first as Map<String, dynamic>)['id']?.toString();
     }
@@ -133,7 +142,7 @@ class _AnomalyTabViewState extends State<AnomalyTabView> {
         '/anomalies/baseline/refresh',
         method: 'POST',
         token: token,
-        body: {'window_days': 90},
+        body: {'window_days': _windowDays},
       );
       if (!mounted) return;
       setState(() {
@@ -266,15 +275,20 @@ class _AnomalyTabViewState extends State<AnomalyTabView> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Text(
-                    'ARTHA Transaction Intelligence (Model 2)',
-                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF0B3D91)),
+                  const Expanded(
+                    child: Text(
+                      'ARTHA Transaction Intelligence (Model 2)',
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF0B3D91)),
+                    ),
                   ),
-                  if (_health != null)
+                  if (_health != null) ...[
+                    const SizedBox(width: 8),
                     Text(
                       '${_health?['model_version'] ?? ''}',
                       style: const TextStyle(fontSize: 10, color: Color(0xFF102344)),
                     ),
+                  ],
                 ],
               ),
               const SizedBox(height: 3),
@@ -346,7 +360,9 @@ class _AnomalyTabViewState extends State<AnomalyTabView> {
       case 4:
         return _buildTimeline();
       case 5:
-        return _buildGuidance();
+        return _buildAlertsView();
+      case 6:
+        return _buildReportsView();
       default:
         return _buildFeedback();
     }
@@ -459,10 +475,25 @@ class _AnomalyTabViewState extends State<AnomalyTabView> {
     );
   }
 
+  Future<void> _submitQuickVerdict(String verdictValue) async {
+    _verdict = verdictValue;
+    await _submitFeedback();
+  }
+
   Widget _buildInvestigation() {
     final a = _selectedAnalysis;
     if (a == null) return const EmptyPanel(title: 'Select or run an analysis first');
     final indicators = (a['indicators'] as List<dynamic>?) ?? const [];
+    final txId = (a['transaction_id'] ?? '').toString();
+    final shortRef = txId.length >= 6 ? txId.substring(0, 6).toUpperCase() : txId;
+    final linkedTx = widget.transactions
+        .whereType<Map<String, dynamic>>()
+        .cast<Map<String, dynamic>?>()
+        .firstWhere((t) => t?['id']?.toString() == txId, orElse: () => null);
+    final amountMinor = (linkedTx?['amount_minor'] as num?)?.toInt();
+    final scoreNum = double.tryParse((a['anomaly_score'] ?? '').toString());
+    final scoreRatio = scoreNum == null ? 0.0 : (scoreNum.clamp(0, 100) / 100.0);
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -476,12 +507,50 @@ class _AnomalyTabViewState extends State<AnomalyTabView> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    StatusBadge(value: (a['status'] ?? '').toString()),
                     Text(
-                      a['anomaly_score'] != null ? 'Index ${a['anomaly_score']}/100' : 'No Score',
-                      style: const TextStyle(fontWeight: FontWeight.w700, color: Color(0xFF0B3D91)),
+                      shortRef.isEmpty ? 'Analysis Detail' : 'TXN-$shortRef',
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w800,
+                        color: Color(0xFF102344),
+                      ),
+                    ),
+                    StatusBadge(value: (a['status'] ?? '').toString()),
+                  ],
+                ),
+                if (amountMinor != null) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    formatPaiseToInr(amountMinor),
+                    style: const TextStyle(
+                      fontSize: 22,
+                      fontWeight: FontWeight.w800,
+                      color: Color(0xFF0B3D91),
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 8),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text(
+                      'Deviation Index',
+                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+                    ),
+                    Text(
+                      a['anomaly_score'] != null ? '${a['anomaly_score']} / 100' : 'No Score',
+                      style: const TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF0B3D91)),
                     ),
                   ],
+                ),
+                const SizedBox(height: 6),
+                LinearProgressIndicator(
+                  value: scoreRatio,
+                  minHeight: 8,
+                  borderRadius: BorderRadius.circular(8),
+                  backgroundColor: Colors.white,
+                  color: scoreNum != null && scoreNum >= 60
+                      ? const Color(0xFFDC4C55)
+                      : const Color(0xFF3BA7F2),
                 ),
                 const SizedBox(height: 8),
                 Text((a['summary_explanation'] ?? '').toString(), style: const TextStyle(fontSize: 12)),
@@ -495,7 +564,7 @@ class _AnomalyTabViewState extends State<AnomalyTabView> {
           ),
         ),
         const SizedBox(height: 10),
-        Text('Why Flagged (${indicators.length})',
+        Text('Why is this flagged? (${indicators.length})',
             style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
         const SizedBox(height: 6),
         if (indicators.isEmpty)
@@ -506,6 +575,7 @@ class _AnomalyTabViewState extends State<AnomalyTabView> {
             return Card(
               margin: const EdgeInsets.only(bottom: 8),
               child: ListTile(
+                leading: const Icon(Icons.warning_amber_rounded, color: Color(0xFFDC4C55)),
                 title: Text('${ind['indicator_code']} · ${ind['title']}',
                     style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
                 subtitle: Text((ind['explanation'] ?? '').toString(), style: const TextStyle(fontSize: 11)),
@@ -513,6 +583,24 @@ class _AnomalyTabViewState extends State<AnomalyTabView> {
               ),
             );
           }),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            Expanded(
+              child: OutlinedButton(
+                onPressed: _busyFeedback ? null : () => _submitQuickVerdict('expected_activity'),
+                child: const Text('Mark as Expected'),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: ElevatedButton(
+                onPressed: _busyFeedback ? null : () => _submitQuickVerdict('suspicious'),
+                child: const Text('Report'),
+              ),
+            ),
+          ],
+        ),
       ],
     );
   }
@@ -525,6 +613,14 @@ class _AnomalyTabViewState extends State<AnomalyTabView> {
     final p90 = (_baseline?['p90_amount_minor'] as num?)?.toInt() ?? 0;
     final cps = (_baseline?['known_counterparties_count'] as num?)?.toInt() ?? 0;
     final channels = (_baseline?['channel_distribution'] as Map<String, dynamic>?) ?? const {};
+    final hours = (_baseline?['active_hours_histogram'] as Map<String, dynamic>?) ?? const {};
+
+    final selectedTx = widget.transactions
+        .whereType<Map<String, dynamic>>()
+        .cast<Map<String, dynamic>?>()
+        .firstWhere((t) => t?['id']?.toString() == _selectedTxId, orElse: () => null);
+    final selectedAmount = (selectedTx?['amount_minor'] as num?)?.toInt() ?? 0;
+    final maxBar = [median, selectedAmount, 1].reduce((a, b) => a > b ? a : b);
 
     return Card(
       child: Padding(
@@ -539,12 +635,33 @@ class _AnomalyTabViewState extends State<AnomalyTabView> {
                 StatusBadge(value: bStatus),
               ],
             ),
-            const SizedBox(height: 8),
-            Text('Samples: $samples · Known Beneficiaries: $cps', style: const TextStyle(fontSize: 12)),
-            Text(
-              'Median: ${formatPaiseToInr(median)} · MAD: ${formatPaiseToInr(mad)} · P90: ${formatPaiseToInr(p90)}',
-              style: const TextStyle(fontSize: 12),
+            const SizedBox(height: 10),
+            Row(
+              children: [7, 30, 90].map((days) {
+                final selected = _windowDays == days;
+                return Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: ChoiceChip(
+                    label: Text('${days}D'),
+                    selected: selected,
+                    onSelected: _busyRefresh
+                        ? null
+                        : (_) {
+                            setState(() => _windowDays = days);
+                            _refreshBaseline();
+                          },
+                  ),
+                );
+              }).toList(),
             ),
+            const SizedBox(height: 8),
+            Text('Typical Amount Range: ${formatPaiseToInr(median)} – ${formatPaiseToInr(p90)}',
+                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+            Text('Samples: $samples · Known Beneficiaries: $cps · MAD: ${formatPaiseToInr(mad)}',
+                style: const TextStyle(fontSize: 12)),
+            if (hours.isNotEmpty)
+              Text('Active Hours (IST): ${hours.keys.take(4).join(', ')}',
+                  style: const TextStyle(fontSize: 12)),
             if (channels.isNotEmpty) ...[
               const SizedBox(height: 8),
               Wrap(
@@ -555,7 +672,55 @@ class _AnomalyTabViewState extends State<AnomalyTabView> {
                     .toList(),
               ),
             ],
-            const SizedBox(height: 10),
+            const SizedBox(height: 12),
+            const Text('Transaction Amount Pattern',
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 8),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Expanded(
+                  child: Column(
+                    children: [
+                      Text(formatPaiseToInr(median),
+                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
+                      const SizedBox(height: 4),
+                      Container(
+                        height: (60 * (median / maxBar)).clamp(8.0, 60.0),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF3BA7F2),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      const Text('Your Average', style: TextStyle(fontSize: 10)),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    children: [
+                      Text(formatPaiseToInr(selectedAmount),
+                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
+                      const SizedBox(height: 4),
+                      Container(
+                        height: (60 * (selectedAmount / maxBar)).clamp(8.0, 60.0),
+                        decoration: BoxDecoration(
+                          color: selectedAmount > median * 2
+                              ? const Color(0xFFDC4C55)
+                              : const Color(0xFF0B3D91),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      const Text('This Transaction', style: TextStyle(fontSize: 10)),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
             SizedBox(
               width: double.infinity,
               child: OutlinedButton.icon(
@@ -649,24 +814,82 @@ class _AnomalyTabViewState extends State<AnomalyTabView> {
     );
   }
 
-  Widget _buildGuidance() {
-    return const Card(
-      child: Padding(
-        padding: EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Risk & Recommendations', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
-            SizedBox(height: 8),
-            Text('• NORMAL: Aligns with personal history, not a guarantee of safety.', style: TextStyle(fontSize: 12)),
-            Text('• ANOMALOUS / HIGHLY_ANOMALOUS: Behavioural deviation for review, never confirmed fraud.', style: TextStyle(fontSize: 12)),
-            Text('• INSUFFICIENT_DATA: Fewer than 5 causal transactions; no score assigned.', style: TextStyle(fontSize: 12)),
-            SizedBox(height: 8),
-            Text('If unauthorized activity is confirmed with your bank, call 1930 or report at cybercrime.gov.in.',
-                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF0B3D91))),
-          ],
+  Widget _buildAlertsView() {
+    final flagged = _history.whereType<Map<String, dynamic>>().where((item) {
+      final st = (item['status'] ?? '').toString();
+      if (_alertFilter == 'High') return st == 'HIGHLY_ANOMALOUS';
+      if (_alertFilter == 'Medium') return st == 'ANOMALOUS';
+      return st == 'HIGHLY_ANOMALOUS' || st == 'ANOMALOUS';
+    }).toList();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: ['All', 'High', 'Medium'].map((f) {
+            return Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: ChoiceChip(
+                label: Text(f),
+                selected: _alertFilter == f,
+                onSelected: (_) => setState(() => _alertFilter = f),
+              ),
+            );
+          }).toList(),
         ),
-      ),
+        const SizedBox(height: 10),
+        if (flagged.isEmpty)
+          const EmptyPanel(title: 'No flagged anomalies for this filter')
+        else
+          ...flagged.map((item) => Card(
+                margin: const EdgeInsets.only(bottom: 8),
+                child: ListTile(
+                  leading: const Icon(Icons.warning_amber_rounded, color: Color(0xFFDC4C55)),
+                  title: Text((item['summary_explanation'] ?? '').toString(),
+                      maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12)),
+                  subtitle: Text(formatTimestamp(item['created_at']?.toString()),
+                      style: const TextStyle(fontSize: 11)),
+                  trailing: StatusBadge(value: (item['status'] ?? '').toString()),
+                  onTap: () => _selectAnalysis(item, switchToView: 1),
+                ),
+              )),
+      ],
+    );
+  }
+
+  Widget _buildReportsView() {
+    final reports = [
+      ('Transaction Summary', '${widget.transactions.length} transactions (client-side export)', widget.transactions),
+      ('Anomaly Report', '${_history.length} analysed events (client-side export)', _history),
+      ('Behavioural Profile', 'Baseline status: ${_baseline?['baseline_status'] ?? 'INSUFFICIENT_DATA'}', _baseline ?? {}),
+      ('Investigation Report', _selectedAnalysis?['id']?.toString() ?? 'No active analysis selected', _selectedAnalysis ?? {}),
+    ];
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Client-side summary exports derived from live backend responses:',
+          style: TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+        ),
+        const SizedBox(height: 8),
+        ...reports.map((r) => Card(
+              margin: const EdgeInsets.only(bottom: 8),
+              child: ListTile(
+                leading: const Icon(Icons.description_outlined, color: Color(0xFF0B3D91)),
+                title: Text(r.$1, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+                subtitle: Text(r.$2, style: const TextStyle(fontSize: 11)),
+                trailing: IconButton(
+                  tooltip: 'Copy JSON export',
+                  icon: const Icon(Icons.download_outlined, color: Color(0xFF3BA7F2)),
+                  onPressed: () {
+                    Clipboard.setData(ClipboardData(text: jsonEncode(r.$3)));
+                    setState(() => _statusMessage = '${r.$1} copied to clipboard (client-side export).');
+                  },
+                ),
+              ),
+            )),
+      ],
     );
   }
 
