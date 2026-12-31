@@ -1,18 +1,15 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../core/auth_controller.dart';
+import '../core/customer_router.dart';
 import '../core/format.dart';
 import '../core/theme.dart';
 import '../widgets/artha_logo.dart';
 import '../widgets/artha_widgets.dart';
 import '../widgets/scam_detector_widgets.dart';
 import 'anomaly_tab_view.dart';
-import 'connections_consents_screen.dart';
 import 'notifications_screen.dart';
-import 'scam_detector_screen.dart';
 import 'scam_result_screen.dart';
-import 'security_settings_screen.dart';
-import 'transactions_intel_screen.dart';
 
 class CustomerDashboardScreen extends StatefulWidget {
   final AuthController auth;
@@ -24,7 +21,10 @@ class CustomerDashboardScreen extends StatefulWidget {
 }
 
 class _CustomerDashboardScreenState extends State<CustomerDashboardScreen> {
-  int _navIndex = 0; // 0: Home, 1: Protect, 2: Learn, 3: Account
+  int _navIndex = 0; // 0: Home, 1: Transactions, 2: Intelligence, 3: Account
+  String _txFilter = 'All'; // All | Anomalous | Normal
+  String _txDirection = 'All'; // All | Debit | Credit
+  String _txSearch = '';
   String _mode = 'message'; // url | message
   final _urlCtrl = TextEditingController();
   final _msgCtrl = TextEditingController();
@@ -35,6 +35,9 @@ class _CustomerDashboardScreenState extends State<CustomerDashboardScreen> {
   String? _scanError;
   List<dynamic> _history = const [];
   List<dynamic> _alerts = const [];
+  List<dynamic> _transactions = const [];
+  List<dynamic> _anomalyHistory = const [];
+  Map<String, dynamic>? _baseline;
   int _unreadCount = 0;
 
   @override
@@ -50,6 +53,17 @@ class _CustomerDashboardScreenState extends State<CustomerDashboardScreen> {
     super.dispose();
   }
 
+  void _navigate(ArthaCustomerDestination destination) {
+    openCustomerDestination(
+      context,
+      destination: destination,
+      auth: widget.auth,
+      transactions: _transactions,
+      selectTab: (idx) => setState(() => _navIndex = idx),
+      educationBuilder: (_) => _buildLearnBody(),
+    );
+  }
+
   Future<void> _loadOverview() async {
     final token = widget.auth.accessToken;
     if (token == null) return;
@@ -59,6 +73,9 @@ class _CustomerDashboardScreenState extends State<CustomerDashboardScreen> {
         widget.auth.api.request('/scam-analysis/history?limit=10', token: token).catchError((_) => const {}),
         widget.auth.api.request('/alerts', token: token).catchError((_) => const []),
         widget.auth.api.request('/notifications', token: token).catchError((_) => const []),
+        widget.auth.api.request('/transactions?limit=30&offset=0', token: token).catchError((_) => const {}),
+        widget.auth.api.request('/anomalies/history?limit=30&offset=0', token: token).catchError((_) => const {}),
+        widget.auth.api.request('/anomalies/baseline', token: token).catchError((_) => null),
       ]);
       if (!mounted) return;
       List<dynamic> extractList(dynamic payload) {
@@ -71,10 +88,14 @@ class _CustomerDashboardScreenState extends State<CustomerDashboardScreen> {
 
       final notifs = extractList(results[2]);
       final unread = notifs.where((n) => n is Map && n['is_read'] != true).length;
+      final baseRaw = results[5];
 
       setState(() {
         _history = extractList(results[0]);
         _alerts = extractList(results[1]);
+        _transactions = extractList(results[3]);
+        _anomalyHistory = extractList(results[4]);
+        _baseline = baseRaw is Map<String, dynamic> ? baseRaw : null;
         _unreadCount = unread;
         _loadingOverview = false;
       });
@@ -156,76 +177,6 @@ class _CustomerDashboardScreenState extends State<CustomerDashboardScreen> {
     }
   }
 
-  Widget _buildShortcutButton({
-    required IconData icon,
-    required String label,
-    required VoidCallback onTap,
-    int badgeCount = 0,
-  }) {
-    return Expanded(
-      child: InkWell(
-        borderRadius: BorderRadius.circular(14),
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 10),
-          decoration: BoxDecoration(
-            color: ArthaColors.surface,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: ArthaColors.border),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  Container(
-                    width: 36,
-                    height: 36,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFEEF5FF),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Icon(icon, size: 20, color: ArthaColors.primary),
-                  ),
-                  if (badgeCount > 0)
-                    Positioned(
-                      right: -4,
-                      top: -4,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                        decoration: BoxDecoration(
-                          color: ArthaColors.danger,
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: Text(
-                          '$badgeCount',
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 9,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 6),
-              Text(
-                label,
-                style: const TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                  color: ArthaColors.navy,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
   Widget _buildHomeBody() {
     final currentCtrl = _mode == 'url' ? _urlCtrl : _msgCtrl;
     final maxChars = _mode == 'url' ? 2048 : 500;
@@ -238,17 +189,23 @@ class _CustomerDashboardScreenState extends State<CustomerDashboardScreen> {
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          // Hero Banner matching reference Smartphone Screen 1
+          // Module 2 Transaction Intelligence Hero Banner
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
               gradient: const LinearGradient(
-                colors: [Color(0xFFDCEEFF), Color(0xFFF4F8FF)],
+                colors: [Color(0xFF0B3D91), Color(0xFF1976D2)],
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               ),
               borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: ArthaColors.border),
+              boxShadow: [
+                BoxShadow(
+                  color: const Color(0xFF0B3D91).withValues(alpha: 0.22),
+                  blurRadius: 14,
+                  offset: const Offset(0, 6),
+                ),
+              ],
             ),
             child: Row(
               children: [
@@ -261,25 +218,25 @@ class _CustomerDashboardScreenState extends State<CustomerDashboardScreen> {
                         style: const TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w700,
-                          color: ArthaColors.primary,
+                          color: Color(0xFF7FE7D6),
                         ),
                       ),
                       const SizedBox(height: 2),
                       const Text(
-                        'Stay Ahead of\nFinancial Scams',
+                        'Transaction Intelligence',
                         style: TextStyle(
                           fontSize: 20,
                           height: 1.2,
                           fontWeight: FontWeight.w800,
-                          color: ArthaColors.navy,
+                          color: Colors.white,
                         ),
                       ),
                       const SizedBox(height: 6),
                       const Text(
-                        'Check links, messages and payment requests before you trust.',
+                        'Detect, investigate and understand unusual behavioral activity.',
                         style: TextStyle(
                           fontSize: 12,
-                          color: ArthaColors.textSecondary,
+                          color: Color(0xFFDCEEFF),
                         ),
                       ),
                     ],
@@ -287,24 +244,16 @@ class _CustomerDashboardScreenState extends State<CustomerDashboardScreen> {
                 ),
                 const SizedBox(width: 12),
                 Container(
-                  width: 64,
-                  height: 64,
+                  width: 60,
+                  height: 60,
                   decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      colors: [Color(0xFF3BA7F2), Color(0xFF0A58CA)],
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
+                    color: Colors.white.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(
+                      color: const Color(0xFF7FE7D6).withValues(alpha: 0.45),
                     ),
-                    borderRadius: BorderRadius.circular(18),
-                    boxShadow: [
-                      BoxShadow(
-                        color: ArthaColors.primary.withValues(alpha: 0.25),
-                        blurRadius: 12,
-                        offset: const Offset(0, 6),
-                      ),
-                    ],
                   ),
-                  child: const Icon(Icons.verified_user, color: Colors.white, size: 34),
+                  child: const Icon(Icons.verified_user, color: Color(0xFF7FE7D6), size: 32),
                 ),
               ],
             ),
@@ -312,41 +261,71 @@ class _CustomerDashboardScreenState extends State<CustomerDashboardScreen> {
 
           const SizedBox(height: 14),
 
-          // 4 Navigation Shortcuts
+          // 2x3 Quick Actions Grid (Primary top row, Secondary bottom row)
           Row(
             children: [
-              _buildShortcutButton(
-                icon: Icons.document_scanner_outlined,
-                label: 'Scan',
-                onTap: () => setState(() => _navIndex = 1),
+              Expanded(
+                child: ArthaQuickActionCard(
+                  icon: Icons.receipt_long_outlined,
+                  label: 'Transactions',
+                  prominent: true,
+                  onTap: () => _navigate(ArthaCustomerDestination.transactions),
+                ),
               ),
               const SizedBox(width: 8),
-              _buildShortcutButton(
-                icon: Icons.history,
-                label: 'History',
-                onTap: _loadOverview,
+              Expanded(
+                child: ArthaQuickActionCard(
+                  icon: Icons.manage_search_outlined,
+                  label: 'Investigation',
+                  prominent: true,
+                  onTap: () => _navigate(ArthaCustomerDestination.investigation),
+                ),
               ),
               const SizedBox(width: 8),
-              _buildShortcutButton(
-                icon: Icons.notifications_active_outlined,
-                label: 'Alerts',
-                badgeCount: _alerts.length,
-                onTap: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => NotificationsScreen(auth: widget.auth),
-                    ),
-                  );
-                },
-              ),
-              const SizedBox(width: 8),
-              _buildShortcutButton(
-                icon: Icons.menu_book_outlined,
-                label: 'Learn',
-                onTap: () => setState(() => _navIndex = 2),
+              Expanded(
+                child: ArthaQuickActionCard(
+                  icon: Icons.bar_chart_outlined,
+                  label: 'Behaviour',
+                  prominent: true,
+                  onTap: () => _navigate(ArthaCustomerDestination.behaviourProfile),
+                ),
               ),
             ],
           ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: ArthaQuickActionCard(
+                  icon: Icons.notifications_active_outlined,
+                  label: 'Alerts',
+                  badgeCount: _alerts.length,
+                  onTap: () => _navigate(ArthaCustomerDestination.alerts),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: ArthaQuickActionCard(
+                  icon: Icons.summarize_outlined,
+                  label: 'Reports',
+                  onTap: () => _navigate(ArthaCustomerDestination.reports),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: ArthaQuickActionCard(
+                  icon: Icons.document_scanner_outlined,
+                  label: 'Scan',
+                  onTap: () => _navigate(ArthaCustomerDestination.scamScanner),
+                ),
+              ),
+            ],
+          ),
+
+          const SizedBox(height: 16),
+
+          // Your Behavioral Summary Gauge Card (directly below 2x3 grid)
+          _buildSummaryGaugeCard(),
 
           const SizedBox(height: 16),
 
@@ -428,95 +407,6 @@ class _CustomerDashboardScreenState extends State<CustomerDashboardScreen> {
               ),
             ),
           ),
-
-          const SizedBox(height: 16),
-
-          // Categorized Protection & Intelligence Hub
-          const Text(
-            'Protection & Intelligence Hub',
-            style: TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.w800,
-              color: ArthaColors.navy,
-            ),
-          ),
-          const SizedBox(height: 8),
-          _buildHubCategoryCard(
-            icon: Icons.shield_outlined,
-            category: 'MODEL 1 · SCAM PROTECTION',
-            title: 'URL & Message Scam Checker',
-            subtitle:
-                'Analyse suspicious links, SMS, WhatsApp text, and emails before trusting.',
-            onTap: () => setState(() => _navIndex = 1),
-          ),
-          _buildHubCategoryCard(
-            icon: Icons.query_stats_outlined,
-            category: 'MODEL 2 · TRANSACTION INTELLIGENCE',
-            title: 'Behavioural Anomaly Review',
-            subtitle:
-                'Inspect statistical deviations from your baseline. Unusual activity is not confirmed fraud, and NORMAL is not guaranteed safe.',
-            onTap: _openModel2Anomalies,
-          ),
-          _buildHubCategoryCard(
-            icon: Icons.radar_outlined,
-            category: 'SENTINEL · RISK & ALERTS',
-            title: 'Risk Alerts & Notifications',
-            subtitle:
-                'Review active security alerts and risk notifications for your account.',
-            onTap: () {
-              Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => NotificationsScreen(auth: widget.auth),
-                ),
-              );
-            },
-          ),
-          _buildHubCategoryCard(
-            icon: Icons.security_outlined,
-            category: 'ACCOUNT · SECURITY & SESSIONS',
-            title: 'Passkeys, MFA & Active Sessions',
-            subtitle:
-                'Manage passkeys, authenticator TOTP, recovery codes, and signed-in devices.',
-            onTap: () {
-              Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => SecuritySettingsScreen(auth: widget.auth),
-                ),
-              );
-            },
-          ),
-          _buildHubCategoryCard(
-            icon: Icons.account_balance_outlined,
-            category: 'CONNECT · DATA & CONSENTS',
-            title: 'Connections & Consents',
-            subtitle:
-                'Review connected sources, consent status, and revoke data access at any time.',
-            onTap: () {
-              Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => ConnectionsConsentsScreen(auth: widget.auth),
-                ),
-              );
-            },
-          ),
-          if (widget.auth.isAnalystOrAdmin)
-            _buildHubCategoryCard(
-              icon: Icons.admin_panel_settings_outlined,
-              category: 'INTERNAL · ANALYST OPERATIONS',
-              title: 'SENTINEL, INTEL & Transactions Console',
-              subtitle:
-                  'Internal analyst risk assessments, threat intel findings, and anomaly triage.',
-              onTap: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => Scaffold(
-                      appBar: AppBar(title: const Text('Analyst Tx & INTEL')),
-                      body: TransactionsIntelScreen(auth: widget.auth),
-                    ),
-                  ),
-                );
-              },
-            ),
 
           const SizedBox(height: 16),
 
@@ -611,6 +501,233 @@ class _CustomerDashboardScreenState extends State<CustomerDashboardScreen> {
     );
   }
 
+  Widget _buildSummaryGaugeCard() {
+    final scored = _anomalyHistory
+        .whereType<Map<String, dynamic>>()
+        .map((a) => double.tryParse((a['anomaly_score'] ?? '').toString()))
+        .whereType<double>()
+        .toList();
+    final avgScore = scored.isEmpty
+        ? null
+        : (scored.reduce((a, b) => a + b) / scored.length).round();
+    final baselineStatus = (_baseline?['baseline_status'] ?? 'INSUFFICIENT_DATA').toString();
+    final progress = avgScore == null ? 0.0 : (avgScore.clamp(0, 100) / 100.0);
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Expanded(
+                  child: Text(
+                    'Your Behavioral Summary',
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
+                      color: ArthaColors.navy,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                StatusBadge(value: baselineStatus),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Text(
+                  avgScore != null ? '$avgScore / 100' : '— / 100',
+                  style: const TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFF0B3D91),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: LinearProgressIndicator(
+                    value: progress,
+                    minHeight: 8,
+                    borderRadius: BorderRadius.circular(8),
+                    backgroundColor: const Color(0xFFE8F6FF),
+                    color: avgScore != null && avgScore >= 60
+                        ? ArthaColors.danger
+                        : const Color(0xFF16A085),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              'Deviation index reflects statistical difference from your personal baseline — not confirmed fraud, and NORMAL does not guarantee safety.',
+              style: TextStyle(fontSize: 11, color: ArthaColors.textSecondary),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildTransactionsTab() {
+    final anomalyByTxId = <String, Map<String, dynamic>>{};
+    for (final item in _anomalyHistory.whereType<Map<String, dynamic>>()) {
+      final txId = (item['transaction_id'] ?? '').toString();
+      if (txId.isNotEmpty && !anomalyByTxId.containsKey(txId)) {
+        anomalyByTxId[txId] = item;
+      }
+    }
+
+    final q = _txSearch.trim().toLowerCase();
+    final filtered = _transactions.whereType<Map<String, dynamic>>().where((tx) {
+      final anom = anomalyByTxId[(tx['id'] ?? '').toString()];
+      final status = (anom?['status'] ?? 'NORMAL').toString();
+      final isAnomalous = status == 'ANOMALOUS' || status == 'HIGHLY_ANOMALOUS';
+      if (_txFilter == 'Anomalous' && !isAnomalous) return false;
+      if (_txFilter == 'Normal' && isAnomalous) return false;
+
+      final dir = (tx['direction'] ?? '').toString().toLowerCase();
+      if (_txDirection == 'Debit' && dir != 'debit') return false;
+      if (_txDirection == 'Credit' && dir != 'credit') return false;
+
+      if (q.isNotEmpty) {
+        final hay =
+            '${tx['counterparty'] ?? ''} ${tx['transaction_type'] ?? ''} ${tx['id'] ?? ''}'
+                .toLowerCase();
+        if (!hay.contains(q)) return false;
+      }
+      return true;
+    }).toList();
+
+    return RefreshIndicator(
+      onRefresh: _loadOverview,
+      child: ListView(
+        padding: const EdgeInsets.all(ArthaSpacing.lg),
+        children: [
+          const ArthaSectionHeader(
+            title: 'Transactions',
+            subtitle: 'Authorised account activity and Model 2 behavioral classifications.',
+          ),
+          const SizedBox(height: ArthaSpacing.md),
+          TextField(
+            decoration: const InputDecoration(
+              hintText: 'Search merchant, UPI ID, or channel...',
+              prefixIcon: Icon(Icons.search, size: 18),
+              isDense: true,
+            ),
+            onChanged: (v) => setState(() => _txSearch = v),
+          ),
+          const SizedBox(height: ArthaSpacing.sm),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                ...['All', 'Anomalous', 'Normal'].map((filter) {
+                  return Padding(
+                    padding: const EdgeInsets.only(right: 6),
+                    child: ChoiceChip(
+                      visualDensity: VisualDensity.compact,
+                      label: Text(filter, style: const TextStyle(fontSize: 11.5)),
+                      selected: _txFilter == filter,
+                      onSelected: (_) => setState(() => _txFilter = filter),
+                    ),
+                  );
+                }),
+                const SizedBox(width: 6),
+                ...['All', 'Debit', 'Credit'].map((dir) {
+                  final label = dir == 'All' ? 'All Dir' : dir;
+                  return Padding(
+                    padding: const EdgeInsets.only(right: 6),
+                    child: ChoiceChip(
+                      visualDensity: VisualDensity.compact,
+                      label: Text(label, style: const TextStyle(fontSize: 11.5)),
+                      selected: _txDirection == dir,
+                      onSelected: (_) => setState(() => _txDirection = dir),
+                    ),
+                  );
+                }),
+              ],
+            ),
+          ),
+          const SizedBox(height: ArthaSpacing.md),
+          if (_loadingOverview)
+            const LinearProgressIndicator()
+          else if (_transactions.isEmpty)
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  children: [
+                    Container(
+                      width: 52,
+                      height: 52,
+                      decoration: BoxDecoration(
+                        color: ArthaColors.background,
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: const Icon(
+                        Icons.account_balance_wallet_outlined,
+                        color: ArthaColors.navy,
+                        size: 26,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    const Text(
+                      'No transactions yet.',
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                        color: ArthaColors.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    const Text(
+                      'Transactions appear after authorised account data is connected or imported.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: 12, color: ArthaColors.textSecondary),
+                    ),
+                    const SizedBox(height: 14),
+                    ElevatedButton.icon(
+                      onPressed: () =>
+                          _navigate(ArthaCustomerDestination.connectionsConsents),
+                      icon: const Icon(Icons.link, size: 18),
+                      label: const Text('Open CONNECT'),
+                    ),
+                  ],
+                ),
+              ),
+            )
+          else if (filtered.isEmpty)
+            const EmptyPanel(
+              title: 'No matching transactions',
+              subtitle: 'Try clearing your search or filter selection.',
+            )
+          else
+            ...filtered.map((tx) {
+              final txId = (tx['id'] ?? '').toString();
+              final anom = anomalyByTxId[txId];
+              final status = (anom?['status'] ?? 'NORMAL').toString();
+              final amount = (tx['amount_minor'] as num?)?.toInt() ?? 0;
+              final counterparty =
+                  (tx['counterparty'] ?? tx['transaction_type'] ?? 'Transaction').toString();
+              final occurred = formatTimestamp(tx['occurred_at']?.toString());
+              return ArthaTransactionTile(
+                amountText: formatPaiseToInr(amount),
+                title: counterparty,
+                timestamp: occurred,
+                status: status,
+                isCredit: tx['direction'] == 'credit',
+                onTap: () => _navigate(ArthaCustomerDestination.investigation),
+              );
+            }),
+        ],
+      ),
+    );
+  }
+
   Widget _buildLearnBody() {
     const tips = [
       (
@@ -669,48 +786,94 @@ class _CustomerDashboardScreenState extends State<CustomerDashboardScreen> {
   Widget _buildAccountBody() {
     final user = widget.auth.user;
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(ArthaSpacing.lg),
       children: [
+        const ArthaSectionHeader(title: 'Profile'),
+        const SizedBox(height: ArthaSpacing.sm),
         Card(
           child: ListTile(
+            dense: true,
             leading: const CircleAvatar(
-              backgroundColor: Color(0xFFEEF5FF),
-              child: Icon(Icons.person_outline, color: ArthaColors.primary),
+              backgroundColor: ArthaColors.background,
+              child: Icon(Icons.person_outline, color: ArthaColors.navy),
             ),
             title: Text(
               user?.displayName ?? user?.email ?? user?.phone ?? 'ARTHA Member',
-              style: const TextStyle(fontWeight: FontWeight.w700),
+              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
             ),
-            subtitle: Text('Role: ${(user?.role ?? 'customer').toUpperCase()}'),
+            subtitle: Text(
+              'Role: ${(user?.role ?? 'customer').toUpperCase()}',
+              style: const TextStyle(fontSize: 11.5),
+            ),
           ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: ArthaSpacing.lg),
+        const ArthaSectionHeader(title: 'Financial connections & Security'),
+        const SizedBox(height: ArthaSpacing.sm),
         Card(
           child: Column(
             children: [
               ListTile(
-                leading: const Icon(Icons.security_outlined, color: ArthaColors.primary),
-                title: const Text('Security & MFA Settings'),
-                subtitle: const Text('Manage passkeys, authenticator app, and recovery codes'),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => SecuritySettingsScreen(auth: widget.auth),
-                    ),
-                  );
-                },
+                dense: true,
+                leading: const Icon(Icons.account_balance_outlined, color: ArthaColors.navy, size: 20),
+                title: const Text('My Accounts', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5)),
+                subtitle: const Text('Connected sources & consent management', style: TextStyle(fontSize: 11.5)),
+                trailing: const Icon(Icons.chevron_right, size: 18),
+                onTap: () => _navigate(ArthaCustomerDestination.connectionsConsents),
               ),
-              const Divider(height: 1),
+              const Divider(height: 1, color: ArthaColors.border),
               ListTile(
-                leading: const Icon(Icons.logout, color: ArthaColors.danger),
-                title: const Text('Sign out'),
+                dense: true,
+                leading: const Icon(Icons.security_outlined, color: ArthaColors.navy, size: 20),
+                title: const Text('Security & Login', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5)),
+                subtitle: const Text('Passkeys, TOTP, recovery codes & Active Sessions', style: TextStyle(fontSize: 11.5)),
+                trailing: const Icon(Icons.chevron_right, size: 18),
+                onTap: () => _navigate(ArthaCustomerDestination.securitySettings),
+              ),
+              const Divider(height: 1, color: ArthaColors.border),
+              ListTile(
+                dense: true,
+                leading: const Icon(Icons.tune_outlined, color: ArthaColors.navy, size: 20),
+                title: const Text('Preferences', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5)),
+                subtitle: const Text('Consent-gated behavioural intelligence & alerts', style: TextStyle(fontSize: 11.5)),
+                trailing: const Icon(Icons.chevron_right, size: 18),
+                onTap: () => _navigate(ArthaCustomerDestination.behaviourProfile),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: ArthaSpacing.lg),
+        const ArthaSectionHeader(title: 'Support & About'),
+        const SizedBox(height: ArthaSpacing.sm),
+        Card(
+          child: Column(
+            children: [
+              ListTile(
+                dense: true,
+                leading: const Icon(Icons.menu_book_outlined, color: ArthaColors.navy, size: 20),
+                title: const Text('Help & Support', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5)),
+                subtitle: const Text('Fraud awareness & official reporting channels', style: TextStyle(fontSize: 11.5)),
+                trailing: const Icon(Icons.chevron_right, size: 18),
+                onTap: () => _navigate(ArthaCustomerDestination.education),
+              ),
+              const Divider(height: 1, color: ArthaColors.border),
+              const ListTile(
+                dense: true,
+                leading: Icon(Icons.info_outline, color: ArthaColors.navy, size: 20),
+                title: Text('About ARTHA', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5)),
+                subtitle: Text('ARTHA Financial Crime Intelligence · Model 1 & Model 2', style: TextStyle(fontSize: 11.5)),
+              ),
+              const Divider(height: 1, color: ArthaColors.border),
+              ListTile(
+                dense: true,
+                leading: const Icon(Icons.logout, color: ArthaColors.danger, size: 20),
+                title: const Text('Logout', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5, color: ArthaColors.danger)),
                 onTap: () async {
                   final ok = await confirmActionDialog(
                     context,
-                    title: 'Sign out',
+                    title: 'Logout',
                     body: 'Revoke refresh session and clear encrypted tokens?',
-                    confirmLabel: 'Sign out',
+                    confirmLabel: 'Logout',
                   );
                   if (ok) await widget.auth.logout();
                 },
@@ -722,82 +885,12 @@ class _CustomerDashboardScreenState extends State<CustomerDashboardScreen> {
     );
   }
 
-  void _openModel2Anomalies() {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => Scaffold(
-          appBar: AppBar(title: const Text('Transaction Intelligence')),
-          body: AnomalyTabView(
-            auth: widget.auth,
-            transactions: const [],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildHubCategoryCard({
-    required IconData icon,
-    required String category,
-    required String title,
-    required String subtitle,
-    required VoidCallback onTap,
-  }) {
-    return Card(
-      margin: const EdgeInsets.only(bottom: 10),
-      child: ListTile(
-        leading: Container(
-          width: 40,
-          height: 40,
-          decoration: BoxDecoration(
-            color: const Color(0xFFEEF5FF),
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: Icon(icon, color: ArthaColors.primary, size: 22),
-        ),
-        title: Text(
-          category,
-          style: const TextStyle(
-            fontSize: 10,
-            fontWeight: FontWeight.w800,
-            letterSpacing: 0.6,
-            color: ArthaColors.primary,
-          ),
-        ),
-        subtitle: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const SizedBox(height: 2),
-            Text(
-              title,
-              style: const TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w700,
-                color: ArthaColors.navy,
-              ),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              subtitle,
-              style: const TextStyle(
-                fontSize: 12,
-                color: ArthaColors.textSecondary,
-              ),
-            ),
-          ],
-        ),
-        trailing: const Icon(Icons.chevron_right, color: ArthaColors.textSecondary),
-        onTap: onTap,
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final pages = [
       _buildHomeBody(),
-      ScamDetectorScreen(auth: widget.auth, embedded: true),
-      _buildLearnBody(),
+      _buildTransactionsTab(),
+      AnomalyTabView(auth: widget.auth, transactions: _transactions),
       _buildAccountBody(),
     ];
 
@@ -869,159 +962,128 @@ class _CustomerDashboardScreenState extends State<CustomerDashboardScreen> {
         ],
       ),
       drawer: Drawer(
+        backgroundColor: ArthaColors.surface,
         child: SafeArea(
           child: ListView(
-            padding: EdgeInsets.zero,
+            padding: const EdgeInsets.symmetric(vertical: 8),
             children: [
-              const ListTile(
-                leading: ArthaLogo(size: 28, darkBackground: false, showWordmark: false),
-                title: Text('ARTHA', style: TextStyle(fontWeight: FontWeight.w800)),
-                subtitle: Text('Financial Crime Intelligence'),
+              ListTile(
+                dense: true,
+                leading: const ArthaLogo(size: 28, darkBackground: false, showWordmark: false),
+                title: const Text('ARTHA', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                subtitle: const Text('Financial Crime Intelligence', style: TextStyle(fontSize: 11)),
+                trailing: StatusBadge(value: (widget.auth.user?.role ?? 'customer').toUpperCase()),
               ),
-              const Divider(),
+              const Divider(height: 12, color: ArthaColors.border),
               const Padding(
-                padding: EdgeInsets.fromLTRB(16, 8, 16, 4),
-                child: Text(
-                  'MODEL 1 · SCAM PROTECTION',
-                  style: TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 0.6,
-                    color: ArthaColors.textSecondary,
-                  ),
-                ),
+                padding: EdgeInsets.fromLTRB(16, 4, 16, 2),
+                child: Text('HOME & PROTECTION', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 0.6, color: ArthaColors.textSecondary)),
               ),
               ListTile(
-                leading: const Icon(Icons.home_outlined),
-                title: const Text('Home Hub'),
+                dense: true,
+                selected: _navIndex == 0,
+                selectedTileColor: ArthaColors.background,
+                leading: const Icon(Icons.home_outlined, size: 20),
+                title: const Text('Home', style: TextStyle(fontSize: 13)),
                 onTap: () {
                   Navigator.pop(context);
-                  setState(() => _navIndex = 0);
+                  _navigate(ArthaCustomerDestination.home);
                 },
               ),
               ListTile(
-                leading: const Icon(Icons.shield_outlined),
-                title: const Text('Scam Checker (URL & Message)'),
+                dense: true,
+                leading: const Icon(Icons.shield_outlined, size: 20),
+                title: const Text('Scam Checker', style: TextStyle(fontSize: 13)),
                 onTap: () {
                   Navigator.pop(context);
-                  setState(() => _navIndex = 1);
+                  _navigate(ArthaCustomerDestination.scamScanner);
                 },
               ),
               ListTile(
-                leading: const Icon(Icons.menu_book_outlined),
-                title: const Text('Safety & Scam Education'),
+                dense: true,
+                leading: const Icon(Icons.menu_book_outlined, size: 20),
+                title: const Text('Safety & Education', style: TextStyle(fontSize: 13)),
                 onTap: () {
                   Navigator.pop(context);
-                  setState(() => _navIndex = 2);
+                  _navigate(ArthaCustomerDestination.education);
                 },
               ),
-              const Divider(),
+              const Divider(height: 12, color: ArthaColors.border),
               const Padding(
-                padding: EdgeInsets.fromLTRB(16, 8, 16, 4),
-                child: Text(
-                  'MODEL 2 · TRANSACTION INTELLIGENCE',
-                  style: TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 0.6,
-                    color: ArthaColors.textSecondary,
-                  ),
-                ),
+                padding: EdgeInsets.fromLTRB(16, 4, 16, 2),
+                child: Text('TRANSACTION INTELLIGENCE', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 0.6, color: ArthaColors.textSecondary)),
               ),
               ListTile(
-                leading: const Icon(Icons.query_stats_outlined),
-                title: const Text('Transaction Anomalies'),
+                dense: true,
+                selected: _navIndex == 2,
+                selectedTileColor: ArthaColors.background,
+                leading: const Icon(Icons.query_stats_outlined, size: 20),
+                title: const Text('Transaction Anomalies', style: TextStyle(fontSize: 13)),
                 onTap: () {
                   Navigator.pop(context);
-                  _openModel2Anomalies();
+                  _navigate(ArthaCustomerDestination.intelligence);
                 },
               ),
-              const Divider(),
-              const Padding(
-                padding: EdgeInsets.fromLTRB(16, 8, 16, 4),
-                child: Text(
-                  'SENTINEL · RISK & ALERTS',
-                  style: TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 0.6,
-                    color: ArthaColors.textSecondary,
-                  ),
-                ),
-              ),
               ListTile(
-                leading: const Icon(Icons.notifications_none_outlined),
-                title: const Text('Risk & Notifications'),
+                dense: true,
+                leading: const Icon(Icons.manage_search_outlined, size: 20),
+                title: const Text('Investigation', style: TextStyle(fontSize: 13)),
                 onTap: () {
                   Navigator.pop(context);
-                  Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => NotificationsScreen(auth: widget.auth),
-                    ),
-                  );
+                  _navigate(ArthaCustomerDestination.investigation);
+                },
+              ),
+              ListTile(
+                dense: true,
+                leading: const Icon(Icons.bar_chart_outlined, size: 20),
+                title: const Text('Behavioural Profile', style: TextStyle(fontSize: 13)),
+                onTap: () {
+                  Navigator.pop(context);
+                  _navigate(ArthaCustomerDestination.behaviourProfile);
+                },
+              ),
+              const Divider(height: 12, color: ArthaColors.border),
+              const Padding(
+                padding: EdgeInsets.fromLTRB(16, 4, 16, 2),
+                child: Text('SECURITY & ACCOUNT', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 0.6, color: ArthaColors.textSecondary)),
+              ),
+              ListTile(
+                dense: true,
+                leading: const Icon(Icons.notifications_none_outlined, size: 20),
+                title: const Text('Risk & Notifications', style: TextStyle(fontSize: 13)),
+                onTap: () {
+                  Navigator.pop(context);
+                  _navigate(ArthaCustomerDestination.alerts);
+                },
+              ),
+              ListTile(
+                dense: true,
+                leading: const Icon(Icons.account_balance_outlined, size: 20),
+                title: const Text('Connections & Consents', style: TextStyle(fontSize: 13)),
+                onTap: () {
+                  Navigator.pop(context);
+                  _navigate(ArthaCustomerDestination.connectionsConsents);
+                },
+              ),
+              ListTile(
+                dense: true,
+                leading: const Icon(Icons.security_outlined, size: 20),
+                title: const Text('Security & Active Sessions', style: TextStyle(fontSize: 13)),
+                onTap: () {
+                  Navigator.pop(context);
+                  _navigate(ArthaCustomerDestination.securitySettings);
                 },
               ),
               if (widget.auth.isAnalystOrAdmin)
                 ListTile(
-                  leading: const Icon(Icons.radar_outlined),
-                  title: const Text('Analyst Tx & INTEL Console'),
+                  dense: true,
+                  leading: const Icon(Icons.radar_outlined, size: 20),
+                  title: const Text('Analyst Tx & INTEL Console', style: TextStyle(fontSize: 13)),
                   onTap: () {
                     Navigator.pop(context);
-                    Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => Scaffold(
-                          appBar: AppBar(title: const Text('Analyst Tx & INTEL')),
-                          body: TransactionsIntelScreen(auth: widget.auth),
-                        ),
-                      ),
-                    );
+                    _navigate(ArthaCustomerDestination.analystConsole);
                   },
                 ),
-              const Divider(),
-              const Padding(
-                padding: EdgeInsets.fromLTRB(16, 8, 16, 4),
-                child: Text(
-                  'ACCOUNT & SESSIONS',
-                  style: TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 0.6,
-                    color: ArthaColors.textSecondary,
-                  ),
-                ),
-              ),
-              ListTile(
-                leading: const Icon(Icons.person_outline),
-                title: const Text('Account Overview'),
-                onTap: () {
-                  Navigator.pop(context);
-                  setState(() => _navIndex = 3);
-                },
-              ),
-              ListTile(
-                leading: const Icon(Icons.security_outlined),
-                title: const Text('Security, MFA & Active Sessions'),
-                onTap: () {
-                  Navigator.pop(context);
-                  Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => SecuritySettingsScreen(auth: widget.auth),
-                    ),
-                  );
-                },
-              ),
-              ListTile(
-                leading: const Icon(Icons.account_balance_outlined),
-                title: const Text('Connections & Consents'),
-                onTap: () {
-                  Navigator.pop(context);
-                  Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => ConnectionsConsentsScreen(auth: widget.auth),
-                    ),
-                  );
-                },
-              ),
             ],
           ),
         ),
@@ -1029,26 +1091,27 @@ class _CustomerDashboardScreenState extends State<CustomerDashboardScreen> {
       body: pages[_navIndex],
       bottomNavigationBar: NavigationBar(
         selectedIndex: _navIndex,
+        indicatorColor: const Color(0xFFE8F6FF),
         onDestinationSelected: (idx) => setState(() => _navIndex = idx),
         destinations: const [
           NavigationDestination(
             icon: Icon(Icons.home_outlined),
-            selectedIcon: Icon(Icons.home),
+            selectedIcon: Icon(Icons.home, color: Color(0xFF0B3D91)),
             label: 'Home',
           ),
           NavigationDestination(
-            icon: Icon(Icons.shield_outlined),
-            selectedIcon: Icon(Icons.shield),
-            label: 'Protect',
+            icon: Icon(Icons.receipt_long_outlined),
+            selectedIcon: Icon(Icons.receipt_long, color: Color(0xFF0B3D91)),
+            label: 'Transactions',
           ),
           NavigationDestination(
-            icon: Icon(Icons.menu_book_outlined),
-            selectedIcon: Icon(Icons.menu_book),
-            label: 'Learn',
+            icon: Icon(Icons.insights_outlined),
+            selectedIcon: Icon(Icons.insights, color: Color(0xFF0B3D91)),
+            label: 'Intelligence',
           ),
           NavigationDestination(
             icon: Icon(Icons.person_outline),
-            selectedIcon: Icon(Icons.person),
+            selectedIcon: Icon(Icons.person, color: Color(0xFF0B3D91)),
             label: 'Account',
           ),
         ],
